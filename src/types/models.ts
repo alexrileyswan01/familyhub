@@ -9,7 +9,8 @@ export interface User {
   id: ID;
   name: string;
   email?: string;
-  avatarEmoji: string; // lightweight avatars without image uploads
+  avatarEmoji: string; // shown in chips and on the gift wheel
+  photoUri?: string; // profile photo; pastel initials circle until one is added
   avatarColor: string;
   birthday?: string; // "MM-DD" or "YYYY-MM-DD"
   relationship?: string; // "Mom", "Grandpa", "Cousin"

@@ -4,6 +4,7 @@ import { Alert, Share, Text, View } from 'react-native';
 import { Avatar, Button, Card, Chip, ChipRow, Field, Screen, SectionHeader, Sheet } from '@/components/ui';
 import { toast } from '@/components/Toast';
 import { haptics } from '@/services/haptics';
+import { pickProfilePhoto } from '@/services/photoService';
 import { dispatchZap } from '@/services/zapierService';
 import { useAppStore, useCurrentUser, useFamilyMembers, useThemePreference } from '@/store/appStore';
 import { colors, spacing, ThemePreference, type } from '@/theme';
@@ -119,6 +120,20 @@ export default function FamilyScreen() {
       <Sheet visible={!!editing} onClose={() => setEditing(null)} title={editing?.id ? 'Edit member' : 'Add a family member'}>
         {editing && (
           <>
+            {editing.id ? (
+              <View style={{ alignItems: 'center', marginBottom: spacing.md }}>
+                <Avatar user={{ name: editing.name ?? '', avatarColor: editing.avatarColor ?? colors.plum, photoUri: editing.photoUri }} size={88}
+                  onEditPhoto={() => pickProfilePhoto({
+                    hasPhoto: Boolean(editing.photoUri),
+                    onPicked: (uri) => { updateMember(editing.id!, { photoUri: uri }); setEditing({ ...editing, photoUri: uri }); },
+                    onRemove: () => { updateMember(editing.id!, { photoUri: undefined }); setEditing({ ...editing, photoUri: undefined }); },
+                  })} />
+                <Text style={[type.small, { marginTop: 6 }]}>Tap the camera to {editing.photoUri ? 'change' : 'add'} a photo</Text>
+              </View>
+            ) : (
+              <Text style={[type.small, { marginBottom: spacing.sm }]}>You can add a photo after saving.</Text>
+            )}
+            <Text style={[type.label, { marginBottom: 6 }]}>Fun emoji (games and the gift wheel)</Text>
             <ChipRow>{EMOJIS.map((e) => <Chip key={e} label={e} selected={editing.avatarEmoji === e} onPress={() => setEditing({ ...editing, avatarEmoji: e })} />)}</ChipRow>
             <Field label="Name" value={editing.name ?? ''} onChangeText={(name) => setEditing({ ...editing, name })} placeholder="Grandma Rosa" />
             <Field label="Relationship (optional)" value={editing.relationship ?? ''} onChangeText={(relationship) => setEditing({ ...editing, relationship })} placeholder="Grandma, Cousin, Uncle…" />
