@@ -2,10 +2,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import { Tabs } from 'expo-router';
 import React, { useState } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { QuickAddSheet } from '@/components/QuickAddSheet';
 import { haptics } from '@/services/haptics';
-import { colors, fonts, glassTint, scheme } from '@/theme';
+import { colors, fonts, scheme } from '@/theme';
 
 const tab = (icon: keyof typeof Ionicons.glyphMap, iconActive: keyof typeof Ionicons.glyphMap) =>
   ({ color, focused }: { color: string; focused: boolean }) => <Ionicons name={focused ? iconActive : icon} size={24} color={color} />;
@@ -16,7 +17,8 @@ function GlassBar() {
     <View style={[StyleSheet.absoluteFill, { borderRadius: 34, overflow: 'hidden', borderWidth: 1, borderColor: colors.glassEdge }]}>
       <BlurView tint={scheme === 'dark' ? 'dark' : 'light'} intensity={60}
         experimentalBlurMethod="dimezisBlurView" style={StyleSheet.absoluteFill} />
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: glassTint('clear') }]} />
+      {/* Mostly opaque: Android blur is weak, and labels must stay readable over busy cards. */}
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: scheme === 'dark' ? 'rgba(30,26,46,0.9)' : 'rgba(255,255,255,0.9)' }]} />
     </View>
   );
 }
@@ -40,9 +42,11 @@ function PlusButton({ open, onPress }: { open: boolean; onPress: () => void }) {
 
 export default function TabsLayout() {
   const [sheetOpen, setSheetOpen] = useState(false);
+  const insets = useSafeAreaInsets(); // keeps the bar above Android's own nav buttons / the iPhone home bar
   return (
     <>
       <Tabs
+        safeAreaInsets={{ bottom: 0 }} // we place the bar ourselves; don't let it add padding that pushes labels down
         screenListeners={{ tabPress: () => haptics.select() }}
         screenOptions={{
           headerShown: false,
@@ -51,7 +55,7 @@ export default function TabsLayout() {
           tabBarLabelStyle: { fontSize: 11, fontFamily: fonts.bodyBold },
           tabBarBackground: () => <GlassBar />,
           tabBarStyle: {
-            position: 'absolute', left: 16, right: 16, bottom: Platform.OS === 'ios' ? 28 : 16,
+            position: 'absolute', marginHorizontal: 16, bottom: insets.bottom + 12,
             height: 68, paddingBottom: 8, paddingTop: 6, borderRadius: 34, borderTopWidth: 0,
             backgroundColor: 'transparent', elevation: 0,
             shadowColor: colors.shadowColor, shadowOpacity: 0.18, shadowRadius: 20, shadowOffset: { width: 0, height: 10 },
