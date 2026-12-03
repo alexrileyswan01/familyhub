@@ -1,0 +1,68 @@
+# Integrations setup
+
+Every integration has a mock path. With no `.env`, the whole app works offline.
+
+## 1. Zapier (invites, calendar sync, reminder fan-out)
+
+The app sends JSON to Zapier **Catch Hook** triggers (`src/services/zapierService.ts`).
+
+| Env var | Event | Suggested Zap |
+|---|---|---|
+| `EXPO_PUBLIC_ZAPIER_INVITE_HOOK` | `invite.send` | Catch Hook → Filter (`invite.channel`) → **Gmail: Send Email** *or* **SMS by Zapier / Twilio: Send SMS** with `inviteUrl` |
+| `EXPO_PUBLIC_ZAPIER_EVENT_SYNC_HOOK` | `event.sync` | Catch Hook → **Google Calendar: Create Detailed Event** (+ optional **Google Sheets: Create Row** as a family log) |
+| `EXPO_PUBLIC_ZAPIER_REMINDER_HOOK` | `reminder.dispatch` | Catch Hook → **Delay Until** `reminder.dueAt` → **Gmail / SMS** to `assigneeEmail` |
+
+Example `invite.send` payload:
+```json
+{ "type": "invite.send", "familyName": "The Rivera Family", "inviterName": "Maria",
+  "inviteUrl": "https://familyhub.example/join/K7PQ2M",
+  "invite": { "code": "K7PQ2M", "channel": "email", "sentTo": "joe@example.com", "role": "member", "expiresAt": "..." },
+  "app": "familyhub", "sentAt": "..." }
+```
+
+**Before launch:** hook URLs inside a mobile bundle can be extracted. Move the POST to your backend
+(or a Supabase Edge Function) and call Zapier from there.
+
+## 2. AI assistant
+
+`src/services/llmService.ts` → `RemoteProxyProvider` POSTs to `EXPO_PUBLIC_AI_PROXY_URL`:
+```json
+{ "system": "...", "context": { "userName": "...", "members": [...], "upcoming": [...] },
+  "messages": [{ "role": "user", "content": "Gift ideas for Grandma under $40" }] }
+```
+The proxy calls your model provider using a server-held API key, asks for JSON output, and returns
+`{ "text": string, "actions"?: AssistantAction[] }`. Actions are always shown as tap-to-confirm cards.
+Never put a model API key in `EXPO_PUBLIC_*`: those values ship inside the app.
+
+To get real token streaming, return Server-Sent Events from the proxy and read them with
+`expo/fetch` (which supports streaming response bodies) in place of the buffered `res.json()`.
+
+## 3. Retailers (Amazon, Target)
+
+`src/services/retailers/` exposes a `RetailerAdapter` interface. What's real today:
+- **Link parsing (working):** Amazon ASINs and Target TCINs are detected from pasted URLs.
+- **Wishlist import (sandbox):** neither retailer offers a public consumer OAuth API for lists or registries.
+  Realistic production paths:
+  - Amazon: the Associates program's product APIs (approval required, server-side) for product
+    details, plus `EXPO_PUBLIC_AMAZON_ASSOCIATE_TAG` on outbound links.
+  - Target: an affiliate network (Impact) product feed for search and deep links.
+  - A share-extension so users can "Share → FamilyHub" from the store apps.
+To add a real adapter, implement `connect` and `importWishlist` against your backend and set `mode: 'live'`.
+
+## 4. Device calendar and notifications
+- `expo-calendar`: iOS writes to the default calendar; Android uses the primary writable calendar
+  or creates a local "FamilyHub" calendar. Permission denied → event stays in-app with a friendly toast.
+- `expo-notifications`: local scheduled notifications (date, daily, weekly, monthly, yearly) and an
+  Android `family-reminders` channel. Works in Expo Go and simulators; no push token needed.
+
+## 5. Lovable (companion web)
+Suggested Lovable project: **FamilyHub Invite**. Pages:
+- `/join/:code`: shows "Join The Rivera Family", buttons for *Open in app* (`familyhub://join/:code`)
+  and the App Store / Play Store.
+- Optional `/admin`: a read-only family overview once a shared backend exists.
+Seed its schema from `src/types/models.ts`, then set `EXPO_PUBLIC_INVITE_BASE_URL` to the deployed URL.
+
+## 6. Auth and backend
+`src/services/authService.ts` is a mock `AuthProvider`. A Supabase drop-in maps 1:1
+(`signInWithPassword`, `signUp`, `signInWithOtp`, `signInWithOAuth`). When you add a backend, also enforce
+spoiler protection and gift-exchange privacy with row-level security, not just in the UI.
