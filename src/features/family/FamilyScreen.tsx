@@ -109,7 +109,9 @@ export default function FamilyScreen() {
       </Card>
 
       <SectionHeader title="Account" />
-      <Button label="Sign out" variant="secondary" icon="log-out-outline" onPress={signOut} />
+      <Button label="Sign out" variant="secondary" icon="log-out-outline" onPress={() => Alert.alert('Sign out?', 'Your family’s data stays on this phone. Sign back in any time.', [
+        { text: 'Cancel', style: 'cancel' }, { text: 'Sign out', style: 'destructive', onPress: signOut },
+      ])} />
       <Button label="Reload sample family" variant="ghost" onPress={() => Alert.alert('Reload sample family?', 'This replaces everything on this device with the Rivera family demo.', [
         { text: 'Cancel', style: 'cancel' }, { text: 'Reload', onPress: loadSampleFamily },
       ])} />

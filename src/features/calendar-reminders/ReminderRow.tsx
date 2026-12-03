@@ -1,13 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { Avatar, Button, Chip, ChipRow, Field, Sheet } from '@/components/ui';
+import { Avatar, Button, Chip, ChipRow, Field, Glass, Sheet } from '@/components/ui';
 import { toast } from '@/components/Toast';
 import { haptics } from '@/services/haptics';
 import { cancelReminder, describeScheduleFailure, scheduleReminder } from '@/services/notificationService';
 import { dispatchZap, isZapConfigured } from '@/services/zapierService';
 import { useAppStore, useFamilyMembers } from '@/store/appStore';
-import { colors, radius, shadow, spacing, touch, type } from '@/theme';
+import { colors, radius, spacing, touch, type } from '@/theme';
 import type { Recurrence, ReminderItem } from '@/types/models';
 import { relativeDay } from './agenda';
 import { WhenPicker } from './WhenPicker';
@@ -17,7 +17,9 @@ export function ReminderRow({ reminder, onEdit }: { reminder: ReminderItem; onEd
   const assignee = useAppStore((s) => (reminder.assignedMemberId ? s.users[reminder.assignedMemberId] : undefined));
   const overdue = !reminder.completed && reminder.dueAt && new Date(reminder.dueAt) < new Date();
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface, borderRadius: radius.md, marginBottom: spacing.sm, paddingRight: spacing.md, ...shadow }}>
+    // Glass, not a translucent fill + elevation: Android draws the shadow through see-through backgrounds as a stray stripe.
+    <Glass rounded={radius.md} style={{ marginBottom: spacing.sm }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', paddingRight: spacing.md }}>
       <Pressable onPress={() => { reminder.completed ? haptics.tap() : haptics.success(); toggle(reminder.id); }}
         accessibilityRole="checkbox" accessibilityState={{ checked: reminder.completed }} accessibilityLabel={reminder.title}
         style={{ width: touch + 8, height: touch + 8, alignItems: 'center', justifyContent: 'center' }}>
@@ -32,6 +34,7 @@ export function ReminderRow({ reminder, onEdit }: { reminder: ReminderItem; onEd
       </Pressable>
       {assignee && <Avatar user={assignee} size={32} />}
     </View>
+    </Glass>
   );
 }
 

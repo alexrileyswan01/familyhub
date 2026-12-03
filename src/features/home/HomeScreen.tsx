@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import React, { useMemo } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
-import { Avatar, AvatarStack, Card, EmptyState, Glass, Screen, SectionHeader } from '@/components/ui';
+import { Avatar, AvatarStack, Card, EmptyState, Glass, IconButton, Screen, SectionHeader } from '@/components/ui';
 import { buildAgenda, kindStyle, relativeDay } from '@/features/calendar-reminders/agenda';
 import { ReminderRow } from '@/features/calendar-reminders/ReminderRow';
 import { pickProfilePhoto } from '@/services/photoService';
@@ -47,7 +47,12 @@ export default function HomeScreen() {
     <Screen
       title={`${greeting()}, ${me?.name ?? 'friend'}`}
       subtitle={family?.name}
-      right={me ? <Avatar user={me} size={48} ring onEditPhoto={() => editPhoto(me.id, Boolean(me.photoUri))} /> : null}
+      right={me ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+          <IconButton icon="settings-outline" label="Settings and sign out" onPress={() => router.push('/family')} />
+          <Avatar user={me} size={48} ring onEditPhoto={() => editPhoto(me.id, Boolean(me.photoUri))} />
+        </View>
+      ) : null}
     >
       {nextBday && bdayPerson && (
         <Card style={{ backgroundColor: colors.hero, borderRadius: radius.lg }} onPress={() => router.push(bdayGroup ? `/gifting/${bdayGroup.id}` : '/(tabs)/gifting')}>

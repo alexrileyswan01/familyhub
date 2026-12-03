@@ -52,7 +52,7 @@ export default function RootLayout() {
           }}>
             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
             <Stack.Screen name="(auth)" options={{ headerShown: false }} />
-            <Stack.Screen name="family" options={{ title: 'Family' }} />
+            <Stack.Screen name="family" options={{ title: 'Family & settings' }} />
             <Stack.Screen name="reminders" options={{ title: 'Reminders' }} />
             <Stack.Screen name="connected-accounts" options={{ title: 'Connected Stores' }} />
             <Stack.Screen name="gifting/[groupId]" options={{ title: '' }} />
