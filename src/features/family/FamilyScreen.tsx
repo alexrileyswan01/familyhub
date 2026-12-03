@@ -1,0 +1,121 @@
+import * as Clipboard from 'expo-clipboard';
+import React, { useState } from 'react';
+import { Alert, Share, Text, View } from 'react-native';
+import { Avatar, Button, Card, Chip, ChipRow, Field, Screen, SectionHeader, Sheet } from '@/components/ui';
+import { toast } from '@/components/Toast';
+import { haptics } from '@/services/haptics';
+import { dispatchZap } from '@/services/zapierService';
+import { useAppStore, useCurrentUser, useFamilyMembers } from '@/store/appStore';
+import { colors, spacing, type } from '@/theme';
+import type { FamilyRole, User } from '@/types/models';
+
+const EMOJIS = ['🌻', '🎸', '🎨', '🦖', '🌹', '🎣', '🐶', '🚀', '⚽', '📚', '🍪', '🦄'];
+const ROLES: { id: FamilyRole; label: string }[] = [
+  { id: 'admin', label: 'Admin / Parent' }, { id: 'member', label: 'Member' }, { id: 'kid', label: 'Kid-friendly' },
+];
+const inviteBase = process.env.EXPO_PUBLIC_INVITE_BASE_URL ?? 'familyhub://join';
+
+export default function FamilyScreen() {
+  const me = useCurrentUser();
+  const members = useFamilyMembers();
+  const { family, invites, createInvite, addMember, updateMember, signOut, loadSampleFamily, resetAll } = useAppStore();
+  const [editing, setEditing] = useState<Partial<User> | null>(null);
+  const [inviteTo, setInviteTo] = useState('');
+  const [inviteRole, setInviteRole] = useState<FamilyRole>('member');
+  const [sending, setSending] = useState(false);
+  const [interestsText, setInterestsText] = useState('');
+  const openEditor = (u: Partial<User>) => { setInterestsText((u.interests ?? []).join(', ')); setEditing(u); };
+  const isAdmin = me?.role === 'admin';
+  if (!family) return null;
+
+  const link = `${inviteBase}/${family.inviteCode}`;
+  const shareLink = () => Share.share({ message: `Join ${family.name} on FamilyHub 🏡\n${link}\nOr enter code: ${family.inviteCode}` });
+
+  const sendInvite = async () => {
+    const isEmail = inviteTo.includes('@');
+    const isPhone = /^[+\d][\d\s()-]{6,}$/.test(inviteTo.trim());
+    if (!isEmail && !isPhone) return toast('Enter an email address or phone number.', 'warn');
+    setSending(true);
+    const invite = createInvite(isEmail ? 'email' : 'sms', inviteRole, inviteTo.trim());
+    const r = await dispatchZap({ type: 'invite.send', invite, familyName: family.name, inviterName: me?.name ?? 'Your family', inviteUrl: `${inviteBase}/${invite.code}` });
+    setSending(false);
+    if (!r.ok) return toast(`Invite saved, but sending failed (${r.error}). You can share the link instead.`, 'warn');
+    haptics.success();
+    setInviteTo('');
+    toast(r.dryRun ? `Invite created (demo: no ${isEmail ? 'email' : 'text'} actually sent)` : 'Invite sent! 💌', 'success');
+  };
+
+  const saveMember = () => {
+    if (!editing?.name?.trim()) return toast('Every family member needs a name.', 'warn');
+    if (editing.birthday && !/^\d{2}-\d{2}$/.test(editing.birthday)) return toast('Birthday format is MM-DD, like 04-17.', 'warn');
+    const interests = interestsText.split(',').map((t) => t.trim()).filter(Boolean);
+    if (editing.id) updateMember(editing.id, { ...editing, interests });
+    else addMember({ name: editing.name.trim(), avatarEmoji: editing.avatarEmoji ?? '🙂', role: editing.role ?? 'member', birthday: editing.birthday, relationship: editing.relationship, interests });
+    haptics.success();
+    setEditing(null);
+  };
+
+  return (
+    <Screen edges={[]}>
+      <Text style={type.title}>{family.name}</Text>
+      <Text style={[type.small, { marginBottom: spacing.md }]}>{members.length} members</Text>
+
+      <SectionHeader title="Members" action={isAdmin ? '+ Add' : undefined} onAction={() => openEditor({ avatarEmoji: '🙂', role: 'member' })} />
+      {members.map((m, i) => (
+        <Card key={m.id} index={i} onPress={isAdmin || m.id === me?.id ? () => openEditor(m) : undefined}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+            <Avatar user={m} />
+            <View style={{ flex: 1 }}>
+              <Text style={type.label}>{m.name}{m.id === me?.id ? ' (you)' : ''}</Text>
+              <Text style={type.small}>{[m.relationship, m.birthday && `🎂 ${m.birthday}`, ROLES.find((r) => r.id === m.role)?.label].filter(Boolean).join(' · ')}</Text>
+            </View>
+          </View>
+        </Card>
+      ))}
+
+      <SectionHeader title="Invite family" />
+      <Card>
+        <Text style={type.small}>Family code</Text>
+        <Text selectable style={{ fontSize: 32, fontWeight: '800', letterSpacing: 6, color: colors.primaryDark, marginVertical: spacing.sm }}>{family.inviteCode}</Text>
+        <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+          <Button small label="Copy code" icon="copy-outline" variant="secondary" style={{ flex: 1 }}
+            onPress={async () => { await Clipboard.setStringAsync(family.inviteCode); toast('Code copied!', 'success'); }} />
+          <Button small label="Share link" icon="share-outline" style={{ flex: 1 }} onPress={shareLink} />
+        </View>
+      </Card>
+      <Card>
+        <Field label="Send an invite by email or text" value={inviteTo} onChangeText={setInviteTo} placeholder="grandpa@example.com or +1 555 123 4567" autoCapitalize="none" keyboardType="email-address" />
+        <Text style={[type.label, { marginBottom: 6 }]}>Their role</Text>
+        <ChipRow>{ROLES.map((r) => <Chip key={r.id} label={r.label} selected={inviteRole === r.id} onPress={() => setInviteRole(r.id)} />)}</ChipRow>
+        <Button label="Send invite" icon="paper-plane-outline" onPress={sendInvite} loading={sending} disabled={!isAdmin} />
+        {!isAdmin && <Text style={[type.small, { marginTop: 6 }]}>Only admins can send invites. Share the code instead!</Text>}
+      </Card>
+      {invites.length > 0 && invites.slice(0, 5).map((inv) => (
+        <Text key={inv.id} style={[type.small, { marginBottom: 4 }]}>✉️ {inv.sentTo ?? inv.channel} · code {inv.code} · {inv.status}</Text>
+      ))}
+
+      <SectionHeader title="Account" />
+      <Button label="Sign out" variant="secondary" icon="log-out-outline" onPress={signOut} />
+      <Button label="Reload sample family" variant="ghost" onPress={() => Alert.alert('Reload sample family?', 'This replaces everything on this device with the Rivera family demo.', [
+        { text: 'Cancel', style: 'cancel' }, { text: 'Reload', onPress: loadSampleFamily },
+      ])} />
+      <Button label="Erase all data on this device" variant="danger" onPress={() => Alert.alert('Erase everything?', 'This can’t be undone.', [
+        { text: 'Keep my data', style: 'cancel' }, { text: 'Erase', style: 'destructive', onPress: resetAll },
+      ])} />
+
+      <Sheet visible={!!editing} onClose={() => setEditing(null)} title={editing?.id ? 'Edit member' : 'Add a family member'}>
+        {editing && (
+          <>
+            <ChipRow>{EMOJIS.map((e) => <Chip key={e} label={e} selected={editing.avatarEmoji === e} onPress={() => setEditing({ ...editing, avatarEmoji: e })} />)}</ChipRow>
+            <Field label="Name" value={editing.name ?? ''} onChangeText={(name) => setEditing({ ...editing, name })} placeholder="Grandma Rosa" />
+            <Field label="Relationship (optional)" value={editing.relationship ?? ''} onChangeText={(relationship) => setEditing({ ...editing, relationship })} placeholder="Grandma, Cousin, Uncle…" />
+            <Field label="Birthday (MM-DD)" value={editing.birthday ?? ''} onChangeText={(birthday) => setEditing({ ...editing, birthday })} placeholder="04-17" keyboardType="numbers-and-punctuation" maxLength={5} />
+            <Field label="Interests (comma separated)" value={interestsText} onChangeText={setInterestsText} placeholder="baking, jazz, crosswords" />
+            {isAdmin && <ChipRow>{ROLES.map((r) => <Chip key={r.id} label={r.label} selected={editing.role === r.id} onPress={() => setEditing({ ...editing, role: r.id })} />)}</ChipRow>}
+            <Button label="Save" onPress={saveMember} />
+          </>
+        )}
+      </Sheet>
+    </Screen>
+  );
+}
