@@ -1,0 +1,26 @@
+export const makeId = (prefix = 'id'): string =>
+  `${prefix}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+
+// No 0/O/1/I so codes are easy to read aloud to Grandma over the phone.
+const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+export const makeInviteCode = (len = 6): string =>
+  Array.from({ length: len }, () => ALPHABET[Math.floor(Math.random() * ALPHABET.length)]).join('');
+
+export const nowISO = () => new Date().toISOString();
+
+export const daysFromNow = (days: number, hour = 9): string => {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  d.setHours(hour, 0, 0, 0);
+  return d.toISOString();
+};
+
+/** Next occurrence of a "MM-DD" or "YYYY-MM-DD" birthday, from today. */
+export const nextBirthday = (birthday: string, from = new Date()): Date => {
+  const parts = birthday.split('-').map(Number);
+  const [m, d] = parts.length === 3 ? [parts[1], parts[2]] : [parts[0], parts[1]];
+  const next = new Date(from.getFullYear(), m - 1, d, 9);
+  const today = new Date(from.getFullYear(), from.getMonth(), from.getDate());
+  if (next < today) next.setFullYear(next.getFullYear() + 1);
+  return next;
+};

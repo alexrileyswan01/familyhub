@@ -1,0 +1,162 @@
+// Shared domain models. Also the schema contract for a backend or a Lovable companion app.
+
+export type ID = string;
+export type ISODate = string; // e.g. "2026-12-24T18:00:00.000Z"
+
+export type FamilyRole = 'admin' | 'member' | 'kid';
+
+export interface User {
+  id: ID;
+  name: string;
+  email?: string;
+  avatarEmoji: string; // lightweight avatars without image uploads
+  avatarColor: string;
+  birthday?: string; // "MM-DD" or "YYYY-MM-DD"
+  relationship?: string; // "Mom", "Grandpa", "Cousin"
+  role: FamilyRole;
+  interests?: string[];
+}
+
+export interface FamilySpace {
+  id: ID;
+  name: string;
+  memberIds: ID[];
+  inviteCode: string;
+  createdAt: ISODate;
+}
+
+export type InviteChannel = 'link' | 'code' | 'email' | 'sms';
+
+export interface FamilyInvite {
+  id: ID;
+  familyId: ID;
+  code: string;
+  channel: InviteChannel;
+  sentTo?: string;
+  role: FamilyRole;
+  createdAt: ISODate;
+  expiresAt: ISODate;
+  status: 'pending' | 'accepted' | 'expired';
+}
+
+export type EventKind = 'birthday' | 'holiday' | 'gift-deadline' | 'event';
+
+export interface FamilyEvent {
+  id: ID;
+  familyId: ID;
+  title: string;
+  kind: EventKind;
+  start: ISODate;
+  end?: ISODate;
+  allDay: boolean;
+  assignedMemberIds: ID[];
+  notes?: string;
+  deviceCalendarEventId?: string;
+  createdBy: ID;
+}
+
+export type Recurrence = 'none' | 'daily' | 'weekly' | 'monthly' | 'yearly';
+
+export interface ReminderItem {
+  id: ID;
+  familyId: ID;
+  title: string;
+  dueAt?: ISODate;
+  recurrence: Recurrence;
+  assignedMemberId?: ID;
+  shared: boolean; // false = personal to createdBy
+  completed: boolean;
+  notificationId?: string;
+  createdBy: ID;
+}
+
+export type Occasion = 'birthday' | 'holiday' | 'exchange' | 'other';
+
+export interface GiftingGroup {
+  id: ID;
+  familyId: ID;
+  name: string;
+  occasion: Occasion;
+  date?: ISODate;
+  emoji: string;
+  memberIds: ID[];
+  recipientIds: ID[]; // who the gifts are for (spoiler protection)
+  budgetCap?: number;
+  exchange?: ExchangeConfig;
+  createdBy: ID;
+}
+
+export interface ExchangeConfig {
+  participantIds: ID[];
+  exclusionPairs: [ID, ID][];
+  budgetCap?: number;
+  drawnAt?: ISODate;
+}
+
+export type Priority = 'low' | 'medium' | 'high';
+export type RetailerId = 'amazon' | 'target' | 'other';
+
+export interface GiftIdea {
+  id: ID;
+  groupId?: ID; // undefined = personal wishlist item
+  forMemberId: ID; // recipient
+  title: string;
+  notes?: string;
+  priceMin?: number;
+  priceMax?: number;
+  link?: string;
+  retailer?: RetailerId;
+  priority: Priority;
+  claimedById?: ID; // hidden from recipient
+  purchased: boolean; // hidden from recipient
+  addedById: ID;
+  createdAt: ISODate;
+}
+
+export interface ConnectedRetailerAccount {
+  id: ID;
+  userId: ID;
+  retailer: RetailerId;
+  displayName: string;
+  status: 'connected' | 'sandbox' | 'disconnected';
+  connectedAt?: ISODate;
+  lastImportAt?: ISODate;
+}
+
+export interface GiftAssignment {
+  id: ID;
+  groupId: ID;
+  giverId: ID;
+  receiverId: ID;
+  revealed: boolean;
+  createdAt: ISODate;
+}
+
+export type ChatRole = 'user' | 'assistant' | 'system';
+
+export type AssistantAction =
+  | { type: 'create_reminder'; title: string; dueAt?: ISODate }
+  | { type: 'create_event'; title: string; start: ISODate; kind: EventKind }
+  | { type: 'create_gift_group'; name: string; occasion: Occasion }
+  | { type: 'add_gift_idea'; title: string; forMemberId?: ID; priceMax?: number }
+  | { type: 'navigate'; route: string; label: string };
+
+export interface ChatMessage {
+  id: ID;
+  role: ChatRole;
+  text: string;
+  createdAt: ISODate;
+  actions?: AssistantAction[];
+  streaming?: boolean;
+}
+
+export type GameKind = 'trivia' | 'would-you-rather' | 'memory' | 'emoji';
+
+export interface GameSession {
+  id: ID;
+  kind: GameKind;
+  playerIds: ID[];
+  scores: Record<ID, number>;
+  startedAt: ISODate;
+  finishedAt?: ISODate;
+}
