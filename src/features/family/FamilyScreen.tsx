@@ -5,13 +5,16 @@ import { Avatar, Button, Card, Chip, ChipRow, Field, Screen, SectionHeader, Shee
 import { toast } from '@/components/Toast';
 import { haptics } from '@/services/haptics';
 import { dispatchZap } from '@/services/zapierService';
-import { useAppStore, useCurrentUser, useFamilyMembers } from '@/store/appStore';
-import { colors, spacing, type } from '@/theme';
+import { useAppStore, useCurrentUser, useFamilyMembers, useThemePreference } from '@/store/appStore';
+import { colors, spacing, ThemePreference, type } from '@/theme';
 import type { FamilyRole, User } from '@/types/models';
 
 const EMOJIS = ['🌻', '🎸', '🎨', '🦖', '🌹', '🎣', '🐶', '🚀', '⚽', '📚', '🍪', '🦄'];
 const ROLES: { id: FamilyRole; label: string }[] = [
   { id: 'admin', label: 'Admin / Parent' }, { id: 'member', label: 'Member' }, { id: 'kid', label: 'Kid-friendly' },
+];
+const APPEARANCE: { id: ThemePreference; label: string }[] = [
+  { id: 'system', label: 'Match my phone' }, { id: 'light', label: 'Light' }, { id: 'dark', label: 'Dark' },
 ];
 const inviteBase = process.env.EXPO_PUBLIC_INVITE_BASE_URL ?? 'familyhub://join';
 
@@ -24,6 +27,8 @@ export default function FamilyScreen() {
   const [inviteRole, setInviteRole] = useState<FamilyRole>('member');
   const [sending, setSending] = useState(false);
   const [interestsText, setInterestsText] = useState('');
+  const themePref = useThemePreference();
+  const setThemePreference = useAppStore((s) => s.setThemePreference);
   const openEditor = (u: Partial<User>) => { setInterestsText((u.interests ?? []).join(', ')); setEditing(u); };
   const isAdmin = me?.role === 'admin';
   if (!family) return null;
@@ -93,6 +98,14 @@ export default function FamilyScreen() {
       {invites.length > 0 && invites.slice(0, 5).map((inv) => (
         <Text key={inv.id} style={[type.small, { marginBottom: 4 }]}>✉️ {inv.sentTo ?? inv.channel} · code {inv.code} · {inv.status}</Text>
       ))}
+
+      <SectionHeader title="Appearance" />
+      <Card tint="lavender">
+        <Text style={[type.small, { marginBottom: spacing.sm }]}>Just for you on this account. Everyone in the family picks their own.</Text>
+        <ChipRow>{APPEARANCE.map((a) => (
+          <Chip key={a.id} label={a.label} selected={themePref === a.id} onPress={() => me && setThemePreference(me.id, a.id)} />
+        ))}</ChipRow>
+      </Card>
 
       <SectionHeader title="Account" />
       <Button label="Sign out" variant="secondary" icon="log-out-outline" onPress={signOut} />
