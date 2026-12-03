@@ -2,13 +2,13 @@ import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import React, { ReactNode } from 'react';
 import {
-  ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleProp, StyleSheet,
+  ActivityIndicator, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleProp, StyleSheet,
   Text, TextInput, TextInputProps, View, ViewStyle,
 } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { haptics } from '@/services/haptics';
-import { colors, fonts, glassTint, GlassTint, radius, scheme, shadow, spacing, touch, type } from '@/theme';
+import { colors, fonts, glassTint, GlassTint, inkOf, pastelOf, radius, scheme, shadow, spacing, touch, type } from '@/theme';
 import type { User } from '@/types/models';
 
 type IconName = keyof typeof Ionicons.glyphMap;
@@ -188,15 +188,33 @@ export const ChipRow = ({ children }: { children: ReactNode }) => (
   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.md }}>{children}</View>
 );
 
-// ---------- Avatar ----------
-export function Avatar({ user, size = 44, ring }: { user?: Pick<User, 'avatarEmoji' | 'avatarColor' | 'name'>; size?: number; ring?: boolean }) {
-  return (
-    <View accessibilityLabel={user?.name} style={{
-      width: size, height: size, borderRadius: size / 2, backgroundColor: user?.avatarColor ?? colors.border,
+// ---------- Avatar: photo, or a pastel initial circle until a photo is added ----------
+export function Avatar({ user, size = 44, ring, onEditPhoto }: {
+  user?: Pick<User, 'avatarColor' | 'name' | 'photoUri'>; size?: number; ring?: boolean; onEditPhoto?: () => void;
+}) {
+  const base = user?.avatarColor ?? '#9C89B8';
+  const initial = (user?.name ?? '?').replace(/^(Grandma|Grandpa|Aunt|Uncle)\s+/i, '').charAt(0).toUpperCase();
+  const circle = (
+    <View accessibilityLabel={user?.photoUri ? user?.name : `${user?.name ?? 'Someone'}, no photo yet`} style={{
+      width: size, height: size, borderRadius: size / 2, backgroundColor: pastelOf(base), overflow: 'hidden',
       alignItems: 'center', justifyContent: 'center', borderWidth: ring ? 3 : 0, borderColor: colors.bg,
     }}>
-      <Text style={{ fontSize: size * 0.5 }}>{user?.avatarEmoji ?? '🙂'}</Text>
+      {user?.photoUri
+        ? <Image source={{ uri: user.photoUri }} style={{ width: '100%', height: '100%' }} />
+        : <Text style={{ fontFamily: fonts.display, fontSize: size * 0.42, color: inkOf(base) }}>{initial}</Text>}
     </View>
+  );
+  if (!onEditPhoto) return circle;
+  const badge = Math.max(18, size * 0.38);
+  return (
+    <Pressable onPress={() => { haptics.tap(); onEditPhoto(); }} accessibilityRole="button"
+      accessibilityLabel={user?.photoUri ? `Change ${user?.name}'s photo` : `Add a photo for ${user?.name}`} hitSlop={6}>
+      {circle}
+      <View style={{ position: 'absolute', right: -3, bottom: -3, width: badge, height: badge, borderRadius: badge / 2,
+        backgroundColor: colors.primary, borderWidth: 2, borderColor: colors.bg, alignItems: 'center', justifyContent: 'center' }}>
+        <Ionicons name="camera" size={badge * 0.55} color={colors.white} />
+      </View>
+    </Pressable>
   );
 }
 
