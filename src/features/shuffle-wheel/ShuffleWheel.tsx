@@ -5,7 +5,9 @@ import Svg, { Circle, G, Path, Polygon, Text as SvgText } from 'react-native-svg
 import { colors } from '@/theme';
 import type { User } from '@/types/models';
 
-const SLICE_COLORS = ['#E07A5F', '#F2CC8F', '#81B29A', '#8FB8DE', '#B5838D', '#9C89B8', '#F4A261', '#90BE6D'];
+// Pastel slices with dark ink labels: readable in both Light and Dark mode.
+const SLICE_COLORS = ['#FFB4A2', '#FFE08A', '#A8E6CF', '#A0C4FF', '#CDB4FF', '#FFC6E0', '#FFD6A5', '#BDE0FE'];
+const INK = '#2B2350';
 
 function slicePath(cx: number, cy: number, r: number, a0: number, a1: number) {
   const rad = (a: number) => ((a - 90) * Math.PI) / 180;
@@ -43,7 +45,7 @@ export function ShuffleWheel({ members, spinKey, onSpinEnd, size = 300 }: {
     <View style={{ width: size, height: size + 16, alignItems: 'center' }} accessible accessibilityLabel={`Gift wheel with ${members.length} people`}>
       <Animated.View style={[{ width: size, height: size, marginTop: 16 }, style]}>
         <Svg width={size} height={size}>
-          <Circle cx={c} cy={c} r={r + 6} fill={colors.white} />
+          <Circle cx={c} cy={c} r={r + 6} fill={colors.surfaceAlt} />
           {members.map((m, i) => {
             const a0 = (360 / n) * i;
             const a1 = a0 + 360 / n;
@@ -56,7 +58,7 @@ export function ShuffleWheel({ members, spinKey, onSpinEnd, size = 300 }: {
                 <Path d={n === 1 ? `M${c},${c - r} A${r},${r} 0 1 1 ${c - 0.01},${c - r} Z` : slicePath(c, c, r, a0, a1)}
                   fill={SLICE_COLORS[i % SLICE_COLORS.length]} stroke={colors.white} strokeWidth={3} />
                 <SvgText x={tx} y={ty - 6} fontSize={22} textAnchor="middle">{m.avatarEmoji}</SvgText>
-                <SvgText x={tx} y={ty + 16} fontSize={n > 8 ? 10 : 13} fontWeight="700" fill={colors.text} textAnchor="middle">{label}</SvgText>
+                <SvgText x={tx} y={ty + 16} fontSize={n > 8 ? 10 : 13} fontWeight="700" fill={INK} textAnchor="middle">{label}</SvgText>
               </G>
             );
           })}
@@ -66,7 +68,7 @@ export function ShuffleWheel({ members, spinKey, onSpinEnd, size = 300 }: {
       </Animated.View>
       {/* Pointer */}
       <Svg width={36} height={30} style={{ position: 'absolute', top: 0 }}>
-        <Polygon points="4,0 32,0 18,28" fill={colors.text} stroke={colors.white} strokeWidth={2} />
+        <Polygon points="4,0 32,0 18,28" fill={colors.text} stroke={colors.bg} strokeWidth={2} />
       </Svg>
     </View>
   );
