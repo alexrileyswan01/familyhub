@@ -101,16 +101,19 @@ export const shadow = Platform.select({
   default: {},
 }) as object;
 
-/** Swap the live palette. Call during render, before children render (root layout does this). */
+/**
+ * Swap the live palette. Call during render, before children render (root layout does this).
+ * React Native freezes style objects once they are used, so each text style is REPLACED with a
+ * fresh copy rather than edited in place.
+ */
 export function applyTheme(next: Scheme) {
   scheme = next;
   Object.assign(colors, palettes[next]);
-  type.title.color = colors.text;
-  type.h2.color = colors.text;
-  type.body.color = colors.text;
-  type.small.color = colors.textMuted;
-  type.label.color = colors.text;
-  if (Platform.OS === 'ios') (shadow as { shadowColor?: string; shadowOpacity?: number }).shadowColor = colors.shadowColor;
+  type.title = { ...type.title, color: colors.text };
+  type.h2 = { ...type.h2, color: colors.text };
+  type.body = { ...type.body, color: colors.text };
+  type.small = { ...type.small, color: colors.textMuted };
+  type.label = { ...type.label, color: colors.text };
 }
 
 export const resolveScheme = (pref: ThemePreference, system: string | null | undefined): Scheme =>
