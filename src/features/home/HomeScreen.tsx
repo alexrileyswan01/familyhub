@@ -1,4 +1,3 @@
-import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useMemo } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -6,9 +5,9 @@ import Svg, { Circle } from 'react-native-svg';
 import { Avatar, AvatarStack, Card, EmptyState, Glass, Screen, SectionHeader } from '@/components/ui';
 import { buildAgenda, kindStyle, relativeDay } from '@/features/calendar-reminders/agenda';
 import { ReminderRow } from '@/features/calendar-reminders/ReminderRow';
-import { haptics } from '@/services/haptics';
+import { pickProfilePhoto } from '@/services/photoService';
 import { useAppStore, useCurrentUser, useFamilyMembers } from '@/store/appStore';
-import { colors, fonts, GlassTint, radius, spacing, touch, type } from '@/theme';
+import { colors, fonts, radius, spacing, type } from '@/theme';
 
 const greeting = () => {
   const h = new Date().getHours();
@@ -38,18 +37,17 @@ export default function HomeScreen() {
   const bdayGroup = bdayIsMe ? undefined : groups.find((g) => bdayPerson && g.recipientIds.includes(bdayPerson.id));
   const bdayIdeas = ideas.filter((i) => bdayGroup && i.groupId === bdayGroup.id);
 
-  const quick: { icon: 'people' | 'alarm' | 'sparkles' | 'gift'; label: string; onPress: () => void; tint: GlassTint; iconColor: string }[] = [
-    { icon: 'people', label: 'Family', onPress: () => router.push('/family'), tint: 'lavender', iconColor: '#6F5BD3' },
-    { icon: 'alarm', label: 'Reminders', onPress: () => router.push('/reminders'), tint: 'peach', iconColor: '#D9553A' },
-    { icon: 'sparkles', label: 'Ask Helper', onPress: () => router.push('/(tabs)/assistant'), tint: 'butter', iconColor: '#B7860B' },
-    { icon: 'gift', label: 'Wishlists', onPress: () => router.push('/(tabs)/gifting'), tint: 'mint', iconColor: '#2E8F69' },
-  ];
+  const updateMember = useAppStore((s) => s.updateMember);
+  const editPhoto = (id: string, hasPhoto: boolean) => pickProfilePhoto({
+    hasPhoto, onPicked: (uri) => updateMember(id, { photoUri: uri }), onRemove: () => updateMember(id, { photoUri: undefined }),
+  });
+  const needPhotos = members.some((m) => !m.photoUri);
 
   return (
     <Screen
       title={`${greeting()}, ${me?.name ?? 'friend'}`}
       subtitle={family?.name}
-      right={<Pressable onPress={() => router.push('/family')} accessibilityLabel="Family and settings"><Avatar user={me} size={48} /></Pressable>}
+      right={me ? <Avatar user={me} size={48} ring onEditPhoto={() => editPhoto(me.id, Boolean(me.photoUri))} /> : null}
     >
       {nextBday && bdayPerson && (
         <Card style={{ backgroundColor: colors.hero, borderRadius: radius.lg }} onPress={() => router.push(bdayGroup ? `/gifting/${bdayGroup.id}` : '/(tabs)/gifting')}>
@@ -74,17 +72,22 @@ export default function HomeScreen() {
         </Card>
       )}
 
-      <View style={{ flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.md }}>
-        {quick.map((q) => (
-          <Pressable key={q.label} onPress={() => { haptics.tap(); q.onPress(); }} accessibilityRole="button" accessibilityLabel={q.label}
-            style={({ pressed }) => ({ flex: 1, opacity: pressed ? 0.8 : 1 })}>
-            <Glass tint={q.tint} style={{ alignItems: 'center', paddingVertical: spacing.md, minHeight: touch }}>
-              <Ionicons name={q.icon} size={24} color={q.iconColor} />
-              <Text style={[type.small, { color: colors.text, marginTop: 6, fontFamily: fonts.bodyBold }]}>{q.label}</Text>
-            </Glass>
+      <Glass tint="mint" rounded={radius.lg} style={{ paddingVertical: spacing.md, paddingHorizontal: spacing.sm, marginBottom: spacing.md }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: spacing.sm, marginBottom: spacing.sm }}>
+          <Text style={{ fontFamily: fonts.displayMedium, fontSize: 16, color: colors.text }}>Family</Text>
+          <Pressable onPress={() => router.push('/family')} hitSlop={10} accessibilityRole="button">
+            <Text style={{ fontFamily: fonts.bodyBold, fontSize: 13, color: colors.accent }}>{needPhotos ? 'Add photos' : 'See all'}</Text>
           </Pressable>
-        ))}
-      </View>
+        </View>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-around' }}>
+          {members.filter((m) => m.id !== me?.id).slice(0, 5).map((m) => (
+            <View key={m.id} style={{ alignItems: 'center', gap: 4, width: 60 }}>
+              <Avatar user={m} size={52} onEditPhoto={() => editPhoto(m.id, Boolean(m.photoUri))} />
+              <Text numberOfLines={1} style={{ fontFamily: fonts.bodyBold, fontSize: 12, color: colors.text }}>{m.name.replace(/^(Grandma|Grandpa)\s+/, '')}</Text>
+            </View>
+          ))}
+        </View>
+      </Glass>
 
       {exchange && (
         <Card onPress={() => router.push(`/shuffle/${exchange.id}`)} style={{ backgroundColor: colors.primary }}>
@@ -116,13 +119,6 @@ export default function HomeScreen() {
         ? <EmptyState emoji="✅" title="All caught up!" body="Enjoy the quiet. Or add a reminder for the next big day." />
         : myReminders.map((r) => <ReminderRow key={r.id} reminder={r} />)}
 
-      <SectionHeader title="The family" />
-      <Card onPress={() => router.push('/family')}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <AvatarStack users={members} size={40} />
-          <Text style={[type.small, { color: colors.primaryDark, fontWeight: '700' }]}>Invite more →</Text>
-        </View>
-      </Card>
     </Screen>
   );
 }

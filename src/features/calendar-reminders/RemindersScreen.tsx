@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import { useLocalSearchParams } from 'expo-router';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Button, Chip, ChipRow, EmptyState, Screen, SectionHeader } from '@/components/ui';
 import { useAppStore, useCurrentUser } from '@/store/appStore';
 import type { ReminderItem } from '@/types/models';
@@ -11,6 +12,8 @@ export default function RemindersScreen() {
   const reminders = useAppStore((s) => s.reminders);
   const [filter, setFilter] = useState<Filter>('all');
   const [editing, setEditing] = useState<Partial<ReminderItem> | null>(null);
+  const { new: openNew } = useLocalSearchParams<{ new?: string }>();
+  useEffect(() => { if (openNew) setEditing({}); }, [openNew]); // from the + drawer
 
   const visible = useMemo(() => reminders
     .filter((r) => r.shared || r.createdBy === me?.id)
