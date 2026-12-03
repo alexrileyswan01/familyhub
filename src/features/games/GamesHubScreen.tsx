@@ -1,0 +1,42 @@
+import { useRouter } from 'expo-router';
+import React from 'react';
+import { Text, View } from 'react-native';
+import { Card, Screen, SectionHeader } from '@/components/ui';
+import { useAppStore } from '@/store/appStore';
+import { colors, radius, spacing, type } from '@/theme';
+
+const GAMES = [
+  { route: '/games/trivia', emoji: '🧠', title: 'Family Trivia & Would You Rather', blurb: 'Fun facts, questions about your own family, and silly choices.', color: colors.sky },
+  { route: '/games/memory', emoji: '🃏', title: 'Memory Match', blurb: 'Flip cards and find the festive pairs. Great for all ages.', color: colors.sage },
+  { route: '/games/emoji', emoji: '😄', title: 'Emoji Guess', blurb: 'What do 🎄🎅🎁 spell? Guess the word from the emojis.', color: colors.sun },
+] as const;
+
+export default function GamesHubScreen() {
+  const router = useRouter();
+  const sessions = useAppStore((s) => s.sessions);
+  const played = sessions.length;
+  return (
+    <Screen title="Games" subtitle="Quick, cozy games to play together">
+      {played > 0 && (
+        <View style={{ backgroundColor: colors.surfaceAlt, borderRadius: radius.md, padding: spacing.md, marginBottom: spacing.md }}>
+          <Text style={type.label}>🔥 {played} game{played > 1 ? 's' : ''} played together. Keep it going!</Text>
+        </View>
+      )}
+      {GAMES.map((g, i) => (
+        <Card key={g.route} index={i} onPress={() => router.push(g.route)}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+            <View style={{ width: 64, height: 64, borderRadius: radius.md, backgroundColor: g.color, alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ fontSize: 34 }}>{g.emoji}</Text>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={type.h2}>{g.title}</Text>
+              <Text style={type.small}>{g.blurb}</Text>
+            </View>
+          </View>
+        </Card>
+      ))}
+      <SectionHeader title="How to play" />
+      <Text style={type.body}>Play solo, or pick several players and pass the phone. Rounds take a couple of minutes. No timers and no pressure.</Text>
+    </Screen>
+  );
+}
