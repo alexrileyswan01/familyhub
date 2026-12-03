@@ -7,7 +7,7 @@ import type {
   GameSession, GiftAssignment, GiftIdea, GiftingGroup, ID, InviteChannel, ReminderItem, User,
 } from '@/types/models';
 import { makeId, makeInviteCode, nowISO } from '@/utils/id';
-import { avatarPalette } from '@/theme';
+import { avatarPalette, ThemePreference } from '@/theme';
 
 type Draft<T> = Omit<T, 'id' | 'familyId' | 'createdBy' | 'createdAt' | 'addedById'>;
 
@@ -30,6 +30,8 @@ interface AppState {
   // assistant & games
   messages: ChatMessage[];
   sessions: GameSession[];
+  // per-user appearance (System / Light / Dark), kept across sign-outs
+  themeByUser: Record<ID, ThemePreference>;
 
   // ---- actions ----
   signIn: (user: Pick<User, 'name' | 'email'>) => void;
@@ -72,6 +74,7 @@ interface AppState {
   clearChat: () => void;
 
   recordSession: (s: Omit<GameSession, 'id'>) => void;
+  setThemePreference: (userId: ID, pref: ThemePreference) => void;
 }
 
 const empty = {
@@ -88,6 +91,7 @@ export const useAppStore = create<AppState>()(
       return {
         ...empty,
         hydrated: false,
+        themeByUser: {},
 
         signIn: ({ name, email }) => {
           const existing = Object.values(get().users).find((u) => email && u.email === email);
@@ -211,6 +215,8 @@ export const useAppStore = create<AppState>()(
         updateMessage: (id, patch) => set((s) => ({ messages: s.messages.map((m) => (m.id === id ? { ...m, ...patch } : m)) })),
         clearChat: () => set({ messages: [] }),
 
+        setThemePreference: (userId, pref) => set((s) => ({ themeByUser: { ...s.themeByUser, [userId]: pref } })),
+
         recordSession: (sess) => set((s) => ({ sessions: [{ ...sess, id: makeId('game') }, ...s.sessions].slice(0, 50) })),
       };
     },
@@ -225,6 +231,9 @@ export const useAppStore = create<AppState>()(
 
 // ---- selectors ----
 export const useCurrentUser = () => useAppStore((s) => (s.currentUserId ? s.users[s.currentUserId] : undefined));
+/** The signed-in person's appearance choice; 'system' follows the phone's setting. */
+export const useThemePreference = (): ThemePreference =>
+  useAppStore((s) => (s.currentUserId ? s.themeByUser[s.currentUserId] : undefined) ?? 'system');
 export const useFamilyMembers = () => {
   const users = useAppStore((s) => s.users);
   const family = useAppStore((s) => s.family);
