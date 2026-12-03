@@ -116,5 +116,14 @@ export function applyTheme(next: Scheme) {
   type.label = { ...type.label, color: colors.text };
 }
 
+/** Soft pastel version of a member's color (for avatar circles) and a deep ink to write on it. */
+const mix = (hex: string, target: number, amt: number) => {
+  const n = parseInt(hex.replace('#', ''), 16);
+  const ch = [n >> 16, (n >> 8) & 255, n & 255].map((c) => Math.round(c + (target - c) * amt));
+  return `#${ch.map((c) => c.toString(16).padStart(2, '0')).join('')}`;
+};
+export const pastelOf = (hex: string) => mix(hex, 255, 0.68);
+export const inkOf = (hex: string) => mix(hex, 0, 0.45);
+
 export const resolveScheme = (pref: ThemePreference, system: string | null | undefined): Scheme =>
   pref === 'system' ? (system === 'dark' ? 'dark' : 'light') : pref;
