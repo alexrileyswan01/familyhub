@@ -1,5 +1,5 @@
-import { useRouter } from 'expo-router';
-import React, { useState } from 'react';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import React, { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { AvatarStack, Button, Card, Chip, ChipRow, EmptyState, Field, IconButton, Screen, SectionHeader, Sheet } from '@/components/ui';
 import { relativeDay } from '@/features/calendar-reminders/agenda';
@@ -23,6 +23,13 @@ export default function GiftingScreen() {
   const [creating, setCreating] = useState(false);
   const [editingIdea, setEditingIdea] = useState<GiftIdea | 'new' | null>(null);
   const [wishlistFor, setWishlistFor] = useState(me?.id);
+  const [swapFirst, setSwapFirst] = useState(false);
+  const { new: newParam } = useLocalSearchParams<{ new?: string }>();
+  useEffect(() => { // from the + drawer
+    if (newParam === 'idea') setEditingIdea('new');
+    if (newParam === 'swap') { setSwapFirst(true); setCreating(true); }
+    if (newParam) router.setParams({ new: undefined });
+  }, [newParam]);
 
   const wishlist = ideas.filter((i) => !i.groupId && i.forMemberId === wishlistFor);
 
@@ -56,17 +63,17 @@ export default function GiftingScreen() {
           actionLabel="Add an idea" onAction={() => setEditingIdea('new')} />
       ) : wishlist.map((idea, i) => <IdeaCard key={idea.id} idea={idea} index={i} onEdit={() => setEditingIdea(idea)} />)}
 
-      {creating && <NewGroupSheet onClose={() => setCreating(false)} onCreated={(id) => router.push(`/gifting/${id}`)} />}
+      {creating && <NewGroupSheet startAsSwap={swapFirst} onClose={() => { setCreating(false); setSwapFirst(false); }} onCreated={(id) => router.push(`/gifting/${id}`)} />}
       {editingIdea && <IdeaEditor initial={editingIdea === 'new' ? undefined : editingIdea} defaultForId={wishlistFor} onClose={() => setEditingIdea(null)} />}
     </Screen>
   );
 }
 
-function NewGroupSheet({ onClose, onCreated }: { onClose: () => void; onCreated: (id: string) => void }) {
+function NewGroupSheet({ onClose, onCreated, startAsSwap }: { onClose: () => void; onCreated: (id: string) => void; startAsSwap?: boolean }) {
   const members = useFamilyMembers();
   const addGroup = useAppStore((s) => s.addGroup);
   const [name, setName] = useState('');
-  const [occasion, setOccasion] = useState<Occasion>('birthday');
+  const [occasion, setOccasion] = useState<Occasion>(startAsSwap ? 'exchange' : 'birthday');
   const [memberIds, setMemberIds] = useState(members.map((m) => m.id));
   const [recipientIds, setRecipientIds] = useState<string[]>([]);
   const [budget, setBudget] = useState('');
