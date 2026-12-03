@@ -1,0 +1,104 @@
+import { useRouter } from 'expo-router';
+import React, { useState } from 'react';
+import { Text, View } from 'react-native';
+import { AvatarStack, Button, Card, Chip, ChipRow, EmptyState, Field, IconButton, Screen, SectionHeader, Sheet } from '@/components/ui';
+import { relativeDay } from '@/features/calendar-reminders/agenda';
+import { haptics } from '@/services/haptics';
+import { useAppStore, useCurrentUser, useFamilyMembers } from '@/store/appStore';
+import { colors, spacing, type } from '@/theme';
+import type { GiftIdea, Occasion } from '@/types/models';
+import { IdeaCard, IdeaEditor } from './IdeaComponents';
+
+const OCCASIONS: { id: Occasion; label: string; emoji: string }[] = [
+  { id: 'birthday', label: 'Birthday', emoji: '🎂' }, { id: 'holiday', label: 'Holiday', emoji: '🎄' },
+  { id: 'exchange', label: 'Gift swap / Secret Santa', emoji: '🎁' }, { id: 'other', label: 'Other', emoji: '✨' },
+];
+
+export default function GiftingScreen() {
+  const router = useRouter();
+  const me = useCurrentUser();
+  const members = useFamilyMembers();
+  const groups = useAppStore((s) => s.groups);
+  const ideas = useAppStore((s) => s.ideas);
+  const [creating, setCreating] = useState(false);
+  const [editingIdea, setEditingIdea] = useState<GiftIdea | 'new' | null>(null);
+  const [wishlistFor, setWishlistFor] = useState(me?.id);
+
+  const wishlist = ideas.filter((i) => !i.groupId && i.forMemberId === wishlistFor);
+
+  return (
+    <Screen title="Gifting" subtitle="Groups, wishlists and gift swaps"
+      right={<IconButton icon="storefront-outline" label="Connected stores" onPress={() => router.push('/connected-accounts')} />}>
+      <SectionHeader title="Gifting groups" action="+ New group" onAction={() => setCreating(true)} />
+      {groups.length === 0 ? (
+        <EmptyState emoji="🎁" title="No gifting groups yet" body="Make one for Mom’s birthday or a holiday gift swap, and plan it together." actionLabel="Create a group" onAction={() => setCreating(true)} />
+      ) : groups.map((g, i) => {
+        const count = ideas.filter((x) => x.groupId === g.id).length;
+        return (
+          <Card key={g.id} index={i} onPress={() => router.push(`/gifting/${g.id}`)}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+              <Text style={{ fontSize: 34 }}>{g.emoji}</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={type.h2}>{g.name}</Text>
+                <Text style={type.small}>{[g.date && relativeDay(g.date), g.exchange ? (g.exchange.drawnAt ? 'Names drawn ✓' : 'Ready to draw names') : `${count} ideas`, g.budgetCap && `$${g.budgetCap} budget`].filter(Boolean).join(' · ')}</Text>
+              </View>
+              <AvatarStack users={members.filter((m) => g.memberIds.includes(m.id))} size={26} />
+            </View>
+          </Card>
+        );
+      })}
+
+      <SectionHeader title="Wishlists" action="+ Add idea" onAction={() => setEditingIdea('new')} />
+      <ChipRow>{members.map((m) => <Chip key={m.id} label={`${m.avatarEmoji} ${m.id === me?.id ? 'Mine' : m.name}`} selected={wishlistFor === m.id} onPress={() => setWishlistFor(m.id)} />)}</ChipRow>
+      {wishlist.length === 0 ? (
+        <EmptyState emoji="📝" title={wishlistFor === me?.id ? 'Your wishlist is empty' : 'Nothing on this list yet'}
+          body={wishlistFor === me?.id ? 'Add things you’d love so family can surprise you, without spoiling it.' : 'Add an idea you think they’d love.'}
+          actionLabel="Add an idea" onAction={() => setEditingIdea('new')} />
+      ) : wishlist.map((idea, i) => <IdeaCard key={idea.id} idea={idea} index={i} onEdit={() => setEditingIdea(idea)} />)}
+
+      {creating && <NewGroupSheet onClose={() => setCreating(false)} onCreated={(id) => router.push(`/gifting/${id}`)} />}
+      {editingIdea && <IdeaEditor initial={editingIdea === 'new' ? undefined : editingIdea} defaultForId={wishlistFor} onClose={() => setEditingIdea(null)} />}
+    </Screen>
+  );
+}
+
+function NewGroupSheet({ onClose, onCreated }: { onClose: () => void; onCreated: (id: string) => void }) {
+  const members = useFamilyMembers();
+  const addGroup = useAppStore((s) => s.addGroup);
+  const [name, setName] = useState('');
+  const [occasion, setOccasion] = useState<Occasion>('birthday');
+  const [memberIds, setMemberIds] = useState(members.map((m) => m.id));
+  const [recipientIds, setRecipientIds] = useState<string[]>([]);
+  const [budget, setBudget] = useState('');
+  const toggle = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
+
+  const create = () => {
+    const isSwap = occasion === 'exchange';
+    const cap = Number(budget) || undefined;
+    const g = addGroup({
+      name: name.trim() || (isSwap ? 'Gift Swap' : 'Gift Group'), occasion, emoji: OCCASIONS.find((o) => o.id === occasion)!.emoji,
+      memberIds, recipientIds: isSwap ? [] : recipientIds, budgetCap: cap,
+      exchange: isSwap ? { participantIds: memberIds, exclusionPairs: [], budgetCap: cap } : undefined,
+    });
+    haptics.success();
+    onClose();
+    onCreated(g.id);
+  };
+
+  return (
+    <Sheet visible onClose={onClose} title="New gifting group">
+      <ChipRow>{OCCASIONS.map((o) => <Chip key={o.id} label={`${o.emoji} ${o.label}`} selected={occasion === o.id} onPress={() => setOccasion(o.id)} />)}</ChipRow>
+      <Field label="Group name" value={name} onChangeText={setName} placeholder={occasion === 'exchange' ? 'Holiday 2026 Gift Swap' : "Mom's Birthday"} />
+      <Text style={[type.label, { marginBottom: 6 }]}>{occasion === 'exchange' ? 'Who’s in the swap?' : 'Who’s planning?'}</Text>
+      <ChipRow>{members.map((m) => <Chip key={m.id} label={`${m.avatarEmoji} ${m.name}`} selected={memberIds.includes(m.id)} onPress={() => setMemberIds(toggle(memberIds, m.id))} />)}</ChipRow>
+      {occasion !== 'exchange' && (
+        <>
+          <Text style={[type.label, { marginBottom: 6 }]}>Who are the gifts for? (we’ll keep it secret from them)</Text>
+          <ChipRow>{members.map((m) => <Chip key={m.id} label={`${m.avatarEmoji} ${m.name}`} color={colors.plum} selected={recipientIds.includes(m.id)} onPress={() => setRecipientIds(toggle(recipientIds, m.id))} />)}</ChipRow>
+        </>
+      )}
+      <Field label="Budget per gift, $ (optional)" value={budget} onChangeText={setBudget} keyboardType="number-pad" placeholder="40" />
+      <Button label="Create group" onPress={create} disabled={memberIds.length < (occasion === 'exchange' ? 2 : 1)} />
+    </Sheet>
+  );
+}
