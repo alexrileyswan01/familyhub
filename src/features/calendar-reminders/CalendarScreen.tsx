@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { AvatarStack, Button, Card, Chip, ChipRow, EmptyState, Field, IconButton, Screen, SectionHeader, Sheet } from '@/components/ui';
 import { toast } from '@/components/Toast';
@@ -39,6 +40,9 @@ export default function CalendarScreen() {
     const d = new Date(selected); d.setHours(17, 0, 0, 0);
     setEditing({ start: d.toISOString(), kind: 'event', allDay: false, assignedMemberIds: [] });
   };
+  const { new: newParam } = useLocalSearchParams<{ new?: string }>();
+  const router = useRouter();
+  useEffect(() => { if (newParam) { openNew(); router.setParams({ new: undefined }); } }, [newParam]); // from the + drawer
 
   return (
     <Screen title="Calendar" subtitle="Birthdays, holidays and family plans" right={<IconButton icon="add" label="Add event" onPress={openNew} bg={colors.primary} color={colors.white} />}>
