@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { BlurView } from 'expo-blur';
 import React, { ReactNode } from 'react';
 import {
   ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleProp, StyleSheet,
@@ -7,18 +8,47 @@ import {
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { haptics } from '@/services/haptics';
-import { colors, radius, shadow, spacing, touch, type } from '@/theme';
+import { colors, fonts, glassTint, GlassTint, radius, scheme, shadow, spacing, touch, type } from '@/theme';
 import type { User } from '@/types/models';
 
 type IconName = keyof typeof Ionicons.glyphMap;
+
+// Styles are built at render time (not StyleSheet.create at load) so Light/Dark switches apply.
+const st = () => ({
+  screen: { flex: 1, backgroundColor: colors.bg } as ViewStyle,
+  scroll: { padding: spacing.lg, paddingBottom: 140 } as ViewStyle,
+  header: { flexDirection: 'row', alignItems: 'center', marginBottom: spacing.lg, gap: spacing.sm } as ViewStyle,
+  btn: { minHeight: touch, borderRadius: radius.pill, paddingHorizontal: spacing.xl, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, borderWidth: 1.5 } as ViewStyle,
+  input: { minHeight: touch, borderWidth: 1.5, borderColor: colors.border, borderRadius: radius.sm, paddingHorizontal: spacing.md, paddingVertical: 12, fontSize: 16, fontFamily: fonts.body, color: colors.text, backgroundColor: colors.surface },
+  chip: { minHeight: 40, paddingHorizontal: spacing.lg, borderRadius: radius.pill, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.surface, justifyContent: 'center' } as ViewStyle,
+  section: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: spacing.lg, marginBottom: spacing.sm } as ViewStyle,
+});
+
+// ---------- Soft pastel glows behind every screen (what the glass frosts over) ----------
+export function GlowBackground() {
+  const g = colors.glows;
+  const blob = (c: string, pos: ViewStyle) => (
+    <View style={[{ position: 'absolute', width: 340, height: 340, borderRadius: 170, backgroundColor: c, opacity: scheme === 'dark' ? 0.9 : 0.85 }, pos]} />
+  );
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      {blob(g[0], { top: -120, right: -120 })}
+      {blob(g[1], { top: 220, left: -170 })}
+      {blob(g[2], { bottom: 60, right: -150 })}
+      {blob(g[3], { bottom: -170, left: -60 })}
+      <BlurView tint={scheme === 'dark' ? 'dark' : 'light'} intensity={90} experimentalBlurMethod="dimezisBlurView" style={StyleSheet.absoluteFill} />
+    </View>
+  );
+}
 
 // ---------- Screen ----------
 export function Screen({ title, subtitle, right, children, scroll = true, edges = ['top'] }: {
   title?: string; subtitle?: string; right?: ReactNode; children: ReactNode; scroll?: boolean;
   edges?: ('top' | 'bottom')[];
 }) {
+  const s = st();
   const header = title ? (
-    <View style={styles.header}>
+    <View style={s.header}>
       <View style={{ flex: 1 }}>
         <Text style={type.title} accessibilityRole="header">{title}</Text>
         {subtitle ? <Text style={[type.small, { marginTop: 2 }]}>{subtitle}</Text> : null}
@@ -27,24 +57,45 @@ export function Screen({ title, subtitle, right, children, scroll = true, edges 
     </View>
   ) : null;
   return (
-    <SafeAreaView style={styles.screen} edges={edges}>
+    <SafeAreaView style={s.screen} edges={edges}>
+      <GlowBackground />
       {scroll ? (
-        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled">
           {header}
           {children}
         </ScrollView>
       ) : (
-        <View style={[styles.scroll, { flex: 1 }]}>{header}{children}</View>
+        <View style={[s.scroll, { flex: 1 }]}>{header}{children}</View>
       )}
     </SafeAreaView>
   );
 }
 
-// ---------- Card ----------
-export function Card({ children, style, onPress, index = 0 }: {
-  children: ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void; index?: number;
+// ---------- Liquid Glass surface ----------
+export function Glass({ children, style, tint = 'clear', rounded = radius.md }: {
+  children?: ReactNode; style?: StyleProp<ViewStyle>; tint?: GlassTint; rounded?: number;
 }) {
-  const body = <View style={[styles.card, style]}>{children}</View>;
+  return (
+    <View style={[{ borderRadius: rounded, overflow: 'hidden', borderWidth: 1, borderColor: colors.glassEdge }, style]}>
+      <BlurView tint={scheme === 'dark' ? 'dark' : 'light'} intensity={40} experimentalBlurMethod="dimezisBlurView" style={StyleSheet.absoluteFill} />
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: glassTint(tint) }]} />
+      {/* top highlight: the "liquid" edge */}
+      <View style={{ position: 'absolute', top: 0, left: 16, right: 16, height: 1, backgroundColor: scheme === 'dark' ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.95)' }} />
+      {children}
+    </View>
+  );
+}
+
+// ---------- Card ----------
+export function Card({ children, style, onPress, index = 0, tint = 'clear' }: {
+  children: ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void; index?: number; tint?: GlassTint;
+}) {
+  // A card given its own backgroundColor (e.g. a coral banner) stays solid; otherwise it is glass.
+  const flat = StyleSheet.flatten(style) ?? {};
+  const solid = Boolean(flat.backgroundColor);
+  const body = solid
+    ? <View style={[{ borderRadius: radius.md, padding: spacing.lg, marginBottom: spacing.md, ...shadow }, style]}>{children}</View>
+    : <Glass tint={tint} style={[{ padding: spacing.lg, marginBottom: spacing.md }, style]}>{children}</Glass>;
   return (
     <Animated.View entering={FadeInDown.delay(Math.min(index, 8) * 40).springify().damping(18)}>
       {onPress ? (
@@ -61,6 +112,7 @@ export function Button({ label, onPress, variant = 'primary', icon, loading, dis
   label: string; onPress: () => void; variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
   icon?: IconName; loading?: boolean; disabled?: boolean; small?: boolean; style?: StyleProp<ViewStyle>;
 }) {
+  const s = st();
   const v = {
     primary: { bg: colors.primary, fg: colors.white, border: colors.primary },
     secondary: { bg: colors.surface, fg: colors.text, border: colors.border },
@@ -74,40 +126,42 @@ export function Button({ label, onPress, variant = 'primary', icon, loading, dis
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled: disabled || loading, busy: loading }}
-      style={({ pressed }) => [styles.btn, small && styles.btnSmall,
+      style={({ pressed }) => [s.btn, small && { minHeight: 40, paddingHorizontal: spacing.lg },
         { backgroundColor: v.bg, borderColor: v.border, opacity: disabled ? 0.5 : pressed ? 0.85 : 1 }, style]}
     >
       {loading ? <ActivityIndicator color={v.fg} /> : (
         <>
           {icon ? <Ionicons name={icon} size={small ? 16 : 20} color={v.fg} /> : null}
-          <Text style={[styles.btnText, small && { fontSize: 14 }, { color: v.fg }]}>{label}</Text>
+          <Text style={{ fontSize: small ? 14 : 16, fontFamily: fonts.bodyBold, color: v.fg }}>{label}</Text>
         </>
       )}
     </Pressable>
   );
 }
 
-export function IconButton({ icon, onPress, label, color = colors.text, bg = colors.surfaceAlt }: {
+export function IconButton({ icon, onPress, label, color, bg }: {
   icon: IconName; onPress: () => void; label: string; color?: string; bg?: string;
 }) {
   return (
     <Pressable onPress={() => { haptics.tap(); onPress(); }} accessibilityRole="button" accessibilityLabel={label}
-      hitSlop={6} style={({ pressed }) => [styles.iconBtn, { backgroundColor: bg, opacity: pressed ? 0.7 : 1 }]}>
-      <Ionicons name={icon} size={22} color={color} />
+      hitSlop={6} style={({ pressed }) => [{ width: touch, height: touch, borderRadius: touch / 2, alignItems: 'center', justifyContent: 'center' }, { backgroundColor: bg ?? colors.surfaceAlt, opacity: pressed ? 0.7 : 1 }]}>
+      <Ionicons name={icon} size={22} color={color ?? colors.text} />
     </Pressable>
   );
 }
 
 // ---------- Field ----------
 export function Field({ label, error, ...props }: TextInputProps & { label: string; error?: string }) {
+  const s = st();
   return (
     <View style={{ marginBottom: spacing.md }}>
       <Text style={[type.label, { marginBottom: 6 }]}>{label}</Text>
       <TextInput
         placeholderTextColor={colors.textMuted}
         accessibilityLabel={label}
+        keyboardAppearance={scheme}
         {...props}
-        style={[styles.input, props.multiline && { minHeight: 88, textAlignVertical: 'top' }, error && { borderColor: colors.danger }, props.style]}
+        style={[s.input, props.multiline && { minHeight: 88, textAlignVertical: 'top' }, error && { borderColor: colors.danger }, props.style]}
       />
       {error ? <Text style={[type.small, { color: colors.danger, marginTop: 4 }]}>{error}</Text> : null}
     </View>
@@ -115,14 +169,17 @@ export function Field({ label, error, ...props }: TextInputProps & { label: stri
 }
 
 // ---------- Chip ----------
-export function Chip({ label, selected, onPress, color = colors.primary }: {
+export function Chip({ label, selected, onPress, color }: {
   label: string; selected?: boolean; onPress?: () => void; color?: string;
 }) {
+  const s = st();
+  const c = color ?? colors.accent;
+  const onC = color ? colors.white : colors.onAccent;
   return (
     <Pressable onPress={onPress ? () => { haptics.select(); onPress(); } : undefined} accessibilityRole={onPress ? 'button' : 'text'}
       accessibilityState={{ selected }}
-      style={[styles.chip, selected && { backgroundColor: color, borderColor: color }]}>
-      <Text style={{ color: selected ? colors.white : colors.text, fontWeight: '600', fontSize: 14 }}>{label}</Text>
+      style={[s.chip, selected && { backgroundColor: c, borderColor: c }]}>
+      <Text style={{ color: selected ? onC : colors.text, fontFamily: fonts.bodyBold, fontSize: 14 }}>{label}</Text>
     </Pressable>
   );
 }
@@ -136,7 +193,7 @@ export function Avatar({ user, size = 44, ring }: { user?: Pick<User, 'avatarEmo
   return (
     <View accessibilityLabel={user?.name} style={{
       width: size, height: size, borderRadius: size / 2, backgroundColor: user?.avatarColor ?? colors.border,
-      alignItems: 'center', justifyContent: 'center', borderWidth: ring ? 3 : 0, borderColor: colors.white,
+      alignItems: 'center', justifyContent: 'center', borderWidth: ring ? 3 : 0, borderColor: colors.bg,
     }}>
       <Text style={{ fontSize: size * 0.5 }}>{user?.avatarEmoji ?? '🙂'}</Text>
     </View>
@@ -155,12 +212,13 @@ export function AvatarStack({ users, size = 32 }: { users: User[]; size?: number
 
 // ---------- Section header & empty state ----------
 export function SectionHeader({ title, action, onAction }: { title: string; action?: string; onAction?: () => void }) {
+  const s = st();
   return (
-    <View style={styles.section}>
+    <View style={s.section}>
       <Text style={type.h2} accessibilityRole="header">{title}</Text>
       {action && onAction ? (
         <Pressable onPress={onAction} hitSlop={10} accessibilityRole="button" style={{ minHeight: touch, justifyContent: 'center' }}>
-          <Text style={{ color: colors.primaryDark, fontWeight: '700' }}>{action}</Text>
+          <Text style={{ color: colors.primaryDark, fontFamily: fonts.bodyBold }}>{action}</Text>
         </Pressable>
       ) : null}
     </View>
@@ -171,25 +229,26 @@ export function EmptyState({ emoji, title, body, actionLabel, onAction }: {
   emoji: string; title: string; body?: string; actionLabel?: string; onAction?: () => void;
 }) {
   return (
-    <View style={styles.empty}>
+    <Glass tint="lavender" rounded={radius.lg} style={{ alignItems: 'center', padding: spacing.xl, marginVertical: spacing.sm }}>
       <Text style={{ fontSize: 48 }}>{emoji}</Text>
       <Text style={[type.h2, { textAlign: 'center', marginTop: spacing.sm }]}>{title}</Text>
       {body ? <Text style={[type.body, { textAlign: 'center', color: colors.textMuted, marginTop: 4 }]}>{body}</Text> : null}
       {actionLabel && onAction ? <Button label={actionLabel} onPress={onAction} style={{ marginTop: spacing.lg }} /> : null}
-    </View>
+    </Glass>
   );
 }
 
 // ---------- Bottom sheet (modal) ----------
 export function Sheet({ visible, onClose, title, children }: { visible: boolean; onClose: () => void; title: string; children: ReactNode }) {
   const insets = useSafeAreaInsets();
+  const s = st();
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close" />
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.sheetWrap}>
-        <View style={[styles.sheet, { paddingBottom: insets.bottom + spacing.lg }]}>
-          <View style={styles.grabber} />
-          <View style={[styles.section, { marginTop: 0 }]}>
+      <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(20,18,31,0.45)' }]} onPress={onClose} accessibilityLabel="Close" />
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, justifyContent: 'flex-end' }}>
+        <View style={{ backgroundColor: colors.bg, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, padding: spacing.lg, paddingBottom: insets.bottom + spacing.lg }}>
+          <View style={{ alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: colors.border, marginBottom: spacing.sm }} />
+          <View style={[s.section, { marginTop: 0 }]}>
             <Text style={type.h2}>{title}</Text>
             <IconButton icon="close" label="Close" onPress={onClose} />
           </View>
@@ -199,22 +258,3 @@ export function Sheet({ visible, onClose, title, children }: { visible: boolean;
     </Modal>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
-  scroll: { padding: spacing.lg, paddingBottom: spacing.xxl * 2 },
-  header: { flexDirection: 'row', alignItems: 'center', marginBottom: spacing.lg, gap: spacing.sm },
-  card: { backgroundColor: colors.surface, borderRadius: radius.md, padding: spacing.lg, marginBottom: spacing.md, ...shadow },
-  btn: { minHeight: touch, borderRadius: radius.pill, paddingHorizontal: spacing.xl, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, borderWidth: 1.5 },
-  btnSmall: { minHeight: 40, paddingHorizontal: spacing.lg },
-  btnText: { fontSize: 16, fontWeight: '700' },
-  iconBtn: { width: touch, height: touch, borderRadius: touch / 2, alignItems: 'center', justifyContent: 'center' },
-  input: { minHeight: touch, borderWidth: 1.5, borderColor: colors.border, borderRadius: radius.sm, paddingHorizontal: spacing.md, paddingVertical: 12, fontSize: 16, color: colors.text, backgroundColor: colors.surface },
-  chip: { minHeight: 40, paddingHorizontal: spacing.lg, borderRadius: radius.pill, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.surface, justifyContent: 'center' },
-  section: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: spacing.lg, marginBottom: spacing.sm },
-  empty: { alignItems: 'center', padding: spacing.xl, backgroundColor: colors.surfaceAlt, borderRadius: radius.lg, marginVertical: spacing.sm },
-  backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(61,64,91,0.35)' },
-  sheetWrap: { flex: 1, justifyContent: 'flex-end' },
-  sheet: { backgroundColor: colors.bg, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, padding: spacing.lg },
-  grabber: { alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: colors.border, marginBottom: spacing.sm },
-});
