@@ -39,8 +39,8 @@ const light = {
 
 const dark: typeof light = {
   bg: '#14121F',
-  surface: 'rgba(255,255,255,0.08)',
-  surfaceAlt: 'rgba(205,180,255,0.16)',
+  surface: '#221E33',
+  surfaceAlt: '#2E2846',
   primary: '#C63F22',
   primaryDark: '#FFA48C',
   sage: '#5BC99A',
@@ -49,7 +49,7 @@ const dark: typeof light = {
   plum: '#CDB4FF',
   text: '#F3EFFF',
   textMuted: '#B8B0D6',
-  border: 'rgba(255,255,255,0.14)',
+  border: 'rgba(255,255,255,0.18)',
   danger: '#FF8A80',
   white: '#FFFFFF',
   accent: '#CDB4FF',
@@ -64,7 +64,8 @@ const dark: typeof light = {
 
 const tints: Record<Scheme, Record<GlassTint, string>> = {
   light: { peach: 'rgba(255,226,216,0.62)', mint: 'rgba(214,242,228,0.62)', lavender: 'rgba(230,224,255,0.62)', butter: 'rgba(255,241,200,0.62)', clear: 'rgba(255,255,255,0.55)' },
-  dark: { peach: 'rgba(255,180,162,0.15)', mint: 'rgba(168,230,207,0.13)', lavender: 'rgba(205,180,255,0.16)', butter: 'rgba(255,224,138,0.13)', clear: 'rgba(255,255,255,0.07)' },
+  // Dark glass is mostly solid: the see-through version let background blobs muddy the cards.
+  dark: { peach: 'rgba(66,42,48,0.92)', mint: 'rgba(30,58,50,0.92)', lavender: 'rgba(48,40,84,0.92)', butter: 'rgba(62,52,30,0.92)', clear: 'rgba(36,32,54,0.92)' },
 };
 
 export const palettes = { light, dark };

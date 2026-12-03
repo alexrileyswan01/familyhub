@@ -6,10 +6,13 @@ const safe = (fn: () => Promise<void>) => {
   fn().catch(() => undefined); // haptics are a nicety; never crash for them
 };
 
+// Everyday taps stay silent: buzzing on every button felt busy. Only the gift-wheel spin keeps a vibration.
+const silent = () => undefined;
+
 export const haptics = {
-  tap: () => safe(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)),
-  select: () => safe(() => Haptics.selectionAsync()),
-  success: () => safe(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)),
-  warn: () => safe(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning)),
+  tap: silent,
+  select: silent,
+  success: silent,
+  warn: silent,
   heavy: () => safe(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy)),
 };

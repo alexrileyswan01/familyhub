@@ -5,7 +5,7 @@ import {
   ActivityIndicator, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleProp, StyleSheet,
   Text, TextInput, TextInputProps, View, ViewStyle,
 } from 'react-native';
-import Animated, { FadeInDown } from 'react-native-reanimated';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { haptics } from '@/services/haptics';
 import { colors, fonts, glassTint, GlassTint, inkOf, pastelOf, radius, scheme, shadow, spacing, touch, type } from '@/theme';
@@ -97,7 +97,7 @@ export function Card({ children, style, onPress, index = 0, tint = 'clear' }: {
     ? <View style={[{ borderRadius: radius.md, padding: spacing.lg, marginBottom: spacing.md, ...shadow }, style]}>{children}</View>
     : <Glass tint={tint} style={[{ padding: spacing.lg, marginBottom: spacing.md }, style]}>{children}</Glass>;
   return (
-    <Animated.View entering={FadeInDown.delay(Math.min(index, 8) * 40).springify().damping(18)}>
+    <Animated.View entering={FadeIn.duration(160)}>{/* a quick, still fade: no sliding or springing when switching tabs */}
       {onPress ? (
         <Pressable onPress={() => { haptics.tap(); onPress(); }} style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.985 : 1 }] })} accessibilityRole="button">
           {body}
