@@ -106,7 +106,7 @@ export default function TriviaGame() {
           {wyr[round].map((o, i) => (
             <Pressable key={o} onPress={() => answer(i)} accessibilityRole="button"
               style={{ minHeight: 110, backgroundColor: picked === i ? colors.primary : i === 0 ? colors.sky : colors.sun, borderRadius: radius.lg, padding: spacing.lg, marginBottom: spacing.md, justifyContent: 'center', opacity: picked !== null && picked !== i ? 0.5 : 1 }}>
-              <Text style={{ fontSize: 22, fontWeight: '800', textAlign: 'center', color: picked === i ? colors.white : colors.text }}>{o}</Text>
+              <Text style={{ fontSize: 22, fontWeight: '800', textAlign: 'center', color: picked === i ? colors.white : '#2B2350' }}>{o}</Text>
             </Pressable>
           ))}
           {picked !== null && <Text style={[type.body, { textAlign: 'center' }]}>Great pick! Now tell everyone why. 🗣️</Text>}
