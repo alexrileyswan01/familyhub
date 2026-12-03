@@ -1,0 +1,32 @@
+{
+  "expo": {
+    "name": "FamilyHub",
+    "slug": "familyhub",
+    "scheme": "familyhub",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "backgroundColor": "#FFF8F0",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.familyhub.app",
+      "infoPlist": {
+        "NSCalendarsUsageDescription": "FamilyHub adds birthdays and family events to your calendar.",
+        "NSCalendarsFullAccessUsageDescription": "FamilyHub adds birthdays and family events to your calendar.",
+        "NSRemindersUsageDescription": "FamilyHub can save family reminders to your Reminders app."
+      }
+    },
+    "android": {
+      "package": "com.familyhub.app",
+      "adaptiveIcon": { "backgroundColor": "#FFF8F0" },
+      "permissions": ["READ_CALENDAR", "WRITE_CALENDAR", "POST_NOTIFICATIONS", "SCHEDULE_EXACT_ALARM"]
+    },
+    "plugins": [
+      "expo-router",
+      ["expo-calendar", { "calendarPermission": "FamilyHub adds birthdays and family events to your calendar." }],
+      ["expo-notifications", { "color": "#E07A5F" }]
+    ],
+    "experiments": { "typedRoutes": true }
+  }
+}
