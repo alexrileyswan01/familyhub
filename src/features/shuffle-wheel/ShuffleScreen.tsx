@@ -1,0 +1,180 @@
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import React, { useState } from 'react';
+import { Alert, Modal, Pressable, Text, View } from 'react-native';
+import Animated, { ZoomIn } from 'react-native-reanimated';
+import { Avatar, Button, Card, Chip, ChipRow, EmptyState, Field, Screen, SectionHeader } from '@/components/ui';
+import { toast } from '@/components/Toast';
+import { haptics } from '@/services/haptics';
+import { useAppStore, useCurrentUser, useFamilyMembers } from '@/store/appStore';
+import { colors, radius, spacing, type } from '@/theme';
+import type { GiftAssignment, User } from '@/types/models';
+import { drawNames } from './derangement';
+import { ShuffleWheel } from './ShuffleWheel';
+
+export default function ShuffleScreen() {
+  const { groupId } = useLocalSearchParams<{ groupId: string }>();
+  const router = useRouter();
+  const me = useCurrentUser();
+  const members = useFamilyMembers();
+  const users = useAppStore((s) => s.users);
+  const group = useAppStore((s) => s.groups.find((g) => g.id === groupId));
+  const allAssignments = useAppStore((s) => s.assignments);
+  const { updateGroup, setAssignments, clearAssignments } = useAppStore();
+  const [spinKey, setSpinKey] = useState(0);
+  const [spinning, setSpinning] = useState(false);
+  const [pendingPairs, setPendingPairs] = useState<{ giverId: string; receiverId: string }[] | null>(null);
+  const [pairPick, setPairPick] = useState<string | null>(null);
+  const [revealFor, setRevealFor] = useState<GiftAssignment | null>(null);
+
+  if (!group) return <Screen><EmptyState emoji="🔍" title="Group not found" actionLabel="Back" onAction={() => router.back()} /></Screen>;
+
+  const exchange = group.exchange ?? { participantIds: group.memberIds, exclusionPairs: [] as [string, string][] };
+  const participants = exchange.participantIds.map((id) => users[id]).filter(Boolean) as User[];
+  const assignments = allAssignments.filter((a) => a.groupId === group.id);
+  const drawn = assignments.length > 0;
+  const isOrganizer = group.createdBy === me?.id || me?.role === 'admin';
+  const setExchange = (patch: Partial<typeof exchange>) => updateGroup(group.id, { exchange: { ...exchange, ...patch } });
+
+  const toggleParticipant = (id: string) => {
+    const ids = exchange.participantIds.includes(id) ? exchange.participantIds.filter((x) => x !== id) : [...exchange.participantIds, id];
+    setExchange({ participantIds: ids, exclusionPairs: exchange.exclusionPairs.filter(([a, b]) => ids.includes(a) && ids.includes(b)) });
+  };
+
+  const pickForPair = (id: string) => {
+    if (!pairPick) return setPairPick(id);
+    if (pairPick === id) return setPairPick(null);
+    const exists = exchange.exclusionPairs.some(([a, b]) => (a === pairPick && b === id) || (a === id && b === pairPick));
+    if (!exists) setExchange({ exclusionPairs: [...exchange.exclusionPairs, [pairPick, id]] });
+    setPairPick(null);
+    haptics.select();
+  };
+
+  const spin = () => {
+    const r = drawNames({ participantIds: exchange.participantIds, exclusionPairs: exchange.exclusionPairs });
+    if (!r.ok) { haptics.warn(); return toast(r.reason, 'warn'); }
+    haptics.heavy();
+    setPendingPairs(r.pairs);
+    setSpinning(true);
+    setSpinKey((k) => k + 1);
+  };
+
+  const onSpinEnd = () => {
+    if (pendingPairs) setAssignments(group.id, pendingPairs);
+    setPendingPairs(null);
+    setSpinning(false);
+    haptics.success();
+    toast('Names drawn! Everyone can now peek privately. 🤫', 'success');
+  };
+
+  return (
+    <Screen edges={[]}>
+      <Text style={type.title}>{group.emoji} {group.name}</Text>
+      <Text style={[type.small, { marginBottom: spacing.md }]}>{participants.length} people{exchange.budgetCap ? ` · $${exchange.budgetCap} limit` : ''}</Text>
+
+      <View style={{ alignItems: 'center', marginVertical: spacing.md }}>
+        {participants.length >= 2
+          ? <ShuffleWheel members={participants} spinKey={spinKey} onSpinEnd={onSpinEnd} />
+          : <EmptyState emoji="🎡" title="Add at least two people" body="Pick who’s in the swap below." />}
+      </View>
+
+      {!drawn ? (
+        <>
+          <Button label={spinning ? 'Spinning…' : 'Spin to draw names!'} icon="sync" onPress={spin} disabled={spinning || participants.length < 2 || !isOrganizer} />
+          {!isOrganizer && <Text style={[type.small, { textAlign: 'center', marginTop: 6 }]}>The group organizer spins the wheel.</Text>}
+
+          <SectionHeader title="Who’s playing?" />
+          <ChipRow>{members.map((m) => <Chip key={m.id} label={`${m.avatarEmoji} ${m.name}`} selected={exchange.participantIds.includes(m.id)} onPress={() => toggleParticipant(m.id)} />)}</ChipRow>
+
+          <SectionHeader title="House rules" />
+          <Card>
+            <Text style={type.label}>✓ Nobody draws themselves</Text>
+            <Text style={[type.label, { marginTop: spacing.md }]}>Don’t pair these people</Text>
+            <Text style={[type.small, { marginBottom: spacing.sm }]}>Great for couples. Tap two names to add a pair.</Text>
+            <ChipRow>{participants.map((p) => <Chip key={p.id} label={`${p.avatarEmoji} ${p.name}`} selected={pairPick === p.id} color={colors.plum} onPress={() => pickForPair(p.id)} />)}</ChipRow>
+            {exchange.exclusionPairs.map(([a, b]) => (
+              <View key={`${a}-${b}`} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 4 }}>
+                <Text style={type.body}>{users[a]?.name} 🚫 {users[b]?.name}</Text>
+                <Button small variant="ghost" label="Remove" onPress={() => setExchange({ exclusionPairs: exchange.exclusionPairs.filter(([x, y]) => !(x === a && y === b)) })} />
+              </View>
+            ))}
+            <Field label="Spending limit, $ (optional)" value={exchange.budgetCap ? String(exchange.budgetCap) : ''} keyboardType="number-pad" placeholder="40"
+              onChangeText={(t) => setExchange({ budgetCap: Number(t) || undefined })} />
+          </Card>
+        </>
+      ) : (
+        <>
+          <SectionHeader title="Who did you get?" />
+          <Text style={[type.small, { marginBottom: spacing.sm }]}>Tap your own name, then press and hold to peek. Pass the phone around. No peeking at others! 🙈</Text>
+          {assignments.map((a, i) => {
+            const giver = users[a.giverId];
+            return (
+              <Card key={a.id} index={i} onPress={() => setRevealFor(a)}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+                  <Avatar user={giver} />
+                  <Text style={[type.label, { flex: 1 }]}>{giver?.name}{giver?.id === me?.id ? ' (you)' : ''}</Text>
+                  <Text style={type.small}>{a.revealed ? 'Seen ✓' : 'Tap to peek'}</Text>
+                </View>
+              </Card>
+            );
+          })}
+          {isOrganizer && <Button label="Redraw names" variant="secondary" icon="refresh" style={{ marginTop: spacing.md }} onPress={() =>
+            Alert.alert('Redraw everyone?', 'Everyone will get a new person. Anyone who already peeked will need to look again.', [
+              { text: 'Keep current draw', style: 'cancel' }, { text: 'Redraw', style: 'destructive', onPress: () => clearAssignments(group.id) },
+            ])} />}
+        </>
+      )}
+
+      {revealFor && <RevealModal assignment={revealFor} budget={exchange.budgetCap} onClose={() => setRevealFor(null)} />}
+    </Screen>
+  );
+}
+
+function RevealModal({ assignment, budget, onClose }: { assignment: GiftAssignment; budget?: number; onClose: () => void }) {
+  const users = useAppStore((s) => s.users);
+  const ideas = useAppStore((s) => s.ideas);
+  const reveal = useAppStore((s) => s.revealAssignment);
+  const [holding, setHolding] = useState(false);
+  const [confirmed, setConfirmed] = useState(false);
+  const giver = users[assignment.giverId];
+  const receiver = users[assignment.receiverId];
+  const wishCount = ideas.filter((i) => i.forMemberId === receiver?.id && !i.groupId).length;
+
+  return (
+    <Modal visible animationType="fade" transparent onRequestClose={onClose}>
+      <View style={{ flex: 1, backgroundColor: 'rgba(61,64,91,0.92)', justifyContent: 'center', padding: spacing.xl }}>
+        <View style={{ backgroundColor: colors.bg, borderRadius: radius.lg, padding: spacing.xl, alignItems: 'center' }}>
+          {!confirmed ? (
+            <>
+              <Avatar user={giver} size={72} />
+              <Text style={[type.h2, { marginTop: spacing.md, textAlign: 'center' }]}>Are you {giver?.name}?</Text>
+              <Text style={[type.small, { textAlign: 'center', marginVertical: spacing.sm }]}>If not, please pass the phone to {giver?.name}. 📱</Text>
+              <Button label={`Yes, I’m ${giver?.name}`} onPress={() => setConfirmed(true)} style={{ alignSelf: 'stretch' }} />
+              <Button label="Cancel" variant="ghost" onPress={onClose} />
+            </>
+          ) : (
+            <>
+              <Pressable
+                onPressIn={() => { haptics.heavy(); setHolding(true); }}
+                onPressOut={() => { setHolding(false); reveal(assignment.id); }}
+                accessibilityRole="button" accessibilityLabel={holding ? `You’re giving a gift to ${receiver?.name}` : 'Press and hold to reveal'}
+                style={{ width: 240, height: 240, borderRadius: 120, backgroundColor: holding ? colors.surface : colors.primary, alignItems: 'center', justifyContent: 'center' }}>
+                {holding ? (
+                  <Animated.View entering={ZoomIn.springify()} style={{ alignItems: 'center' }}>
+                    <Avatar user={receiver} size={88} />
+                    <Text style={[type.title, { marginTop: spacing.sm }]}>{receiver?.name}</Text>
+                  </Animated.View>
+                ) : (
+                  <Text style={{ color: colors.white, fontSize: 20, fontWeight: '800', textAlign: 'center' }}>🎁{'\n'}Press & hold{'\n'}to reveal</Text>
+                )}
+              </Pressable>
+              <Text style={[type.small, { textAlign: 'center', marginTop: spacing.md }]}>
+                {budget ? `Spending limit: $${budget}. ` : ''}{wishCount ? `They have ${wishCount} items on their wishlist.` : 'Let go to hide it again.'}
+              </Text>
+              <Button label="Done, hide it" onPress={onClose} style={{ alignSelf: 'stretch', marginTop: spacing.md }} />
+            </>
+          )}
+        </View>
+      </View>
+    </Modal>
+  );
+}
