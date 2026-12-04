@@ -54,7 +54,9 @@ export function buildAgenda(events: FamilyEvent[], members: User[], from = new D
     })
     .filter((e) => inWindow(e.start));
 
-  return [...stored, ...birthdays, ...holidays, ...swaps].sort((a, b) => a.start.localeCompare(b.start));
+  // Soonest first; on the same day the family's own plans come before a holiday.
+  const rank = (e: AgendaItem) => (e.kind === 'holiday' ? 1 : 0);
+  return [...stored, ...birthdays, ...holidays, ...swaps].sort((a, b) => a.start.localeCompare(b.start) || rank(a) - rank(b));
 }
 
 export const kindStyle: Record<FamilyEvent['kind'], { emoji: string; color: string; label: string }> = {

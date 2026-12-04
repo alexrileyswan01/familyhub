@@ -36,7 +36,7 @@ const light = {
   heroMuted: '#C9D4EC',
   glassEdge: 'rgba(255,255,255,0.85)',
   shadowColor: '#284171',
-  glows: ['#FBDCA8', '#DCE5F7', '#F7D3D9', '#FFEFD3'], // amber, navy mist, rose, cream
+  glows: ['#FAEAD2', '#EAEFFA', '#F8E6EA', '#FCF4E8'], // amber, navy mist, rose, cream, kept soft so cards stand out
   tabActive: '#8A5208', // selected tab icon + label
   tabPill: '#FFEFD3', // soft cream pill behind the selected tab
 };
@@ -99,8 +99,9 @@ export const radius = { sm: 12, md: 22, lg: 30, pill: 999 };
 export const touch = 48;
 
 export const type = {
-  title: { fontSize: 28, fontFamily: fonts.display, color: colors.text },
-  h2: { fontSize: 20, fontFamily: fonts.display, color: colors.text },
+  // Golden hour: headings in Nunito like Home (Fredoka stays for playful bits like games).
+  title: { fontSize: 28, fontFamily: fonts.semibold, letterSpacing: -0.4, color: colors.text },
+  h2: { fontSize: 20, fontFamily: fonts.semibold, letterSpacing: -0.2, color: colors.text },
   body: { fontSize: 16, fontFamily: fonts.body, color: colors.text, lineHeight: 22 },
   small: { fontSize: 13, fontFamily: fonts.body, color: colors.textMuted },
   label: { fontSize: 14, fontFamily: fonts.bodyBold, color: colors.text },
