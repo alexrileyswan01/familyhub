@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import React, { useState } from 'react';
-import { Alert, Modal, Pressable, Text, View } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { Alert, Modal, Pressable, Switch, Text, View } from 'react-native';
 import Animated, { ZoomIn } from 'react-native-reanimated';
 import { Avatar, Button, Card, Chip, ChipRow, EmptyState, Field, Screen, SectionHeader } from '@/components/ui';
 import { toast } from '@/components/Toast';
@@ -29,6 +29,7 @@ export default function ShuffleScreen() {
   const [pairPick, setPairPick] = useState<string | null>(null);
   const [revealFor, setRevealFor] = useState<GiftAssignment | null>(null);
   const [sendingLinks, setSendingLinks] = useState(false);
+  const repeatNote = useRef(false); // a ref, because the wheel calls onSpinEnd from its own animation
 
   if (!group) return <Screen><EmptyState emoji="🔍" title="Group not found" actionLabel="Back" onAction={() => router.back()} /></Screen>;
 
@@ -55,6 +56,7 @@ export default function ShuffleScreen() {
   };
 
   const spin = async () => {
+    repeatNote.current = false;
     // Check the house rules on the phone first, for a quick friendly message.
     const r = drawNames({ participantIds: exchange.participantIds, exclusionPairs: exchange.exclusionPairs });
     if (!r.ok) { haptics.warn(); return toast(r.reason, 'warn'); }
@@ -63,6 +65,7 @@ export default function ShuffleScreen() {
       setSpinning(true);
       const d = await drawExchange(group.id);
       if (!d.ok) { setSpinning(false); return toast(d.error, 'warn'); }
+      repeatNote.current = d.data < 0; // the server couldn't avoid someone getting last year's person
     } else {
       setPendingPairs(r.pairs);
       setSpinning(true);
@@ -77,7 +80,8 @@ export default function ShuffleScreen() {
     setPendingPairs(null);
     setSpinning(false);
     haptics.success();
-    toast(isCloud ? 'Names drawn! Everyone can see who they got on their own phone. 🤫' : 'Names drawn! Everyone can now peek privately. 🤫', 'success');
+    if (repeatNote.current) toast('Names drawn! This group is too small to avoid every repeat from last time, so someone may have the same person.', 'warn');
+    else toast(isCloud ? 'Names drawn! Everyone can see who they got on their own phone. 🤫' : 'Names drawn! Everyone can now peek privately. 🤫', 'success');
   };
 
   return (
@@ -102,6 +106,18 @@ export default function ShuffleScreen() {
           <SectionHeader title="House rules" />
           <Card>
             <Text style={type.label}>✓ Nobody draws themselves</Text>
+            {isCloud && (
+              <Pressable onPress={() => { haptics.select(); setExchange({ avoidRepeats: !(exchange.avoidRepeats ?? true) }); }}
+                accessibilityRole="switch" accessibilityState={{ checked: exchange.avoidRepeats ?? true }} hitSlop={6}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginTop: spacing.md }}>
+                <View style={{ flex: 1 }}>
+                  <Text textBreakStrategy="simple" style={type.label}>Avoid last year’s matches</Text>
+                  <Text textBreakStrategy="simple" style={type.small}>Nobody gets the same person as last time.</Text>
+                </View>
+                <Switch value={exchange.avoidRepeats ?? true} onValueChange={(v) => setExchange({ avoidRepeats: v })}
+                  trackColor={{ true: colors.primary, false: colors.border }} thumbColor="#fff" />
+              </Pressable>
+            )}
             <Text style={[type.label, { marginTop: spacing.md }]}>Don’t pair these people</Text>
             <Text style={[type.small, { marginBottom: spacing.sm }]}>Great for couples. Tap two names to add a pair.</Text>
             <ChipRow>{participants.map((p) => <Chip key={p.id} label={`${p.avatarEmoji} ${p.name}`} selected={pairPick === p.id} color={colors.plum} onPress={() => pickForPair(p.id)} />)}</ChipRow>
