@@ -17,6 +17,8 @@ const friendly = (e: unknown): string => {
   const msg = (e as { message?: string })?.message ?? String(e);
   if (/network|fetch|Failed to fetch|timed out/i.test(msg)) return 'You seem to be offline. We’ll catch up when you’re back.';
   if (/not.?authorized|email_address_not_authorized/i.test(msg)) return 'FamilyHub can’t email that address yet. Until family email is switched on, only the app owner’s email works.';
+  const wait = msg.match(/after (\d+) seconds/);
+  if (wait) return `Please wait ${wait[1]} seconds, then ask for a new code.`;
   if (/rate limit|too many/i.test(msg)) return 'Too many codes sent recently. Wait a bit, then try again.';
   if (/expired|invalid.*(otp|token)|token.*invalid/i.test(msg)) return 'That code didn’t work or has expired. Ask for a new one.';
   return msg;
@@ -35,7 +37,16 @@ export const cloudAuth = {
     must(await supabase.auth.signInWithOtp({ email: email.trim().toLowerCase(), options: { shouldCreateUser: true } }));
   }),
   verifyCode: (email: string, code: string) => wrap(async () => {
-    const data = must(await supabase.auth.verifyOtp({ email: email.trim().toLowerCase(), token: code.trim(), type: 'email' }));
+    const e = email.trim().toLowerCase();
+    const token = code.trim();
+    // A returning person gets a sign-in code; a brand-new person's first code confirms their account.
+    // Supabase checks those as different kinds, so try sign-in first, then account confirmation.
+    let r = await supabase.auth.verifyOtp({ email: e, token, type: 'email' });
+    if (r.error) {
+      const signup = await supabase.auth.verifyOtp({ email: e, token, type: 'signup' });
+      if (!signup.error) r = signup;
+    }
+    const data = must(r);
     if (!data.user) throw new Error('That code didn’t work or has expired. Ask for a new one.');
     return { userId: data.user.id, email: data.user.email ?? email };
   }),
