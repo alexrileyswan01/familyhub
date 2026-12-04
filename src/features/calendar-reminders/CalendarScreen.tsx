@@ -40,9 +40,19 @@ export default function CalendarScreen() {
     const d = new Date(selected); d.setHours(17, 0, 0, 0);
     setEditing({ start: d.toISOString(), kind: 'event', allDay: false, assignedMemberIds: [] });
   };
-  const { new: newParam } = useLocalSearchParams<{ new?: string }>();
+  // Links from Home and the + drawer: ?date= jumps to a day, ?new=1 opens a new event (optionally on that day, with a title).
+  const { new: newParam, date: dateParam, title: titleParam } = useLocalSearchParams<{ new?: string; date?: string; title?: string }>();
   const router = useRouter();
-  useEffect(() => { if (newParam) { openNew(); router.setParams({ new: undefined }); } }, [newParam]); // from the + drawer
+  useEffect(() => {
+    if (!newParam && !dateParam) return;
+    const day = dateParam ? new Date(dateParam) : selected;
+    if (dateParam) { setSelected(day); setMonth(new Date(day.getFullYear(), day.getMonth(), 1)); }
+    if (newParam) {
+      const d = new Date(day); d.setHours(17, 0, 0, 0);
+      setEditing({ start: d.toISOString(), kind: 'event', allDay: false, assignedMemberIds: [], title: titleParam || undefined });
+    }
+    router.setParams({ new: undefined, date: undefined, title: undefined });
+  }, [newParam, dateParam]);
 
   return (
     <Screen title="Calendar" subtitle="Birthdays, holidays and family plans" right={<IconButton icon="add" label="Add event" onPress={openNew} bg={colors.primary} color={colors.onPrimary} />}>
@@ -99,7 +109,7 @@ function EventCard({ event, index, onPress }: { event: AgendaItem; index: number
   return (
     <Card index={index} onPress={onPress} style={{ borderLeftWidth: 5, borderLeftColor: k.color }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-        <Text style={{ fontSize: 26 }}>{k.emoji}</Text>
+        <Text style={{ fontSize: 26 }}>{event.emoji ?? k.emoji}</Text>
         <View style={{ flex: 1 }}>
           <Text style={type.label}>{event.title}</Text>
           <Text style={type.small}>
