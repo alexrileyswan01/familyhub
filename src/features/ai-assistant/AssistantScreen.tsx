@@ -1,10 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from 'react-native';
+import { FlatList, Pressable, Text, TextInput, View } from 'react-native';
 import Animated, { FadeIn, FadeInUp } from 'react-native-reanimated';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Chip, IconButton } from '@/components/ui';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Chip, IconButton, useKeyboardHeight } from '@/components/ui';
 import { toast } from '@/components/Toast';
 import { buildAgenda } from '@/features/calendar-reminders/agenda';
 import { haptics } from '@/services/haptics';
@@ -25,6 +25,8 @@ const SUGGESTIONS = [
 export default function AssistantScreen() {
   const router = useRouter();
   const me = useCurrentUser();
+  const keyboard = useKeyboardHeight();
+  const insets = useSafeAreaInsets();
   const members = useFamilyMembers();
   const events = useAppStore((s) => s.events);
   const messages = useAppStore((s) => s.messages);
@@ -104,7 +106,8 @@ export default function AssistantScreen() {
         {messages.length > 0 && <IconButton icon="refresh" label="Start a new chat" onPress={() => { abortRef.current?.abort(); clearChat(); setDone(new Set()); }} />}
       </View>
 
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}>
+      {/* Room at the bottom for the keyboard when typing, or for the floating tab bar when not. */}
+      <View style={{ flex: 1, paddingBottom: keyboard > 0 ? keyboard : insets.bottom + 92 }}>
         <FlatList
           ref={listRef}
           data={messages}
@@ -155,7 +158,7 @@ export default function AssistantScreen() {
             <Ionicons name={busy ? 'hourglass-outline' : 'arrow-up'} size={22} color={colors.white} />
           </Pressable>
         </View>
-      </KeyboardAvoidingView>
+      </View>
     </SafeAreaView>
   );
 }

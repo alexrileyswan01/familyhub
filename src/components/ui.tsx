@@ -1,9 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
-import React, { ReactNode } from 'react';
+import React, { ReactNode, useEffect, useState } from 'react';
 import {
-  ActivityIndicator, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleProp, StyleSheet,
-  Text, TextInput, TextInputProps, View, ViewStyle,
+  ActivityIndicator, Image, Keyboard, Modal, Platform, Pressable, ScrollView, StyleProp, StyleSheet,
+  Text, TextInput, TextInputProps, useWindowDimensions, View, ViewStyle,
 } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -47,6 +47,7 @@ export function Screen({ title, subtitle, right, children, scroll = true, edges 
   edges?: ('top' | 'bottom')[];
 }) {
   const s = st();
+  const keyboard = useKeyboardHeight(); // extra room so fields low on the page can scroll above the keyboard
   const header = title ? (
     <View style={s.header}>
       <View style={{ flex: 1 }}>
@@ -60,7 +61,8 @@ export function Screen({ title, subtitle, right, children, scroll = true, edges 
     <SafeAreaView style={s.screen} edges={edges}>
       <GlowBackground />
       {scroll ? (
-        <ScrollView contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={[s.scroll, keyboard > 0 && { paddingBottom: keyboard + spacing.xl }]}
+          keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
           {header}
           {children}
         </ScrollView>
@@ -257,22 +259,42 @@ export function EmptyState({ emoji, title, body, actionLabel, onAction }: {
 }
 
 // ---------- Bottom sheet (modal) ----------
+/** How tall the on-screen keyboard is right now (0 when hidden). */
+export function useKeyboardHeight() {
+  const [height, setHeight] = useState(0);
+  useEffect(() => {
+    // iOS announces the keyboard before it animates in; Android only after.
+    const showEvt = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvt = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const show = Keyboard.addListener(showEvt, (e: { endCoordinates: { height: number } }) => setHeight(e.endCoordinates.height));
+    const hide = Keyboard.addListener(hideEvt, () => setHeight(0));
+    return () => { show.remove(); hide.remove(); };
+  }, []);
+  return height;
+}
+
 export function Sheet({ visible, onClose, title, children }: { visible: boolean; onClose: () => void; title: string; children: ReactNode }) {
   const insets = useSafeAreaInsets();
+  const { height: screenH } = useWindowDimensions();
+  const keyboard = useKeyboardHeight();
   const s = st();
+  // Lift the sheet above the keyboard ourselves (KeyboardAvoidingView doesn't work inside Android modals),
+  // and shrink the scroll area so the field being typed in always stays on screen.
+  const bottomPad = keyboard > 0 ? keyboard + spacing.md : insets.bottom + spacing.lg;
+  const maxScroll = Math.max(160, Math.min(560, screenH - insets.top - bottomPad - 140));
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose} statusBarTranslucent>
       <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(20,18,31,0.45)' }]} onPress={onClose} accessibilityLabel="Close" />
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, justifyContent: 'flex-end' }}>
-        <View style={{ backgroundColor: colors.bg, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, padding: spacing.lg, paddingBottom: insets.bottom + spacing.lg }}>
+      <View style={{ flex: 1, justifyContent: 'flex-end' }} pointerEvents="box-none">
+        <View style={{ backgroundColor: colors.bg, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, padding: spacing.lg, paddingBottom: bottomPad }}>
           <View style={{ alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: colors.border, marginBottom: spacing.sm }} />
           <View style={[s.section, { marginTop: 0 }]}>
             <Text style={type.h2}>{title}</Text>
             <IconButton icon="close" label="Close" onPress={onClose} />
           </View>
-          <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: 560 }}>{children}</ScrollView>
+          <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: maxScroll }}>{children}</ScrollView>
         </View>
-      </KeyboardAvoidingView>
+      </View>
     </Modal>
   );
 }

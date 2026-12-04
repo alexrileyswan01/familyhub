@@ -50,6 +50,7 @@ export default function TabsLayout() {
         screenListeners={{ tabPress: () => haptics.select() }}
         screenOptions={{
           headerShown: false,
+          tabBarHideOnKeyboard: true, // get the floating bar out of the way while typing
           tabBarActiveTintColor: colors.accent,
           tabBarInactiveTintColor: colors.textMuted,
           tabBarLabelStyle: { fontSize: 11, fontFamily: fonts.bodyBold },
