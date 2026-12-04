@@ -2,7 +2,7 @@ import React from 'react';
 import { Text, View } from 'react-native';
 import { Avatar, Button, Card, Chip, ChipRow } from '@/components/ui';
 import { useFamilyMembers } from '@/store/appStore';
-import { spacing, type } from '@/theme';
+import { spacing, type, tabular } from '@/theme';
 import type { User } from '@/types/models';
 
 /** Pass-and-play setup shared by all games. */
@@ -42,7 +42,7 @@ export function Scoreboard({ players, scores, title = 'Great game, everyone! �
         <View key={p.id} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginBottom: spacing.sm }}>
           <Avatar user={p} size={36} />
           <Text style={[type.label, { flex: 1 }]}>{p.name}</Text>
-          <Text style={type.h2}>{'⭐'.repeat(Math.min(scores[p.id] ?? 0, 5))} {scores[p.id] ?? 0}</Text>
+          <Text style={[type.h2, tabular]}>{'⭐'.repeat(Math.min(scores[p.id] ?? 0, 5))} {scores[p.id] ?? 0}</Text>
         </View>
       ))}
       <Text style={[type.small, { marginTop: spacing.sm }]}>Everybody who played gets a high five. ✋</Text>

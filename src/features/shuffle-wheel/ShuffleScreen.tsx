@@ -7,7 +7,7 @@ import { toast } from '@/components/Toast';
 import { drawExchange } from '@/services/cloud';
 import { haptics } from '@/services/haptics';
 import { useAppStore, useCurrentUser, useFamilyMembers } from '@/store/appStore';
-import { colors, radius, spacing, type } from '@/theme';
+import { colors, radius, spacing, type, tabular } from '@/theme';
 import type { GiftAssignment, User } from '@/types/models';
 import { drawNames } from './derangement';
 import { ShuffleWheel } from './ShuffleWheel';
@@ -81,7 +81,7 @@ export default function ShuffleScreen() {
   return (
     <Screen edges={[]}>
       <Text style={type.title}>{group.emoji} {group.name}</Text>
-      <Text style={[type.small, { marginBottom: spacing.md }]}>{participants.length} people{exchange.budgetCap ? ` · $${exchange.budgetCap} limit` : ''}</Text>
+      <Text style={[type.small, tabular, { marginBottom: spacing.md }]}>{participants.length} people{exchange.budgetCap ? ` · $${exchange.budgetCap} limit` : ''}</Text>
 
       <View style={{ alignItems: 'center', marginVertical: spacing.md }}>
         {participants.length >= 2

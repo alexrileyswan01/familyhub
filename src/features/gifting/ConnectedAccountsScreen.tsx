@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { Alert, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { Button, Card, Screen, SectionHeader } from '@/components/ui';
-import { toast } from '@/components/Toast';
+import { toast, undoToast } from '@/components/Toast';
 import { haptics } from '@/services/haptics';
 import { RetailerAdapter, retailerList } from '@/services/retailers';
 import { useAppStore, useCurrentUser } from '@/store/appStore';
@@ -63,9 +63,10 @@ export default function ConnectedAccountsScreen() {
             {acc ? (
               <View style={{ flexDirection: 'row', gap: spacing.sm }}>
                 <Button small label="Import wishlist" icon="download-outline" loading={busy === r.id} onPress={() => importList(r)} style={{ flex: 1 }} />
-                <Button small label="Disconnect" variant="secondary" onPress={() => Alert.alert(`Disconnect ${r.name}?`, 'Imported ideas stay on your wishlist.', [
-                  { text: 'Cancel', style: 'cancel' }, { text: 'Disconnect', onPress: () => removeAccount(acc.id) },
-                ])} />
+                <Button small label="Disconnect" variant="secondary" onPress={() => {
+                  removeAccount(acc.id);
+                  undoToast(`${r.name} disconnected. Imported ideas stay.`, () => upsertAccount(acc));
+                }} />
               </View>
             ) : <Button small label={`Connect ${r.name}`} loading={busy === r.id} onPress={() => connect(r)} />}
           </Card>

@@ -4,7 +4,7 @@ import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 import { Button, Card, Chip, ChipRow, Screen } from '@/components/ui';
 import { haptics } from '@/services/haptics';
 import { useAppStore, useCurrentUser, useFamilyMembers } from '@/store/appStore';
-import { colors, radius, spacing, touch, type } from '@/theme';
+import { colors, radius, spacing, touch, type, tabular } from '@/theme';
 import { PlayerPicker, Scoreboard, TurnBanner } from './PlayerPicker';
 import { familyQuestions, TRIVIA, TriviaQ, WOULD_YOU_RATHER } from './prompts';
 
@@ -76,7 +76,7 @@ export default function TriviaGame() {
 
   return (
     <Screen edges={[]}>
-      <Text style={[type.small, { marginBottom: spacing.sm }]}>Round {round + 1} of {ROUNDS}</Text>
+      <Text style={[type.small, tabular, { marginBottom: spacing.sm }]}>Round {round + 1} of {ROUNDS}</Text>
       {players.length > 1 && <TurnBanner player={current} />}
       {mode === 'trivia' ? (
         <Animated.View key={round} entering={FadeIn}>

@@ -4,7 +4,7 @@ import Animated, { interpolate, useAnimatedStyle, useSharedValue, withTiming } f
 import { Button, Chip, ChipRow, Screen } from '@/components/ui';
 import { haptics } from '@/services/haptics';
 import { useAppStore, useCurrentUser, useFamilyMembers } from '@/store/appStore';
-import { colors, radius, spacing, type } from '@/theme';
+import { colors, radius, spacing, type, tabular } from '@/theme';
 import { PlayerPicker, Scoreboard, TurnBanner } from './PlayerPicker';
 import { MEMORY_DECKS } from './prompts';
 
@@ -106,7 +106,7 @@ export default function MemoryMatch() {
         </>
       ) : (
         <>
-          {players.length > 1 ? <TurnBanner player={current} /> : <Text style={[type.small, { marginBottom: spacing.md }]}>Moves: {moves}</Text>}
+          {players.length > 1 ? <TurnBanner player={current} /> : <Text style={[type.small, tabular, { marginBottom: spacing.md }]}>Moves: {moves}</Text>}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' }}>
             {cards.map((c) => <FlipCard key={c.id} card={c} size={size} flipped={open.includes(c.id)} onPress={() => flip(c.id)} />)}
           </View>

@@ -3,7 +3,7 @@ import * as Linking from 'expo-linking';
 import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Avatar, Button, Card, Chip, ChipRow, Field, Sheet } from '@/components/ui';
-import { toast } from '@/components/Toast';
+import { toast, undoToast } from '@/components/Toast';
 import { haptics } from '@/services/haptics';
 import { parseProductUrl, retailerLabel } from '@/services/retailers';
 import { useAppStore, useCurrentUser, useFamilyMembers } from '@/store/appStore';
@@ -80,7 +80,7 @@ export function IdeaEditor({ initial, groupId, defaultForId, onClose }: {
 }) {
   const me = useCurrentUser();
   const members = useFamilyMembers();
-  const { addIdea, updateIdea, deleteIdea } = useAppStore();
+  const { addIdea, updateIdea, deleteIdea, restoreIdea } = useAppStore();
   const [title, setTitle] = useState(initial?.title ?? '');
   const [forMemberId, setFor] = useState(initial?.forMemberId ?? defaultForId ?? me?.id ?? '');
   const [notes, setNotes] = useState(initial?.notes ?? '');
@@ -114,7 +114,11 @@ export function IdeaEditor({ initial, groupId, defaultForId, onClose }: {
       <Field label="Notes (size, color…)" value={notes} onChangeText={setNotes} multiline placeholder="Medium, prefers blue" />
       <Button label="Save idea" onPress={save} />
       {initial && (initial.addedById === me?.id || me?.role === 'admin') &&
-        <Button label="Remove idea" variant="danger" style={{ marginTop: spacing.sm }} onPress={() => { deleteIdea(initial.id); onClose(); }} />}
+        <Button label="Remove idea" variant="danger" style={{ marginTop: spacing.sm }} onPress={() => {
+          const removed = useAppStore.getState().ideas.find((i) => i.id === initial.id);
+          deleteIdea(initial.id); onClose();
+          if (removed) undoToast('Idea removed', () => restoreIdea(removed));
+        }} />}
     </Sheet>
   );
 }

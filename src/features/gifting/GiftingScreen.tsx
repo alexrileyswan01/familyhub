@@ -5,7 +5,7 @@ import { AvatarStack, Button, Card, Chip, ChipRow, EmptyState, Field, IconButton
 import { relativeDay } from '@/features/calendar-reminders/agenda';
 import { haptics } from '@/services/haptics';
 import { useAppStore, useCurrentUser, useFamilyMembers } from '@/store/appStore';
-import { colors, spacing, type } from '@/theme';
+import { colors, spacing, type, tabular } from '@/theme';
 import type { GiftIdea, Occasion } from '@/types/models';
 import { IdeaCard, IdeaEditor } from './IdeaComponents';
 
@@ -47,7 +47,7 @@ export default function GiftingScreen() {
               <Text style={{ fontSize: 34 }}>{g.emoji}</Text>
               <View style={{ flex: 1 }}>
                 <Text style={type.h2}>{g.name}</Text>
-                <Text style={type.small}>{[g.date && relativeDay(g.date), g.exchange ? (g.exchange.drawnAt ? 'Names drawn ✓' : 'Ready to draw names') : `${count} ideas`, g.budgetCap && `$${g.budgetCap} budget`].filter(Boolean).join(' · ')}</Text>
+                <Text style={[type.small, tabular]}>{[g.date && relativeDay(g.date), g.exchange ? (g.exchange.drawnAt ? 'Names drawn ✓' : 'Ready to draw names') : `${count} ideas`, g.budgetCap && `$${g.budgetCap} budget`].filter(Boolean).join(' · ')}</Text>
               </View>
               <AvatarStack users={members.filter((m) => g.memberIds.includes(m.id))} size={26} />
             </View>
