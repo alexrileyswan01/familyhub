@@ -18,12 +18,12 @@ function GlassBar() {
       <BlurView tint={scheme === 'dark' ? 'dark' : 'light'} intensity={60}
         experimentalBlurMethod="dimezisBlurView" style={StyleSheet.absoluteFill} />
       {/* Mostly opaque: Android blur is weak, and labels must stay readable over busy cards. */}
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: scheme === 'dark' ? 'rgba(30,26,46,0.9)' : 'rgba(255,255,255,0.9)' }]} />
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: scheme === 'dark' ? 'rgba(20,30,56,0.92)' : 'rgba(255,255,255,0.9)' }]} />
     </View>
   );
 }
 
-/** The raised coral + in the middle of the bar: opens the thumb-first "Add something" drawer. */
+/** The raised gold + in the middle of the bar: opens the thumb-first "Add something" drawer. */
 function PlusButton({ open, onPress }: { open: boolean; onPress: () => void }) {
   return (
     <View style={{ flex: 1, alignItems: 'center' }}>
@@ -34,7 +34,7 @@ function PlusButton({ open, onPress }: { open: boolean; onPress: () => void }) {
           alignItems: 'center', justifyContent: 'center', transform: [{ rotate: open ? '45deg' : '0deg' }, { scale: pressed ? 0.94 : 1 }],
           shadowColor: colors.primary, shadowOpacity: 0.4, shadowRadius: 12, shadowOffset: { width: 0, height: 8 }, elevation: 6,
         })}>
-        <Ionicons name="add" size={32} color={colors.white} />
+        <Ionicons name="add" size={32} color={colors.onPrimary} />
       </Pressable>
     </View>
   );

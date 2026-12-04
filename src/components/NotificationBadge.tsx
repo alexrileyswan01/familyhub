@@ -72,7 +72,7 @@ export function NotificationBadge({ count, top = -4, right = -4 }: { count: numb
         backgroundColor: colors.primary, borderWidth: 2, borderColor: colors.bg,
         alignItems: 'center', justifyContent: 'center',
       }, dotStyle]}>
-        <Text style={[{ color: colors.white, fontFamily: fonts.bodyBold, fontSize: 11, lineHeight: 14 }, tabular]}>
+        <Text style={[{ color: colors.onPrimary, fontFamily: fonts.bodyBold, fontSize: 11, lineHeight: 14 }, tabular]}>
           {shown > 9 ? '9+' : shown}
         </Text>
       </Animated.View>

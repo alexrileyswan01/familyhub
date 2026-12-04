@@ -122,7 +122,7 @@ export function Button({ label, onPress, variant = 'primary', icon, loading, dis
 }) {
   const s = st();
   const v = {
-    primary: { bg: colors.primary, fg: colors.white, border: colors.primary },
+    primary: { bg: colors.primary, fg: colors.onPrimary, border: colors.primary },
     secondary: { bg: colors.surface, fg: colors.text, border: colors.border },
     ghost: { bg: 'transparent', fg: colors.primaryDark, border: 'transparent' },
     danger: { bg: colors.surface, fg: colors.danger, border: colors.border },
@@ -236,7 +236,7 @@ export function Avatar({ user, size = 44, ring, onEditPhoto }: {
       {circle}
       <View style={{ position: 'absolute', right: -3, bottom: -3, width: badge, height: badge, borderRadius: badge / 2,
         backgroundColor: colors.primary, borderWidth: 2, borderColor: colors.bg, alignItems: 'center', justifyContent: 'center' }}>
-        <Ionicons name="camera" size={badge * 0.55} color={colors.white} />
+        <Ionicons name="camera" size={badge * 0.55} color={colors.onPrimary} />
       </View>
     </Pressable>
   );
@@ -339,7 +339,7 @@ export function Sheet({ visible, onClose, title, children }: { visible: boolean;
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose} statusBarTranslucent>
       {/* gestures inside an Android modal need their own root */}
       <GestureHandlerRootView style={{ flex: 1 }}>
-        <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(20,18,31,0.45)' }]} onPress={onClose} accessibilityLabel="Close" />
+        <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(12,20,40,0.45)' }]} onPress={onClose} accessibilityLabel="Close" />
         <View style={{ flex: 1, justifyContent: 'flex-end' }} pointerEvents="box-none">
           <Animated.View style={[{ backgroundColor: colors.bg, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, borderCurve: 'continuous', padding: spacing.lg, paddingTop: 0, paddingBottom: bottomPad }, sheetStyle]}>
             <GestureDetector gesture={pan}>
