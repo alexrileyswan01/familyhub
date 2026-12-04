@@ -46,8 +46,10 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.bg }}>
       <SafeAreaProvider>
         <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-        {/* key = scheme: switching Light/Dark remounts the screens so every color updates at once */}
-        <View key={scheme} style={{ flex: 1 }}>
+        {/* key = scheme: switching Light/Dark remounts the screens so every color updates at once.
+            Fonts too: Android measures text once, so text laid out before the fonts arrive gets cut off
+            ("Email me a"). Remounting when they load makes every label re-measure in the right font. */}
+        <View key={`${scheme}-${fontsLoaded ? 'f' : 'nf'}`} style={{ flex: 1 }}>
           <Stack screenOptions={{
             headerTintColor: colors.primaryDark, headerStyle: { backgroundColor: colors.bg },
             headerShadowVisible: false, headerTitleStyle: { color: colors.text, fontFamily: 'Fredoka_600SemiBold' },
