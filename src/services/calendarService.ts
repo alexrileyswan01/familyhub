@@ -28,7 +28,7 @@ async function getWritableCalendarId(): Promise<string> {
   if (existing) return existing.id;
   return Calendar.createCalendarAsync({
     title: 'FamilyHub',
-    color: '#E07A5F',
+    color: '#D28517',
     entityType: Calendar.EntityTypes.EVENT,
     name: 'familyhub',
     ownerAccount: 'FamilyHub',

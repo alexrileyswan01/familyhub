@@ -9,14 +9,14 @@ import { colors, fonts, radius, scheme, spacing } from '@/theme';
 
 type Action = { icon: keyof typeof Ionicons.glyphMap; title: string; sub: string; tint: string; href: string };
 
-// Pastel tiles keep dark ink in both modes, like the mockup.
+// Soft Golden hour tiles (rose, navy mist, cream, slate) keep dark ink in both modes.
 const ACTIONS: Action[] = [
-  { icon: 'alarm-outline', title: 'Reminder', sub: 'Ping someone later', tint: '#FFE2D8', href: '/reminders?new=1' },
-  { icon: 'calendar-outline', title: 'Event', sub: 'Add to the calendar', tint: '#E6E0FF', href: '/(tabs)/calendar?new=1' },
-  { icon: 'heart-outline', title: 'Gift idea', sub: 'Save to a wishlist', tint: '#D6F2E4', href: '/(tabs)/gifting?new=idea' },
-  { icon: 'sync-circle-outline', title: 'Gift swap', sub: 'Draw names', tint: '#FFF1C8', href: '/(tabs)/gifting?new=swap' },
+  { icon: 'alarm-outline', title: 'Reminder', sub: 'Ping someone later', tint: '#FBDCE2', href: '/reminders?new=1' },
+  { icon: 'calendar-outline', title: 'Event', sub: 'Add to the calendar', tint: '#DCE5F7', href: '/(tabs)/calendar?new=1' },
+  { icon: 'heart-outline', title: 'Gift idea', sub: 'Save to a wishlist', tint: '#FFEFD3', href: '/(tabs)/gifting?new=idea' },
+  { icon: 'sync-circle-outline', title: 'Gift swap', sub: 'Draw names', tint: '#E3E9F0', href: '/(tabs)/gifting?new=swap' },
 ];
-const INK = '#2B2350';
+const INK = '#1F2A44';
 
 /** Thumb-first "Add something" drawer, opened from the + in the middle of the tab bar. */
 export function QuickAddSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
@@ -26,12 +26,12 @@ export function QuickAddSheet({ visible, onClose }: { visible: boolean; onClose:
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: scheme === 'dark' ? 'rgba(5,4,12,0.55)' : 'rgba(43,35,80,0.28)' }]}
+      <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: scheme === 'dark' ? 'rgba(4,8,20,0.55)' : 'rgba(20,30,56,0.30)' }]}
         onPress={onClose} accessibilityLabel="Close" />
       <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, borderTopLeftRadius: 34, borderTopRightRadius: 34, overflow: 'hidden' }}
         accessibilityViewIsModal>
         <BlurView tint={scheme === 'dark' ? 'dark' : 'light'} intensity={70} experimentalBlurMethod="dimezisBlurView" style={StyleSheet.absoluteFill} />
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: scheme === 'dark' ? 'rgba(36,31,58,0.86)' : 'rgba(255,252,248,0.86)' }]} />
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: scheme === 'dark' ? 'rgba(22,34,62,0.88)' : 'rgba(255,252,248,0.88)' }]} />
         <View style={{ padding: spacing.xl, paddingTop: spacing.md, paddingBottom: insets.bottom + spacing.xl }}>
           <View style={{ alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: colors.border, marginBottom: spacing.md }} />
           <Text style={{ fontFamily: fonts.display, fontSize: 22, color: colors.text, marginBottom: spacing.md }} accessibilityRole="header">Add something</Text>
@@ -43,7 +43,7 @@ export function QuickAddSheet({ visible, onClose }: { visible: boolean; onClose:
                 <Ionicons name={a.icon} size={26} color={INK} />
                 <View>
                   <Text style={{ fontFamily: fonts.bodyBold, fontSize: 16, color: INK }}>{a.title}</Text>
-                  <Text style={{ fontFamily: fonts.body, fontSize: 12, color: '#4A3F6E' }}>{a.sub}</Text>
+                  <Text style={{ fontFamily: fonts.body, fontSize: 12, color: '#4A5368' }}>{a.sub}</Text>
                 </View>
               </Pressable>
             ))}

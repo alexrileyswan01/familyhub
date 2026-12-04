@@ -1,7 +1,7 @@
 import { Platform } from 'react-native';
 
 /**
- * Pastel Liquid Glass theme, light + dark.
+ * Golden hour theme (Liquid Glass surfaces), light + dark.
  *
  * `colors` and `type` are live objects: applyTheme() swaps their values in place, and the root
  * layout remounts the app when the scheme changes, so every screen picks up the new palette
@@ -12,60 +12,64 @@ export type Scheme = 'light' | 'dark';
 export type ThemePreference = 'system' | Scheme;
 export type GlassTint = 'peach' | 'mint' | 'lavender' | 'butter' | 'clear';
 
+// "Golden hour": deep navy, gold, rose and amber (picked on the design board, Dec 2026).
 const light = {
-  bg: '#FBF8FF',
-  surface: 'rgba(255,255,255,0.72)',
-  surfaceAlt: 'rgba(230,224,255,0.70)',
-  primary: '#C63F22', // coral: buttons, white text passes contrast
-  primaryDark: '#A8341B', // links and ghost buttons
+  bg: '#F9F9FC', // paper
+  surface: 'rgba(255,255,255,0.80)',
+  surfaceAlt: 'rgba(232,237,247,0.85)',
+  primary: '#D28517', // gold: buttons and the + (dark text on it; white on gold is too faint)
+  onPrimary: '#16191F',
+  primaryDark: '#8A5208', // links and ghost buttons: a deep gold that reads on paper
   sage: '#2E8F69',
-  sun: '#FFE08A',
-  sky: '#A0C4FF',
-  plum: '#CDB4FF',
-  text: '#2B2350',
-  textMuted: '#6B6489',
-  border: '#E6DFF5',
+  sun: '#EFBA6A', // amber
+  sky: '#B9C9E6',
+  plum: '#C2304A', // rose, deep enough for white text
+  text: '#1F2A44',
+  textMuted: '#5E6475',
+  border: '#E2E6EF',
   danger: '#B3261E',
   white: '#FFFFFF',
-  accent: '#3B2F7A', // selected tab, chat bubbles
+  accent: '#284171', // deep navy: selected tab, chips, chat
   onAccent: '#FFFFFF',
-  hero: '#DCD4FF',
-  heroText: '#2B2350',
-  heroMuted: '#4A3F96',
+  hero: '#284171', // navy hero cards
+  heroText: '#FFFFFF',
+  heroMuted: '#C9D4EC',
   glassEdge: 'rgba(255,255,255,0.85)',
-  shadowColor: '#6E50AA',
-  glows: ['#FFD9CC', '#DCD3FF', '#CFF2E1', '#FFF0BF'],
+  shadowColor: '#284171',
+  glows: ['#FBDCA8', '#DCE5F7', '#F7D3D9', '#FFEFD3'], // amber, navy mist, rose, cream
 };
 
 const dark: typeof light = {
-  bg: '#14121F',
-  surface: '#221E33',
-  surfaceAlt: '#2E2846',
-  primary: '#C63F22',
-  primaryDark: '#FFA48C',
+  bg: '#0F1830', // deep navy night
+  surface: '#1B2846',
+  surfaceAlt: '#24345A',
+  primary: '#E09A2E',
+  onPrimary: '#16191F',
+  primaryDark: '#F2C27A',
   sage: '#5BC99A',
-  sun: '#FFE08A',
-  sky: '#A0C4FF',
-  plum: '#CDB4FF',
-  text: '#F3EFFF',
-  textMuted: '#B8B0D6',
-  border: 'rgba(255,255,255,0.18)',
+  sun: '#EFBA6A',
+  sky: '#9FB4D9',
+  plum: '#C2304A',
+  text: '#F3F5FA',
+  textMuted: '#AEB8CF',
+  border: 'rgba(255,255,255,0.16)',
   danger: '#FF8A80',
   white: '#FFFFFF',
-  accent: '#CDB4FF',
-  onAccent: '#1E1838',
-  hero: '#DCD4FF',
-  heroText: '#2B2350',
-  heroMuted: '#4A3F96',
-  glassEdge: 'rgba(255,255,255,0.14)',
+  accent: '#EFBA6A', // amber glows on navy
+  onAccent: '#16191F',
+  hero: '#2B4377',
+  heroText: '#FFFFFF',
+  heroMuted: '#C9D4EC',
+  glassEdge: 'rgba(255,255,255,0.12)',
   shadowColor: '#000000',
-  glows: ['#4A2C36', '#2F2860', '#1D3B33', '#3A3020'],
+  glows: ['#3A2A14', '#1E2C52', '#3A1E2A', '#2A2416'],
 };
 
 const tints: Record<Scheme, Record<GlassTint, string>> = {
-  light: { peach: 'rgba(255,226,216,0.62)', mint: 'rgba(214,242,228,0.62)', lavender: 'rgba(230,224,255,0.62)', butter: 'rgba(255,241,200,0.62)', clear: 'rgba(255,255,255,0.55)' },
+  // names kept from the old palette; peach = rose, mint = slate, lavender = navy mist, butter = amber
+  light: { peach: 'rgba(251,220,226,0.62)', mint: 'rgba(220,229,240,0.66)', lavender: 'rgba(220,229,247,0.66)', butter: 'rgba(255,239,211,0.70)', clear: 'rgba(255,255,255,0.60)' },
   // Dark glass is mostly solid: the see-through version let background blobs muddy the cards.
-  dark: { peach: 'rgba(66,42,48,0.92)', mint: 'rgba(30,58,50,0.92)', lavender: 'rgba(48,40,84,0.92)', butter: 'rgba(62,52,30,0.92)', clear: 'rgba(36,32,54,0.92)' },
+  dark: { peach: 'rgba(64,34,44,0.92)', mint: 'rgba(30,44,62,0.92)', lavender: 'rgba(32,44,78,0.92)', butter: 'rgba(62,48,26,0.92)', clear: 'rgba(27,40,70,0.92)' },
 };
 
 export const palettes = { light, dark };
@@ -80,7 +84,7 @@ export const fonts = {
   bodyBold: 'Nunito_700Bold',
 };
 
-export const avatarPalette = ['#E07A5F', '#81B29A', '#E0B04F', '#6F9BD8', '#B5838D', '#9C89B8'];
+export const avatarPalette = ['#DD5368', '#4161A8', '#D28517', '#547690', '#B5838D', '#E0905A'];
 
 export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 };
 export const radius = { sm: 12, md: 22, lg: 30, pill: 999 };
@@ -100,7 +104,7 @@ export const type = {
 export const tabular = { fontVariant: ['tabular-nums'] } as { fontVariant: ['tabular-nums'] };
 
 export const shadow = Platform.select({
-  ios: { shadowColor: '#6E50AA', shadowOpacity: 0.14, shadowRadius: 18, shadowOffset: { width: 0, height: 8 } },
+  ios: { shadowColor: '#284171', shadowOpacity: 0.14, shadowRadius: 18, shadowOffset: { width: 0, height: 8 } },
   android: { elevation: 2 },
   default: {},
 }) as object;

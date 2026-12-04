@@ -29,10 +29,10 @@ export function buildAgenda(events: FamilyEvent[], members: User[], from = new D
 }
 
 export const kindStyle: Record<FamilyEvent['kind'], { emoji: string; color: string; label: string }> = {
-  birthday: { emoji: '🎂', color: '#E07A5F', label: 'Birthday' },
-  holiday: { emoji: '🎄', color: '#81B29A', label: 'Holiday' },
-  'gift-deadline': { emoji: '🎁', color: '#B5838D', label: 'Gift deadline' },
-  event: { emoji: '📌', color: '#8FB8DE', label: 'Event' },
+  birthday: { emoji: '🎂', color: '#C2304A', label: 'Birthday' },
+  holiday: { emoji: '🎄', color: '#2E8F69', label: 'Holiday' },
+  'gift-deadline': { emoji: '🎁', color: '#A0610C', label: 'Gift deadline' },
+  event: { emoji: '📌', color: '#4161A8', label: 'Event' },
 };
 
 export const relativeDay = (iso: string, now = new Date()) => {

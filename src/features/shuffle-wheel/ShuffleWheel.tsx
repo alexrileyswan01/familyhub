@@ -6,8 +6,8 @@ import { colors } from '@/theme';
 import type { User } from '@/types/models';
 
 // Pastel slices with dark ink labels: readable in both Light and Dark mode.
-const SLICE_COLORS = ['#FFB4A2', '#FFE08A', '#A8E6CF', '#A0C4FF', '#CDB4FF', '#FFC6E0', '#FFD6A5', '#BDE0FE'];
-const INK = '#2B2350';
+const SLICE_COLORS = ['#F6C98A', '#DCE5F7', '#F7C5CE', '#FFE3B3', '#B9C9E6', '#F2B3A0', '#EAD9C0', '#C9D6E3']; // Golden hour
+const INK = '#1F2A44';
 
 function slicePath(cx: number, cy: number, r: number, a0: number, a1: number) {
   const rad = (a: number) => ((a - 90) * Math.PI) / 180;

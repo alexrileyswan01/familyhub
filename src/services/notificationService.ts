@@ -27,7 +27,7 @@ export async function initNotifications() {
     await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
       name: 'Family reminders',
       importance: Notifications.AndroidImportance.HIGH,
-      lightColor: '#E07A5F',
+      lightColor: '#D28517',
       vibrationPattern: [0, 200, 120, 200],
     }).catch(() => undefined);
   }
