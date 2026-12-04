@@ -42,8 +42,8 @@ export default function GiftGroupScreen() {
 
       {group.exchange && (
         <Card style={{ backgroundColor: colors.primary }} onPress={() => router.push(`/shuffle/${group.id}`)}>
-          <Text style={[type.h2, { color: colors.white }]}>🎡 Gift Exchange Shuffle</Text>
-          <Text style={{ color: colors.white, marginTop: 4 }}>
+          <Text style={[type.h2, { color: colors.onPrimary }]}>🎡 Gift Exchange Shuffle</Text>
+          <Text style={{ color: colors.onPrimary, marginTop: 4 }}>
             {group.exchange.drawnAt ? 'Names are drawn. Tap to privately see who you got.' : 'Set the rules and spin the wheel to draw names.'}
           </Text>
         </Card>

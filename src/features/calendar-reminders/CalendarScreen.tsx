@@ -45,7 +45,7 @@ export default function CalendarScreen() {
   useEffect(() => { if (newParam) { openNew(); router.setParams({ new: undefined }); } }, [newParam]); // from the + drawer
 
   return (
-    <Screen title="Calendar" subtitle="Birthdays, holidays and family plans" right={<IconButton icon="add" label="Add event" onPress={openNew} bg={colors.primary} color={colors.white} />}>
+    <Screen title="Calendar" subtitle="Birthdays, holidays and family plans" right={<IconButton icon="add" label="Add event" onPress={openNew} bg={colors.primary} color={colors.onPrimary} />}>
       <Card>
         <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: spacing.sm }}>
           <IconButton icon="chevron-back" label="Previous month" onPress={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))} />
@@ -67,7 +67,7 @@ export default function CalendarScreen() {
                 style={{ width: `${100 / 7}%`, aspectRatio: 1, alignItems: 'center', justifyContent: 'center' }}>
                 <View style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center',
                   backgroundColor: isSel ? colors.primary : isToday ? colors.surfaceAlt : 'transparent' }}>
-                  <Text style={{ color: isSel ? colors.white : colors.text, fontWeight: isToday ? '800' : '500' }}>{d.getDate()}</Text>
+                  <Text style={{ color: isSel ? colors.onPrimary : colors.text, fontWeight: isToday ? '800' : '500' }}>{d.getDate()}</Text>
                 </View>
                 <View style={{ flexDirection: 'row', gap: 2, height: 6 }}>
                   {evts.slice(0, 3).map((e) => <View key={e.id} style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: kindStyle[e.kind].color }} />)}

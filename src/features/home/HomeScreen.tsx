@@ -78,8 +78,8 @@ export default function HomeScreen() {
             </View>
             <View style={{ width: 96, height: 96, alignItems: 'center', justifyContent: 'center' }}>
               <Svg width={96} height={96} style={{ position: 'absolute' }}>
-                <Circle cx={48} cy={48} r={40} stroke="rgba(255,255,255,0.75)" strokeWidth={9} fill="none" />
-                <Circle cx={48} cy={48} r={40} stroke="#FF8A65" strokeWidth={9} fill="none" strokeLinecap="round"
+                <Circle cx={48} cy={48} r={40} stroke="rgba(255,255,255,0.22)" strokeWidth={9} fill="none" />
+                <Circle cx={48} cy={48} r={40} stroke="#EFBA6A" strokeWidth={9} fill="none" strokeLinecap="round"
                   strokeDasharray={`${Math.max(8, (1 - Math.min(bdayDays, 30) / 30) * 251)} 251`} transform="rotate(-90 48 48)" />
               </Svg>
               <Text style={{ fontFamily: fonts.display, fontSize: 28, color: colors.heroText }}>{bdayDays}</Text>
@@ -108,8 +108,8 @@ export default function HomeScreen() {
 
       {exchange && (
         <Card onPress={() => router.push(`/shuffle/${exchange.id}`)} style={{ backgroundColor: colors.primary }}>
-          <Text style={[type.h2, { color: colors.white }]}>🎡 {exchange.name} is ready to spin!</Text>
-          <Text style={{ color: colors.white, marginTop: 4 }}>{exchange.exchange!.participantIds.length} people · tap to draw names</Text>
+          <Text style={[type.h2, { color: colors.onPrimary }]}>🎡 {exchange.name} is ready to spin!</Text>
+          <Text style={{ color: colors.onPrimary, marginTop: 4 }}>{exchange.exchange!.participantIds.length} people · tap to draw names</Text>
         </Card>
       )}
 

@@ -130,7 +130,7 @@ export default function AssistantScreen() {
               <Animated.View entering={FadeInUp.duration(220)} style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '86%', marginBottom: spacing.md }}>
                 <View style={{ backgroundColor: mine ? colors.primary : colors.surface, padding: spacing.md, borderRadius: radius.md,
                   borderBottomRightRadius: mine ? 4 : radius.md, borderBottomLeftRadius: mine ? radius.md : 4 }}>
-                  <Text style={{ color: mine ? colors.white : colors.text, fontSize: 16, lineHeight: 22 }}>
+                  <Text style={{ color: mine ? colors.onPrimary : colors.text, fontSize: 16, lineHeight: 22 }}>
                     {(item.text || (item.streaming ? '…' : '')).replace(/\*\*/g, '')}
                   </Text>
                 </View>
@@ -155,7 +155,7 @@ export default function AssistantScreen() {
             style={{ flex: 1, minHeight: touch, maxHeight: 120, backgroundColor: colors.bg, borderRadius: radius.md, paddingHorizontal: spacing.md, paddingVertical: 12, fontSize: 16, color: colors.text }} />
           <Pressable onPress={() => send(input)} disabled={busy || !input.trim()} accessibilityRole="button" accessibilityLabel="Send"
             style={{ width: touch, height: touch, borderRadius: touch / 2, backgroundColor: busy || !input.trim() ? colors.border : colors.primary, alignItems: 'center', justifyContent: 'center' }}>
-            <Ionicons name={busy ? 'hourglass-outline' : 'arrow-up'} size={22} color={colors.white} />
+            <Ionicons name={busy ? 'hourglass-outline' : 'arrow-up'} size={22} color={colors.onPrimary} />
           </Pressable>
         </View>
       </View>
