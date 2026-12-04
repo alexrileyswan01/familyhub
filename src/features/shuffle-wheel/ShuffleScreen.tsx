@@ -175,8 +175,8 @@ export default function ShuffleScreen() {
               </View>
             </Pressable>
           )}
-          {isCloud && <SecretQuestions key={`q-${exchange.drawnAt}`} groupId={group.id} inSwap={Boolean(mine)} />}
-          {isCloud && isOrganizer && <ShoppingProgress key={exchange.drawnAt} groupId={group.id} groupName={group.name} date={group.date} refreshKey={String(mine?.bought)} />}
+          {isCloud && <SecretQuestions key={`q-${exchange.drawnAt}`} groupId={group.id} inSwap={Boolean(mine)} liveKey={group} />}
+          {isCloud && isOrganizer && <ShoppingProgress key={exchange.drawnAt} groupId={group.id} groupName={group.name} date={group.date} refreshKey={String(mine?.bought)} liveKey={group} />}
           {isCloud && isOrganizer && (
             <Card style={{ marginTop: spacing.md }}>
               <Text style={type.label}>Someone not on the app?</Text>

@@ -176,7 +176,7 @@
       $('inboxCard').classList.toggle('hidden', inbox.length === 0);
       $('inbox').innerHTML = inbox.map(function (q) {
         return '<div class="q">“' + esc(q.question) + '”' +
-          '<textarea data-q="' + esc(q.id) + '" maxlength="300" aria-label="Your answer" placeholder="Your answer">' + esc(q.answer || '') + '</textarea>' +
+          '<textarea data-q="' + esc(q.id) + '" data-orig="' + esc(q.answer || '') + '" maxlength="300" aria-label="Your answer" placeholder="Your answer">' + esc(q.answer || '') + '</textarea>' +
           '<button class="small-btn" data-save="' + esc(q.id) + '">' + (q.answer ? 'Update answer' : 'Send answer') + '</button></div>';
       }).join('');
       Array.prototype.forEach.call(document.querySelectorAll('[data-save]'), function (b) {
@@ -193,6 +193,15 @@
     };
     var reloadQA = function () { rpc('reveal_match', { token: token }).then(function (x) { if (x) paintQA(x); }).catch(function () {}); };
     paintQA(m);
+    // Check for new questions and answers every 15 seconds while the page is open, but never while
+    // someone is typing (repainting would wipe what they wrote).
+    var busyTyping = function () {
+      if (document.activeElement && document.activeElement.tagName === 'TEXTAREA') return true;
+      return Array.prototype.some.call(document.querySelectorAll('textarea[data-q]'), function (t) { return t.value !== t.getAttribute('data-orig'); });
+    };
+    setInterval(function () {
+      if (document.visibilityState === 'visible' && !$('opened').classList.contains('hidden') && !busyTyping()) reloadQA();
+    }, 15000);
     $('askBtn').onclick = function () {
       var q = $('askText').value.trim();
       if (!q) return;
