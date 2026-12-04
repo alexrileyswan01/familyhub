@@ -180,7 +180,7 @@ export function Chip({ label, selected, onPress, color }: {
   return (
     <Pressable onPress={onPress ? () => { haptics.select(); onPress(); } : undefined} accessibilityRole={onPress ? 'button' : 'text'}
       accessibilityState={{ selected }}
-      style={[s.chip, selected && { backgroundColor: c, borderColor: c }]}>
+      style={({ pressed }) => [s.chip, selected && { backgroundColor: c, borderColor: c }, pressed && { opacity: 0.6 }]}>
       <Text style={{ color: selected ? onC : colors.text, fontFamily: fonts.bodyBold, fontSize: 14 }}>{label}</Text>
     </Pressable>
   );

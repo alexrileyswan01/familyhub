@@ -21,7 +21,12 @@ export function WhenPicker({ value, onChange, allDay, onAllDayChange }: {
     d.setHours(value.getHours(), value.getMinutes(), 0, 0); onChange(d);
   };
   const setTime = (h: number, m: number) => { const d = new Date(value); d.setHours(h, m, 0, 0); onChange(d); };
-  const weekendOffset = (6 - new Date().getDay() + 7) % 7 || 7;
+  // On Saturday or Sunday, "this weekend" means today; otherwise the coming Saturday.
+  const weekday = new Date().getDay();
+  const weekendOffset = weekday === 6 || weekday === 0 ? 0 : 6 - weekday;
+  // How many days from today the chosen date is, so the matching day button lights up.
+  const startOf = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const dayDiff = Math.round((startOf(value) - startOf(new Date())) / 864e5);
 
   return (
     <View style={{ marginBottom: spacing.md }}>
@@ -35,10 +40,10 @@ export function WhenPicker({ value, onChange, allDay, onAllDayChange }: {
         <IconButton icon="chevron-forward" label="Next day" onPress={() => shift(1)} />
       </View>
       <ChipRow>
-        <Chip label="Today" onPress={() => setDay(0)} />
-        <Chip label="Tomorrow" onPress={() => setDay(1)} />
-        <Chip label="This weekend" onPress={() => setDay(weekendOffset)} />
-        <Chip label="Next week" onPress={() => setDay(7)} />
+        <Chip label="Today" selected={dayDiff === 0} onPress={() => setDay(0)} />
+        <Chip label="Tomorrow" selected={dayDiff === 1} onPress={() => setDay(1)} />
+        <Chip label="This weekend" selected={dayDiff === weekendOffset && weekendOffset > 1} onPress={() => setDay(weekendOffset)} />
+        <Chip label="Next week" selected={dayDiff === 7} onPress={() => setDay(7)} />
       </ChipRow>
       {onAllDayChange && <ChipRow><Chip label="All day" selected={allDay} onPress={() => onAllDayChange(!allDay)} /></ChipRow>}
       {!allDay && (
