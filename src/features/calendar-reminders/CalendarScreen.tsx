@@ -10,6 +10,7 @@ import { useAppStore, useFamilyMembers } from '@/store/appStore';
 import { colors, radius, spacing, type } from '@/theme';
 import type { EventKind, FamilyEvent } from '@/types/models';
 import { AgendaItem, buildAgenda, kindStyle, relativeDay } from './agenda';
+import { TodayCards } from './TodayCards';
 import { WhenPicker } from './WhenPicker';
 
 const sameDay = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
@@ -56,7 +57,9 @@ export default function CalendarScreen() {
   }, [newParam, dateParam]);
 
   return (
-    <Screen title="Calendar" subtitle="Birthdays, holidays and family plans" right={<IconButton icon="add" label="Add event" onPress={openNew} bg={colors.primary} color={colors.onPrimary} />}>
+    <Screen>
+      <TodayCards />
+      <SectionHeader title="Calendar" action="+ Add event" onAction={openNew} />
       <Card>
         <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: spacing.sm }}>
           <IconButton icon="chevron-back" label="Previous month" onPress={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))} />
