@@ -12,15 +12,15 @@ import { colors, fonts, radius, spacing, tabular, type } from '@/theme';
  * Organizer card: "3 of 5 bought", who's still shopping, and a Nudge button that texts a friendly
  * reminder (with their match link if they don't have the app). Never shows who has whom.
  */
-export function ShoppingProgress({ groupId, groupName, date, refreshKey }: { groupId: string; groupName: string; date?: string; refreshKey?: string }) {
+export function ShoppingProgress({ groupId, groupName, date, refreshKey, liveKey }: { groupId: string; groupName: string; date?: string; refreshKey?: string; liveKey?: unknown }) {
   const [rows, setRows] = useState<ShoppingStatus[] | null>(null);
 
   const load = useCallback(() => {
     exchangeProgress(groupId).then((r) => { if (r.ok) setRows(r.data); });
   }, [groupId]);
   useFocusEffect(load); // refresh whenever the screen comes back into view
-  // The organizer is often a giver too: after they tick their own gift, give the save a moment, then refresh.
-  useEffect(() => { const t = setTimeout(load, 900); return () => clearTimeout(t); }, [refreshKey, load]);
+  // Refresh when someone ticks "bought" on any phone or link (liveKey), and shortly after the organizer ticks their own.
+  useEffect(() => { const t = setTimeout(load, 900); return () => clearTimeout(t); }, [refreshKey, liveKey, load]);
 
   if (!rows || rows.length === 0) return null;
   const done = rows.filter((r) => r.bought).length;

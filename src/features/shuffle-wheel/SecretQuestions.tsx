@@ -1,5 +1,5 @@
 import { useFocusEffect } from 'expo-router';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { Button, Card, Field } from '@/components/ui';
 import { toast } from '@/components/Toast';
@@ -13,7 +13,7 @@ const IDEAS = ['What size are you?', 'Favorite color?', 'Anything you already ha
  * questions people asked you (you never see who asked). Shared families only. The card says "your
  * person" rather than their name, so the match stays hidden until you press and hold to peek.
  */
-export function SecretQuestions({ groupId, inSwap }: { groupId: string; inSwap: boolean }) {
+export function SecretQuestions({ groupId, inSwap, liveKey }: { groupId: string; inSwap: boolean; liveKey?: unknown }) {
   const [qa, setQa] = useState<SwapQuestions | null>(null);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
@@ -22,6 +22,8 @@ export function SecretQuestions({ groupId, inSwap }: { groupId: string; inSwap: 
     swapQuestionsFor(groupId).then((r) => { if (r.ok) setQa(r.data); });
   }, [groupId]);
   useFocusEffect(load);
+  // liveKey changes whenever this swap changes on any phone (a question or answer), so it shows up right away.
+  useEffect(() => { load(); }, [liveKey, load]);
 
   const ask = async (text = draft) => {
     const q = text.trim();
