@@ -34,7 +34,7 @@ export function QuickAddSheet({ visible, onClose }: { visible: boolean; onClose:
         <View style={[StyleSheet.absoluteFill, { backgroundColor: scheme === 'dark' ? 'rgba(22,34,62,0.88)' : 'rgba(255,252,248,0.88)' }]} />
         <View style={{ padding: spacing.xl, paddingTop: spacing.md, paddingBottom: insets.bottom + spacing.xl }}>
           <View style={{ alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: colors.border, marginBottom: spacing.md }} />
-          <Text style={{ fontFamily: fonts.display, fontSize: 22, color: colors.text, marginBottom: spacing.md }} accessibilityRole="header">Add something</Text>
+          <Text textBreakStrategy="simple" style={{ fontFamily: fonts.display, fontSize: 22, color: colors.text, marginBottom: spacing.md }} accessibilityRole="header">Add something</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
             {ACTIONS.map((a) => (
               <Pressable key={a.title} onPress={() => go(a.href)} accessibilityRole="button" accessibilityLabel={`${a.title}: ${a.sub}`}
@@ -42,8 +42,8 @@ export function QuickAddSheet({ visible, onClose }: { visible: boolean; onClose:
                   justifyContent: 'space-between', opacity: pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
                 <Ionicons name={a.icon} size={26} color={INK} />
                 <View>
-                  <Text style={{ fontFamily: fonts.bodyBold, fontSize: 16, color: INK }}>{a.title}</Text>
-                  <Text style={{ fontFamily: fonts.body, fontSize: 12, color: '#4A5368' }}>{a.sub}</Text>
+                  <Text textBreakStrategy="simple" style={{ fontFamily: fonts.bodyBold, fontSize: 16, color: INK }}>{a.title}</Text>
+                  <Text textBreakStrategy="simple" style={{ fontFamily: fonts.body, fontSize: 12, color: '#4A5368' }}>{a.sub}</Text>
                 </View>
               </Pressable>
             ))}
@@ -52,7 +52,7 @@ export function QuickAddSheet({ visible, onClose }: { visible: boolean; onClose:
             style={({ pressed }) => ({ marginTop: 10, minHeight: 56, borderRadius: radius.md, backgroundColor: colors.accent, flexDirection: 'row',
               alignItems: 'center', justifyContent: 'center', gap: spacing.sm, opacity: pressed ? 0.85 : 1 })}>
             <Ionicons name="sparkles" size={20} color={colors.onAccent} />
-            <Text style={{ fontFamily: fonts.bodyBold, fontSize: 16, color: colors.onAccent }}>Ask the Family Helper</Text>
+            <Text textBreakStrategy="simple" style={{ fontFamily: fonts.bodyBold, fontSize: 16, color: colors.onAccent }}>Ask the Family Helper</Text>
           </Pressable>
         </View>
       </View>

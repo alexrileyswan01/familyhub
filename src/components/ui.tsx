@@ -16,8 +16,12 @@ import type { User } from '@/types/models';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
-/** Headings wrap evenly, so a title never ends with one lonely word on its own line. */
-export const balanced = { textBreakStrategy: 'balanced', lineBreakStrategyIOS: 'push-out' } as const;
+/** Headings wrap evenly on iPhone, so a title never ends with one lonely word on its own line.
+ *  Android uses the 'simple' line breaker: Samsung phones mis-measure text with the fancier ones
+ *  and silently drop the last word ("Email me a" instead of "Email me a code"). */
+export const balanced = { textBreakStrategy: 'simple', lineBreakStrategyIOS: 'push-out' } as const;
+/** For short labels (buttons, chips): never lose the last word on Samsung phones. */
+const safeLabel = { textBreakStrategy: 'simple' } as const;
 
 // Styles are built at render time (not StyleSheet.create at load) so Light/Dark switches apply.
 const st = () => ({
@@ -156,7 +160,7 @@ export function Button({ label, onPress, variant = 'primary', icon, loading, dis
       {loading ? <ActivityIndicator color={v.fg} /> : (
         <>
           {icon ? <Ionicons name={icon} size={small ? 16 : 20} color={v.fg} /> : null}
-          <Text style={{ fontSize: small ? 14 : 16, fontFamily: fonts.bodyBold, color: v.fg }}>{label}</Text>
+          <Text {...safeLabel} style={{ flexShrink: 1, textAlign: 'center', fontSize: small ? 14 : 16, fontFamily: fonts.bodyBold, color: v.fg }}>{label}</Text>
         </>
       )}
     </Pressable>
@@ -179,7 +183,7 @@ export function Field({ label, error, ...props }: TextInputProps & { label: stri
   const s = st();
   return (
     <View style={{ marginBottom: spacing.md }}>
-      <Text style={[type.label, { marginBottom: 6 }]}>{label}</Text>
+      <Text {...safeLabel} style={[type.label, { marginBottom: 6 }]}>{label}</Text>
       <TextInput
         placeholderTextColor={colors.textMuted}
         accessibilityLabel={label}
@@ -203,7 +207,7 @@ export function Chip({ label, selected, onPress, color }: {
     <Pressable onPress={onPress ? () => { haptics.select(); onPress(); } : undefined} accessibilityRole={onPress ? 'button' : 'text'}
       accessibilityState={{ selected }} hitSlop={4}
       style={({ pressed }) => [s.chip, selected && { backgroundColor: c, borderColor: c }, pressed && { opacity: 0.6 }]}>
-      <Text style={{ color: selected ? onC : colors.text, fontFamily: fonts.bodyBold, fontSize: 14 }}>{label}</Text>
+      <Text {...safeLabel} style={{ color: selected ? onC : colors.text, fontFamily: fonts.bodyBold, fontSize: 14 }}>{label}</Text>
     </Pressable>
   );
 }
@@ -271,7 +275,7 @@ export function SectionHeader({ title, action, onAction }: { title: string; acti
       <Text style={type.h2} accessibilityRole="header" {...balanced}>{title}</Text>
       {action && onAction ? (
         <Pressable onPress={onAction} hitSlop={10} accessibilityRole="button" style={{ minHeight: touch, justifyContent: 'center' }}>
-          <Text style={{ color: colors.primaryDark, fontFamily: fonts.bodyBold }}>{action}</Text>
+          <Text {...safeLabel} style={{ color: colors.primaryDark, fontFamily: fonts.bodyBold }}>{action}</Text>
         </Pressable>
       ) : null}
     </View>

@@ -37,13 +37,13 @@ export function ToastHost() {
     <Animated.View key={key} entering={FadeIn.duration(160)} exiting={FadeOut.duration(160)} pointerEvents="box-none"
       style={[styles.toast, { top: insets.top + spacing.sm, backgroundColor: bg }]} accessibilityLiveRegion="polite">
       <View style={styles.row} pointerEvents="box-none">
-        <Text style={[styles.text, { color: fg }, action && { textAlign: 'left', flex: 1 }]}>{msg}</Text>
+        <Text textBreakStrategy="simple" style={[styles.text, { color: fg }, action && { textAlign: 'left', flex: 1 }]}>{msg}</Text>
         {action ? (
           <Pressable
             onPress={() => { useToastStore.setState({ msg: null, action: undefined }); action.onPress(); }}
             hitSlop={12} accessibilityRole="button" accessibilityLabel={action.label}
             style={({ pressed }) => [styles.action, { borderColor: fg, opacity: pressed ? 0.6 : 1 }]}>
-            <Text style={[styles.text, { color: fg, flex: 0 }]}>{action.label}</Text>
+            <Text textBreakStrategy="simple" style={[styles.text, { color: fg, flex: 0 }]}>{action.label}</Text>
           </Pressable>
         ) : null}
       </View>
