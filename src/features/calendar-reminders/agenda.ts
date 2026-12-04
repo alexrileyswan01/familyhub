@@ -1,16 +1,19 @@
-import type { FamilyEvent, User } from '@/types/models';
+import type { FamilyEvent, GiftingGroup, User } from '@/types/models';
 import { nextBirthday } from '@/utils/id';
 import { usHolidays } from './holidays';
 
-/** virtual = made by the app (birthdays from profiles, holidays); emoji = its own icon (holidays). */
-export interface AgendaItem extends FamilyEvent { virtual?: boolean; emoji?: string }
+/**
+ * virtual = made by the app (birthdays from profiles, holidays, gift swap days); emoji = its own icon;
+ * href = where tapping it goes (gift swaps open the swap screen).
+ */
+export interface AgendaItem extends FamilyEvent { virtual?: boolean; emoji?: string; href?: string }
 
 /**
  * Stored events + automatic birthdays from member profiles (skipped if a birthday event
  * for that member already exists in the window) + US holidays (skipped if the family already
- * added a holiday event that day), sorted soonest first.
+ * added a holiday event that day) + gift swap days, sorted soonest first.
  */
-export function buildAgenda(events: FamilyEvent[], members: User[], from = new Date(), days = 365): AgendaItem[] {
+export function buildAgenda(events: FamilyEvent[], members: User[], from = new Date(), days = 365, groups: GiftingGroup[] = []): AgendaItem[] {
   const startOfToday = new Date(from.getFullYear(), from.getMonth(), from.getDate()).getTime();
   const until = startOfToday + days * 864e5;
   const inWindow = (iso: string) => { const t = new Date(iso).getTime(); return t >= startOfToday && t <= until; };
@@ -38,7 +41,20 @@ export function buildAgenda(events: FamilyEvent[], members: User[], from = new D
     }))
     .filter((e) => inWindow(e.start));
 
-  return [...stored, ...birthdays, ...holidays].sort((a, b) => a.start.localeCompare(b.start));
+  // Gift swap days. Dates are stored as noon UTC; show them as an all-day item on that calendar day.
+  const swaps: AgendaItem[] = groups
+    .filter((g) => g.exchange && g.date)
+    .map((g) => {
+      const [y, m, d] = g.date!.slice(0, 10).split('-').map(Number);
+      return {
+        id: `swap_${g.id}`, familyId: g.familyId, title: g.name, emoji: g.emoji || '🎁', kind: 'gift-deadline' as const,
+        start: new Date(y, m - 1, d).toISOString(), allDay: true, assignedMemberIds: g.exchange!.participantIds,
+        createdBy: g.createdBy, virtual: true, href: `/shuffle/${g.id}`,
+      };
+    })
+    .filter((e) => inWindow(e.start));
+
+  return [...stored, ...birthdays, ...holidays, ...swaps].sort((a, b) => a.start.localeCompare(b.start));
 }
 
 export const kindStyle: Record<FamilyEvent['kind'], { emoji: string; color: string; label: string }> = {

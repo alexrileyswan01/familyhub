@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
+import { syncSwapReminders } from '@/services/swapReminders';
 import { useAppStore } from '@/store/appStore';
 import { cloudAuth, subscribeToFamily } from './index';
 
@@ -8,6 +9,7 @@ import { cloudAuth, subscribeToFamily } from './index';
  *  - checks the sign-in is still valid when the app starts, then pulls the latest data
  *  - listens for changes made on other phones and pulls them in live
  *  - catches up whenever the app comes back to the foreground
+ *  - keeps this phone's "buy your gift" alerts in step with your gift swaps
  * Does nothing in demo mode.
  */
 export function useCloudSync() {
@@ -34,4 +36,13 @@ export function useCloudSync() {
     if (!hydrated || mode !== 'cloud' || !familyId) return;
     return subscribeToFamily(familyId, () => useAppStore.getState().refreshFromCloud());
   }, [hydrated, mode, familyId]);
+
+  const groups = useAppStore((s) => s.groups);
+  const assignments = useAppStore((s) => s.assignments);
+  const meId = useAppStore((s) => s.currentUserId);
+  useEffect(() => {
+    if (!hydrated || mode !== 'cloud') return;
+    const t = setTimeout(() => syncSwapReminders(groups, assignments, meId), 1500); // let a burst of changes settle first
+    return () => clearTimeout(t);
+  }, [hydrated, mode, groups, assignments, meId]);
 }
