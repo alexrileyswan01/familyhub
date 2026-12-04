@@ -7,7 +7,7 @@ import { syncEventToDevice, removeEventFromDevice } from '@/services/calendarSer
 import { haptics } from '@/services/haptics';
 import { dispatchZap, isZapConfigured } from '@/services/zapierService';
 import { useAppStore, useFamilyMembers } from '@/store/appStore';
-import { colors, radius, spacing, type } from '@/theme';
+import { colors, fonts, radius, spacing, tabular, type } from '@/theme';
 import type { EventKind, FamilyEvent } from '@/types/models';
 import { AgendaItem, buildAgenda, kindStyle, relativeDay } from './agenda';
 import { TodayCards } from './TodayCards';
@@ -36,7 +36,17 @@ export default function CalendarScreen() {
   }, [month]);
 
   const dayEvents = all.filter((e) => sameDay(new Date(e.start), selected));
-  const upcoming = all.filter((e) => new Date(e.start) >= new Date(new Date().setHours(0, 0, 0, 0))).slice(0, 8);
+  const [allHolidays, setAllHolidays] = useState(false);
+  const ahead = all.filter((e) => new Date(e.start) >= new Date(new Date().setHours(0, 0, 0, 0)));
+  // The family's own plans first in mind: holidays only fill in (the next two), unless asked for all of them.
+  const upcoming = (() => {
+    let h = 0;
+    return ahead.filter((e) => e.kind !== 'holiday' || allHolidays || ++h <= 2).slice(0, allHolidays ? 30 : 8);
+  })();
+  const moreHolidays = !allHolidays && ahead.filter((e) => e.kind === 'holiday').length > 2;
+  const selRel = relativeDay(selected.toISOString());
+  const selDate = selected.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+  const dayTitle = selRel === 'Today' || selRel === 'Tomorrow' ? `${selRel} · ${selDate}` : selDate;
 
   const openNew = () => {
     const d = new Date(selected); d.setHours(17, 0, 0, 0);
@@ -67,21 +77,23 @@ export default function CalendarScreen() {
           <IconButton icon="chevron-forward" label="Next month" onPress={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))} />
         </View>
         <View style={{ flexDirection: 'row' }}>
-          {WEEK.map((d, i) => <Text key={i} style={[type.small, { flex: 1, textAlign: 'center', fontWeight: '700' }]}>{d}</Text>)}
+          {WEEK.map((d, i) => <Text key={i} style={[type.small, { flex: 1, textAlign: 'center', fontFamily: fonts.semibold }]}>{d}</Text>)}
         </View>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: spacing.xs }}>
-          {cells.map((d, i) => {
-            if (!d) return <View key={`b${i}`} style={{ width: `${100 / 7}%`, aspectRatio: 1 }} />;
+        {/* One row per week, each day flex: 1. (Percent widths wrap early on Android, which dropped Saturday.) */}
+        {Array.from({ length: Math.ceil(cells.length / 7) }, (_, w) => cells.slice(w * 7, w * 7 + 7)).map((week, w) => (
+        <View key={w} style={{ flexDirection: 'row', marginTop: w ? 0 : spacing.xs }}>
+          {[...week, ...Array(7 - week.length).fill(null)].map((d, i) => {
+            if (!d) return <View key={`b${w}-${i}`} style={{ flex: 1, aspectRatio: 1 }} />;
             const evts = all.filter((e) => sameDay(new Date(e.start), d));
             const isSel = sameDay(d, selected);
             const isToday = sameDay(d, new Date());
             return (
               <Pressable key={d.toISOString()} onPress={() => { haptics.select(); setSelected(d); }}
                 accessibilityRole="button" accessibilityLabel={`${d.toDateString()}, ${evts.length} events`}
-                style={{ width: `${100 / 7}%`, aspectRatio: 1, alignItems: 'center', justifyContent: 'center' }}>
+                style={{ flex: 1, aspectRatio: 1, alignItems: 'center', justifyContent: 'center' }}>
                 <View style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center',
                   backgroundColor: isSel ? colors.primary : isToday ? colors.surfaceAlt : 'transparent' }}>
-                  <Text style={{ color: isSel ? colors.onPrimary : colors.text, fontWeight: isToday ? '800' : '500' }}>{d.getDate()}</Text>
+                  <Text style={[tabular, { fontFamily: isToday || isSel ? fonts.bodyBold : fonts.body, fontSize: 15, color: isSel ? colors.onPrimary : colors.text }]}>{d.getDate()}</Text>
                 </View>
                 <View style={{ flexDirection: 'row', gap: 2, height: 6 }}>
                   {evts.slice(0, 3).map((e) => <View key={e.id} style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: kindStyle[e.kind].color }} />)}
@@ -90,9 +102,10 @@ export default function CalendarScreen() {
             );
           })}
         </View>
+        ))}
       </Card>
 
-      <SectionHeader title={relativeDay(selected.toISOString())} action="+ Add" onAction={openNew} />
+      <SectionHeader title={dayTitle} action="+ Add" onAction={openNew} />
       {dayEvents.length === 0
         ? <Text style={[type.small, { marginBottom: spacing.md }]}>Nothing planned. A free day! ☕</Text>
         : dayEvents.map((e, i) => <EventCard key={e.id} event={e} index={i} onPress={() => (e.href ? router.push(e.href as never) : !e.virtual && setEditing(e))} />)}
@@ -101,6 +114,10 @@ export default function CalendarScreen() {
       {upcoming.length === 0
         ? <EmptyState emoji="🗓️" title="Your calendar is wide open" body="Add a birthday, holiday dinner or soccer game." actionLabel="Add event" onAction={openNew} />
         : upcoming.map((e, i) => <EventCard key={e.id} event={e} index={i} onPress={() => (e.href ? router.push(e.href as never) : !e.virtual && setEditing(e))} />)}
+      {(moreHolidays || allHolidays) && (
+        <Button small variant="ghost" label={allHolidays ? 'Show fewer holidays' : 'Show all holidays'} icon={allHolidays ? 'chevron-up' : 'chevron-down'}
+          onPress={() => { haptics.select(); setAllHolidays(!allHolidays); }} style={{ alignSelf: 'center' }} />
+      )}
 
       {editing && <EventEditor initial={editing} onClose={() => setEditing(null)} />}
     </Screen>
@@ -111,14 +128,20 @@ function EventCard({ event, index, onPress }: { event: AgendaItem; index: number
   const members = useFamilyMembers();
   const k = kindStyle[event.kind];
   return (
-    <Card index={index} onPress={onPress} style={{ borderLeftWidth: 5, borderLeftColor: k.color }}>
+    <Card index={index} onPress={onPress}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-        <Text style={{ fontSize: 26 }}>{event.emoji ?? k.emoji}</Text>
+        <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: k.color + '1A', alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ fontSize: 22 }}>{event.emoji ?? k.emoji}</Text>
+        </View>
         <View style={{ flex: 1 }}>
-          <Text style={type.label}>{event.title}</Text>
-          <Text style={type.small}>
-            {relativeDay(event.start)}{event.allDay ? ' · all day' : ` · ${new Date(event.start).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`}
-            {event.virtual ? (event.kind === 'holiday' ? ' · holiday' : event.href ? ' · gift swap' : ' · from profile') : ''}{event.deviceCalendarEventId ? ' · 📱 synced' : ''}
+          <Text textBreakStrategy="simple" style={type.label}>{event.title}</Text>
+          <Text textBreakStrategy="simple" style={type.small}>
+            {[
+              relativeDay(event.start) === 'Today' || relativeDay(event.start) === 'Tomorrow' ? relativeDay(event.start) : new Date(event.start).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }),
+              event.allDay ? (event.virtual ? '' : 'all day') : new Date(event.start).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }),
+              event.virtual ? (event.kind === 'holiday' ? 'holiday' : event.href ? 'gift swap' : 'from profile') : '',
+              event.deviceCalendarEventId ? '📱 synced' : '',
+            ].filter(Boolean).join(' · ')}
           </Text>
         </View>
         <AvatarStack users={members.filter((m) => event.assignedMemberIds.includes(m.id))} size={26} />
