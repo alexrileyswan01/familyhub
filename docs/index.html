@@ -36,6 +36,9 @@
   .wish a { color:var(--navy); font-weight:700; word-break:break-all; }
   .hot { color:var(--rose); font-size:12px; font-weight:700; margin-left:6px; }
   .muted { color:var(--muted); font-size:14px; }
+  .bought { display:flex; align-items:center; gap:12px; width:100%; min-height:60px; padding:12px 16px; border-radius:18px; border:1.5px solid #E3E5EE; background:#fff; font:700 16px Nunito, sans-serif; color:var(--text); text-align:left; cursor:pointer; margin-bottom:14px; }
+  .bought.on { border-color:#2E8F69; background:#E8F6EF; }
+  .bought small { display:block; font-weight:400; font-size:13px; color:var(--muted); }
   .hidden { display:none; }
   .fade { animation: fade .35s cubic-bezier(.22,1,.36,1); }
   @keyframes fade { from { opacity:0; transform: translateY(6px); } to { opacity:1; transform:none; } }
@@ -69,6 +72,7 @@
       <div class="label" style="margin-bottom:6px">Their wishlist</div>
       <div id="wishes"></div>
     </div>
+    <button class="bought" id="bought" aria-pressed="false"></button>
     <p class="muted" style="text-align:center">You can open this link again anytime. Keep it secret!</p>
   </div>
 
@@ -118,6 +122,24 @@
       return '<div class="wish"><b>' + esc(i.title) + '</b>' + (i.priority === 'high' ? '<span class="hot">★ really wants</span>' : '') +
         (i.notes ? '<small>' + esc(i.notes) + '</small>' : '') + (price ? '<small>' + esc(price) + '</small>' : '') + link + '</div>';
     }).join('') : '<p class="muted" style="margin:0">' + esc(String(m.receiver).split(' ')[0]) + " hasn't added a wishlist yet. Check back closer to the swap!</p>";
+    var isBought = !!m.bought;
+    var paintBought = function () {
+      $('bought').className = 'bought' + (isBought ? ' on' : '');
+      $('bought').setAttribute('aria-pressed', String(isBought));
+      $('bought').innerHTML = isBought
+        ? '<span style="font-size:24px">✅</span><span>You got the gift!<small>Tap to undo.</small></span>'
+        : '<span style="font-size:24px">🛍️</span><span>I got the gift<small>Tap when it\'s bought, so the organizer knows.</small></span>';
+    };
+    paintBought();
+    $('bought').onclick = function () {
+      isBought = !isBought; paintBought(); // show it right away, put it back if saving fails
+      fetch(SUPABASE_URL + '/rest/v1/rpc/mark_match_bought', {
+        method: 'POST',
+        headers: { 'apikey': KEY, 'Authorization': 'Bearer ' + KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: token, bought: isBought })
+      }).then(function (r) { if (!r.ok) throw new Error(); return r.json(); }).then(function (ok) { if (!ok) throw new Error(); })
+        .catch(function () { isBought = !isBought; paintBought(); alert('Couldn\'t save that. Check your internet and try again.'); });
+    };
     show('closed');
     $('open').onclick = function () { show('opened'); };
   }).catch(function () {

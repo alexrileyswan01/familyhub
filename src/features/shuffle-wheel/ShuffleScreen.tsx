@@ -4,13 +4,14 @@ import { Alert, Modal, Pressable, Switch, Text, View } from 'react-native';
 import Animated, { ZoomIn } from 'react-native-reanimated';
 import { Avatar, Button, Card, Chip, ChipRow, EmptyState, Field, Screen, SectionHeader } from '@/components/ui';
 import { toast } from '@/components/Toast';
-import { drawExchange } from '@/services/cloud';
+import { drawExchange, setGiftBought } from '@/services/cloud';
 import { haptics } from '@/services/haptics';
 import { useAppStore, useCurrentUser, useFamilyMembers } from '@/store/appStore';
 import { colors, radius, spacing, type, tabular } from '@/theme';
 import type { GiftAssignment, User } from '@/types/models';
 import { drawNames } from './derangement';
 import { MatchLinksSheet } from './MatchLinksSheet';
+import { ShoppingProgress } from './ShoppingProgress';
 import { ShuffleWheel } from './ShuffleWheel';
 
 export default function ShuffleScreen() {
@@ -39,6 +40,16 @@ export default function ShuffleScreen() {
   // In a shared family each phone only ever receives its own match, so "drawn" comes from the group.
   const drawn = assignments.length > 0 || (isCloud && Boolean(exchange.drawnAt));
   const isOrganizer = group.createdBy === me?.id || me?.role === 'admin';
+  const mine = assignments.find((a) => a.giverId === me?.id);
+
+  const toggleBought = (a: GiftAssignment) => {
+    const bought = !a.bought;
+    haptics.select();
+    // Show it right away; in a shared family, save it and put it back if that fails.
+    useAppStore.setState((s) => ({ assignments: s.assignments.map((x) => (x.id === a.id ? { ...x, bought } : x)) }));
+    if (bought) toast('Nice! Marked as bought. 🎁', 'success');
+    if (isCloud) setGiftBought(a.groupId, bought).then((r) => { if (!r.ok) { toast(`Couldn’t save that: ${r.error}`, 'warn'); refreshFromCloud(); } });
+  };
   const setExchange = (patch: Partial<typeof exchange>) => updateGroup(group.id, { exchange: { ...exchange, ...patch } });
 
   const toggleParticipant = (id: string) => {
@@ -150,6 +161,20 @@ export default function ShuffleScreen() {
               </Card>
             );
           })}
+          {mine && (
+            <Pressable onPress={() => toggleBought(mine)}
+              accessibilityRole="checkbox" accessibilityState={{ checked: Boolean(mine.bought) }}
+              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginTop: spacing.sm, padding: spacing.md,
+                borderRadius: radius.lg, borderCurve: 'continuous', borderWidth: 1.5, opacity: pressed ? 0.85 : 1,
+                borderColor: mine.bought ? colors.sage : colors.border, backgroundColor: mine.bought ? colors.sage + '22' : 'transparent' })}>
+              <Text style={{ fontSize: 24 }}>{mine.bought ? '✅' : '🛍️'}</Text>
+              <View style={{ flex: 1 }}>
+                <Text textBreakStrategy="simple" style={type.label}>{mine.bought ? 'You got your gift' : 'Got your gift yet?'}</Text>
+                <Text textBreakStrategy="simple" style={type.small}>{mine.bought ? 'Tap to undo.' : 'Tap when it’s bought, so the organizer knows.'}</Text>
+              </View>
+            </Pressable>
+          )}
+          {isCloud && isOrganizer && <ShoppingProgress key={exchange.drawnAt} groupId={group.id} groupName={group.name} date={group.date} refreshKey={String(mine?.bought)} />}
           {isCloud && isOrganizer && (
             <Card style={{ marginTop: spacing.md }}>
               <Text style={type.label}>Someone not on the app?</Text>
