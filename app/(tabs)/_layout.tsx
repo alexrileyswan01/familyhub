@@ -71,7 +71,7 @@ export default function TabsLayout() {
         }}
       >
         <Tabs.Screen name="index" options={{ title: 'Home', tabBarIcon: tab('home-outline', 'home') }} />
-        <Tabs.Screen name="calendar" options={{ title: 'Calendar', tabBarIcon: tab('calendar-outline', 'calendar') }} />
+        <Tabs.Screen name="calendar" options={{ title: 'Today', tabBarIcon: tab('calendar-outline', 'calendar') }} />
         <Tabs.Screen name="add" options={{ title: 'Add', tabBarButton: () => <PlusButton open={sheetOpen} onPress={() => setSheetOpen(true)} /> }} />
         <Tabs.Screen name="gifting" options={{ title: 'Gifting', tabBarIcon: tab('gift-outline', 'gift') }} />
         <Tabs.Screen name="games" options={{ title: 'Games', tabBarIcon: tab('game-controller-outline', 'game-controller') }} />
