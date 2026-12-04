@@ -98,10 +98,10 @@ export default function HomeScreen() {
             </View>
           </View>
 
-          <Text style={{ marginTop: 30, fontFamily: fonts.light, fontSize: 34, letterSpacing: -0.5, color: hero.text }} accessibilityRole="header">
+          <Text textBreakStrategy="simple" style={{ marginTop: 30, fontFamily: fonts.light, fontSize: 34, letterSpacing: -0.5, color: hero.text }} accessibilityRole="header">
             Hi, {me?.name?.split(' ')[0] ?? 'friend'}!
           </Text>
-          <Text style={{ marginTop: 2, fontFamily: fonts.light, fontSize: 15, color: hero.muted }}>
+          <Text textBreakStrategy="simple" style={{ marginTop: 2, fontFamily: fonts.light, fontSize: 15, color: hero.muted }}>
             {weekCount === 0 ? `A quiet week for ${familyLabel}` : `${weekCount} thing${weekCount === 1 ? '' : 's'} this week for ${familyLabel}`}
           </Text>
 
@@ -109,21 +109,21 @@ export default function HomeScreen() {
 
           {/* Up next */}
           <View style={{ alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 5, borderRadius: radius.pill, backgroundColor: 'rgba(255,255,255,0.18)' }}>
-            <Text style={{ fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 0.3, color: hero.text }}>
+            <Text textBreakStrategy="simple" style={{ fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 0.3, color: hero.text }}>
               {next ? `Up next · ${dayLabel(next.start)}` : filter.kinds ? `No ${filter.label.toLowerCase()} coming up` : 'Nothing planned yet'}
             </Text>
           </View>
           <Text {...balanced} numberOfLines={3} style={{ marginTop: 12, fontFamily: fonts.light, fontSize: 40, lineHeight: 44, letterSpacing: -1, color: hero.text }}>
             {next ? next.title.replace(/\s*🎂$/, '') : 'Plan something together'}
           </Text>
-          <Text numberOfLines={2} style={{ marginTop: 10, maxWidth: 300, fontFamily: fonts.light, fontSize: 15, lineHeight: 21, color: hero.muted }}>
+          <Text textBreakStrategy="simple" numberOfLines={2} style={{ marginTop: 10, maxWidth: 300, fontFamily: fonts.light, fontSize: 15, lineHeight: 21, color: hero.muted }}>
             {next ? [timeOf(next), next.notes].filter(Boolean).join(' · ') : 'Add a dinner, a game night or a birthday, and everyone will see it here.'}
           </Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 20 }}>
             <Pressable onPress={() => { haptics.tap(); openNext(); }} accessibilityRole="button"
               style={({ pressed }) => ({ height: 48, paddingLeft: 18, paddingRight: 22, borderRadius: 24, backgroundColor: '#FFFFFF', flexDirection: 'row', alignItems: 'center', gap: 8, opacity: pressed ? 0.85 : 1 })}>
               <Ionicons name={next ? 'play' : 'add'} size={16} color={hero.play} />
-              <Text style={{ fontFamily: fonts.semibold, fontSize: 15, color: hero.ink }}>{next ? 'See the plan' : 'Add an event'}</Text>
+              <Text textBreakStrategy="simple" style={{ fontFamily: fonts.semibold, fontSize: 15, color: hero.ink }}>{next ? 'See the plan' : 'Add an event'}</Text>
             </Pressable>
             {people.length > 0 && (
               <View style={{ flexDirection: 'row' }} accessibilityLabel={`${people.length} people`}>
@@ -144,7 +144,7 @@ export default function HomeScreen() {
               return (
                 <Pressable key={f.label} onPress={() => { haptics.select(); setFilter(f); }} accessibilityRole="tab" accessibilityState={{ selected: on }} hitSlop={4}
                   style={{ height: 36, paddingHorizontal: 16, borderRadius: 18, justifyContent: 'center', backgroundColor: on ? '#FFFFFF' : 'rgba(255,255,255,0.16)' }}>
-                  <Text style={{ fontFamily: fonts.semibold, fontSize: 13, color: on ? hero.play : hero.text }}>{f.label}</Text>
+                  <Text textBreakStrategy="simple" style={{ fontFamily: fonts.semibold, fontSize: 13, color: on ? hero.play : hero.text }}>{f.label}</Text>
                 </Pressable>
               );
             })}
@@ -155,23 +155,23 @@ export default function HomeScreen() {
         <View style={{ marginTop: -28, borderTopLeftRadius: 32, borderTopRightRadius: 32, borderCurve: 'continuous', backgroundColor: colors.bg, paddingHorizontal: spacing.lg, paddingTop: spacing.lg }}>
           {exchange && (
             <Card onPress={() => router.push(`/shuffle/${exchange.id}`)} style={{ backgroundColor: colors.primary }}>
-              <Text style={[type.h2, { color: colors.onPrimary }]}>🎡 {exchange.name} is ready to spin!</Text>
-              <Text style={{ color: colors.onPrimary, marginTop: 4 }}>{exchange.exchange!.participantIds.length} people · tap to draw names</Text>
+              <Text textBreakStrategy="simple" style={[type.h2, { color: colors.onPrimary }]}>🎡 {exchange.name} is ready to spin!</Text>
+              <Text textBreakStrategy="simple" style={{ color: colors.onPrimary, marginTop: 4 }}>{exchange.exchange!.participantIds.length} people · tap to draw names</Text>
             </Card>
           )}
 
           <SectionHeader title="Coming up" action="See all" onAction={() => router.push('/(tabs)/calendar')} />
           {comingUp.length === 0 ? (
-            <Text style={[type.small, { marginBottom: spacing.md }]}>{next ? 'That’s everything for now.' : 'Nothing on the calendar yet.'}</Text>
+            <Text textBreakStrategy="simple" style={[type.small, { marginBottom: spacing.md }]}>{next ? 'That’s everything for now.' : 'Nothing on the calendar yet.'}</Text>
           ) : comingUp.map((e, i) => (
             <Card key={e.id} index={i} onPress={() => router.push(e.kind === 'birthday' ? '/(tabs)/gifting' : '/(tabs)/calendar')}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
                 <View style={{ width: 48, height: 48, borderRadius: radius.sm, backgroundColor: kindStyle[e.kind].color + '22', alignItems: 'center', justifyContent: 'center' }}>
-                  <Text style={{ fontSize: 24 }}>{kindStyle[e.kind].emoji}</Text>
+                  <Text textBreakStrategy="simple" style={{ fontSize: 24 }}>{kindStyle[e.kind].emoji}</Text>
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={type.label}>{e.title}</Text>
-                  <Text style={type.small}>{relativeDay(e.start)}{e.allDay ? '' : ` · ${timeOf(e)}`}</Text>
+                  <Text textBreakStrategy="simple" style={type.label}>{e.title}</Text>
+                  <Text textBreakStrategy="simple" style={type.small}>{relativeDay(e.start)}{e.allDay ? '' : ` · ${timeOf(e)}`}</Text>
                 </View>
                 <AvatarStack users={members.filter((m) => e.assignedMemberIds.includes(m.id))} size={28} />
               </View>
@@ -185,16 +185,16 @@ export default function HomeScreen() {
 
           <Glass tint="lavender" rounded={radius.lg} style={{ paddingVertical: spacing.md, paddingHorizontal: spacing.sm, marginTop: spacing.lg }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: spacing.sm, marginBottom: spacing.sm }}>
-              <Text style={{ fontFamily: fonts.displayMedium, fontSize: 16, color: colors.text }}>Family</Text>
+              <Text textBreakStrategy="simple" style={{ fontFamily: fonts.displayMedium, fontSize: 16, color: colors.text }}>Family</Text>
               <Pressable onPress={() => router.push('/family')} hitSlop={10} accessibilityRole="button">
-                <Text style={{ fontFamily: fonts.bodyBold, fontSize: 13, color: colors.primaryDark }}>{needPhotos ? 'Add photos' : 'See all'}</Text>
+                <Text textBreakStrategy="simple" style={{ fontFamily: fonts.bodyBold, fontSize: 13, color: colors.primaryDark }}>{needPhotos ? 'Add photos' : 'See all'}</Text>
               </Pressable>
             </View>
             <View style={{ flexDirection: 'row', justifyContent: 'space-around' }}>
               {members.filter((m) => m.id !== me?.id).slice(0, 5).map((m) => (
                 <View key={m.id} style={{ alignItems: 'center', gap: 4, width: 60 }}>
                   <Avatar user={m} size={52} onEditPhoto={() => editPhoto(m.id, Boolean(m.photoUri))} />
-                  <Text numberOfLines={1} style={{ fontFamily: fonts.bodyBold, fontSize: 12, color: colors.text }}>{m.name.replace(/^(Grandma|Grandpa)\s+/, '')}</Text>
+                  <Text textBreakStrategy="simple" numberOfLines={1} style={{ fontFamily: fonts.bodyBold, fontSize: 12, color: colors.text }}>{m.name.replace(/^(Grandma|Grandpa)\s+/, '')}</Text>
                 </View>
               ))}
             </View>
