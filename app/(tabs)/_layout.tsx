@@ -14,7 +14,7 @@ const tab = (icon: keyof typeof Ionicons.glyphMap, iconActive: keyof typeof Ioni
 /** Floating Liquid Glass tab bar: frosted, rounded, lifted off the bottom edge. */
 function GlassBar() {
   return (
-    <View style={[StyleSheet.absoluteFill, { borderRadius: 34, overflow: 'hidden', borderWidth: 1, borderColor: colors.glassEdge }]}>
+    <View style={[StyleSheet.absoluteFill, { borderRadius: 34, borderCurve: 'continuous', overflow: 'hidden', borderWidth: 1, borderColor: colors.glassEdge }]}>
       <BlurView tint={scheme === 'dark' ? 'dark' : 'light'} intensity={60}
         experimentalBlurMethod="dimezisBlurView" style={StyleSheet.absoluteFill} />
       {/* Mostly opaque: Android blur is weak, and labels must stay readable over busy cards. */}
@@ -50,6 +50,8 @@ export default function TabsLayout() {
         screenListeners={{ tabPress: () => haptics.select() }}
         screenOptions={{
           headerShown: false,
+          animation: 'fade', // switching sections cross-fades quietly: no sliding or shaking
+          lazy: false, // build every section at launch so the first tap on Calendar or Gifting is instant
           tabBarHideOnKeyboard: true, // get the floating bar out of the way while typing
           tabBarActiveTintColor: colors.accent,
           tabBarInactiveTintColor: colors.textMuted,

@@ -4,10 +4,11 @@ import { useFonts } from 'expo-font';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect } from 'react';
-import { ActivityIndicator, useColorScheme, View } from 'react-native';
+import { Platform, useColorScheme, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ToastHost } from '@/components/Toast';
+import { SkeletonScreen } from '@/components/ui';
 import { useCloudSync } from '@/services/cloud/useCloudSync';
 import { initNotifications } from '@/services/notificationService';
 import { useAppStore, useThemePreference } from '@/store/appStore';
@@ -51,6 +52,8 @@ export default function RootLayout() {
             headerTintColor: colors.primaryDark, headerStyle: { backgroundColor: colors.bg },
             headerShadowVisible: false, headerTitleStyle: { color: colors.text, fontFamily: 'Fredoka_600SemiBold' },
             contentStyle: { backgroundColor: colors.bg }, headerBackButtonDisplayMode: 'minimal',
+            // One calm, consistent page transition on both phones: slide in from the side, swipe back to return.
+            animation: Platform.OS === 'ios' ? 'default' : 'slide_from_right', gestureEnabled: true,
           }}>
             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
             <Stack.Screen name="(auth)" options={{ headerShown: false }} />
@@ -66,8 +69,8 @@ export default function RootLayout() {
           </Stack>
         </View>
         {(!ready || !fontsLoaded) && (
-          <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg }}>
-            <ActivityIndicator color={colors.primary} size="large" />
+          <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
+            <SkeletonScreen />
           </View>
         )}
         <ToastHost />

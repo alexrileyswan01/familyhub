@@ -96,6 +96,9 @@ export const type = {
   label: { fontSize: 14, fontFamily: fonts.bodyBold, color: colors.text },
 };
 
+/** Same-width digits, so counters, scores and prices don't jiggle as they change. Spread into a text style. */
+export const tabular = { fontVariant: ['tabular-nums'] } as { fontVariant: ['tabular-nums'] };
+
 export const shadow = Platform.select({
   ios: { shadowColor: '#6E50AA', shadowOpacity: 0.14, shadowRadius: 18, shadowOffset: { width: 0, height: 8 } },
   android: { elevation: 2 },

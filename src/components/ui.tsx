@@ -1,11 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
-import React, { ReactNode, useEffect, useState } from 'react';
+import React, { ReactNode, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator, Image, Keyboard, Modal, Platform, Pressable, ScrollView, StyleProp, StyleSheet,
   Text, TextInput, TextInputProps, useWindowDimensions, View, ViewStyle,
 } from 'react-native';
-import Animated, { FadeIn } from 'react-native-reanimated';
+import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
+import Animated, {
+  cancelAnimation, FadeIn, runOnJS, useAnimatedStyle, useSharedValue, withRepeat, withTiming,
+} from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { haptics } from '@/services/haptics';
 import { colors, fonts, glassTint, GlassTint, inkOf, pastelOf, radius, scheme, shadow, spacing, touch, type } from '@/theme';
@@ -13,14 +16,17 @@ import type { User } from '@/types/models';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
+/** Headings wrap evenly, so a title never ends with one lonely word on its own line. */
+export const balanced = { textBreakStrategy: 'balanced', lineBreakStrategyIOS: 'push-out' } as const;
+
 // Styles are built at render time (not StyleSheet.create at load) so Light/Dark switches apply.
 const st = () => ({
   screen: { flex: 1, backgroundColor: colors.bg } as ViewStyle,
   scroll: { padding: spacing.lg, paddingBottom: 140 } as ViewStyle,
   header: { flexDirection: 'row', alignItems: 'center', marginBottom: spacing.lg, gap: spacing.sm } as ViewStyle,
-  btn: { minHeight: touch, borderRadius: radius.pill, paddingHorizontal: spacing.xl, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, borderWidth: 1.5 } as ViewStyle,
-  input: { minHeight: touch, borderWidth: 1.5, borderColor: colors.border, borderRadius: radius.sm, paddingHorizontal: spacing.md, paddingVertical: 12, fontSize: 16, fontFamily: fonts.body, color: colors.text, backgroundColor: colors.surface },
-  chip: { minHeight: 40, paddingHorizontal: spacing.lg, borderRadius: radius.pill, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.surface, justifyContent: 'center' } as ViewStyle,
+  btn: { minHeight: touch, borderRadius: radius.pill, borderCurve: 'continuous', paddingHorizontal: spacing.xl, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, borderWidth: 1.5 } as ViewStyle,
+  input: { minHeight: touch, borderWidth: 1.5, borderColor: colors.border, borderRadius: radius.sm, borderCurve: 'continuous', paddingHorizontal: spacing.md, paddingVertical: 12, fontSize: 16, fontFamily: fonts.body, color: colors.text, backgroundColor: colors.surface },
+  chip: { minHeight: 40, paddingHorizontal: spacing.lg, borderRadius: radius.pill, borderCurve: 'continuous', borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.surface, justifyContent: 'center' } as ViewStyle,
   section: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: spacing.lg, marginBottom: spacing.sm } as ViewStyle,
 });
 
@@ -51,7 +57,7 @@ export function Screen({ title, subtitle, right, children, scroll = true, edges 
   const header = title ? (
     <View style={s.header}>
       <View style={{ flex: 1 }}>
-        <Text style={type.title} accessibilityRole="header">{title}</Text>
+        <Text style={type.title} accessibilityRole="header" {...balanced}>{title}</Text>
         {subtitle ? <Text style={[type.small, { marginTop: 2 }]}>{subtitle}</Text> : null}
       </View>
       {right}
@@ -78,7 +84,7 @@ export function Glass({ children, style, tint = 'clear', rounded = radius.md }: 
   children?: ReactNode; style?: StyleProp<ViewStyle>; tint?: GlassTint; rounded?: number;
 }) {
   return (
-    <View style={[{ borderRadius: rounded, overflow: 'hidden', borderWidth: 1, borderColor: colors.glassEdge }, style]}>
+    <View style={[{ borderRadius: rounded, borderCurve: 'continuous', overflow: 'hidden', borderWidth: 1, borderColor: colors.glassEdge }, style]}>
       <BlurView tint={scheme === 'dark' ? 'dark' : 'light'} intensity={40} experimentalBlurMethod="dimezisBlurView" style={StyleSheet.absoluteFill} />
       <View style={[StyleSheet.absoluteFill, { backgroundColor: glassTint(tint) }]} />
       {/* top highlight: the "liquid" edge */}
@@ -96,7 +102,7 @@ export function Card({ children, style, onPress, index = 0, tint = 'clear' }: {
   const flat = StyleSheet.flatten(style) ?? {};
   const solid = Boolean(flat.backgroundColor);
   const body = solid
-    ? <View style={[{ borderRadius: radius.md, padding: spacing.lg, marginBottom: spacing.md, ...shadow }, style]}>{children}</View>
+    ? <View style={[{ borderRadius: radius.md, borderCurve: 'continuous', padding: spacing.lg, marginBottom: spacing.md, ...shadow }, style]}>{children}</View>
     : <Glass tint={tint} style={[{ padding: spacing.lg, marginBottom: spacing.md }, style]}>{children}</Glass>;
   return (
     <Animated.View entering={FadeIn.duration(160)}>{/* a quick, still fade: no sliding or springing when switching tabs */}
@@ -111,7 +117,7 @@ export function Card({ children, style, onPress, index = 0, tint = 'clear' }: {
 
 // ---------- Button ----------
 export function Button({ label, onPress, variant = 'primary', icon, loading, disabled, small, style }: {
-  label: string; onPress: () => void; variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
+  label: string; onPress: () => void | Promise<unknown>; variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
   icon?: IconName; loading?: boolean; disabled?: boolean; small?: boolean; style?: StyleProp<ViewStyle>;
 }) {
   const s = st();
@@ -121,9 +127,25 @@ export function Button({ label, onPress, variant = 'primary', icon, loading, dis
     ghost: { bg: 'transparent', fg: colors.primaryDark, border: 'transparent' },
     danger: { bg: colors.surface, fg: colors.danger, border: colors.border },
   }[variant];
+  // A quick double tap must never do the thing twice (two reminders, two invites…):
+  // ignore taps for a moment after one lands, and for as long as an async save is still running.
+  const lastTap = useRef(0);
+  const running = useRef(false);
+  const press = () => {
+    const now = Date.now();
+    if (running.current || now - lastTap.current < 700) return;
+    lastTap.current = now;
+    haptics.tap();
+    const result = onPress();
+    if (result && typeof (result as Promise<unknown>).finally === 'function') {
+      running.current = true;
+      (result as Promise<unknown>).finally(() => { running.current = false; });
+    }
+  };
   return (
     <Pressable
-      onPress={() => { haptics.tap(); onPress(); }}
+      onPress={press}
+      hitSlop={small ? 6 : 0}
       disabled={disabled || loading}
       accessibilityRole="button"
       accessibilityLabel={label}
@@ -146,7 +168,7 @@ export function IconButton({ icon, onPress, label, color, bg }: {
 }) {
   return (
     <Pressable onPress={() => { haptics.tap(); onPress(); }} accessibilityRole="button" accessibilityLabel={label}
-      hitSlop={6} style={({ pressed }) => [{ width: touch, height: touch, borderRadius: touch / 2, alignItems: 'center', justifyContent: 'center' }, { backgroundColor: bg ?? colors.surfaceAlt, opacity: pressed ? 0.7 : 1 }]}>
+      hitSlop={10} style={({ pressed }) => [{ width: touch, height: touch, borderRadius: touch / 2, alignItems: 'center', justifyContent: 'center' }, { backgroundColor: bg ?? colors.surfaceAlt, opacity: pressed ? 0.7 : 1 }]}>
       <Ionicons name={icon} size={22} color={color ?? colors.text} />
     </Pressable>
   );
@@ -179,7 +201,7 @@ export function Chip({ label, selected, onPress, color }: {
   const onC = color ? colors.white : colors.onAccent;
   return (
     <Pressable onPress={onPress ? () => { haptics.select(); onPress(); } : undefined} accessibilityRole={onPress ? 'button' : 'text'}
-      accessibilityState={{ selected }}
+      accessibilityState={{ selected }} hitSlop={4}
       style={({ pressed }) => [s.chip, selected && { backgroundColor: c, borderColor: c }, pressed && { opacity: 0.6 }]}>
       <Text style={{ color: selected ? onC : colors.text, fontFamily: fonts.bodyBold, fontSize: 14 }}>{label}</Text>
     </Pressable>
@@ -201,9 +223,9 @@ export function Avatar({ user, size = 44, ring, onEditPhoto }: {
       width: size, height: size, borderRadius: size / 2, backgroundColor: pastelOf(base), overflow: 'hidden',
       alignItems: 'center', justifyContent: 'center', borderWidth: ring ? 3 : 0, borderColor: colors.bg,
     }}>
-      {user?.photoUri
-        ? <Image source={{ uri: user.photoUri }} style={{ width: '100%', height: '100%' }} />
-        : <Text style={{ fontFamily: fonts.display, fontSize: size * 0.42, color: inkOf(base) }}>{initial}</Text>}
+      {/* the soft initial circle doubles as the placeholder while a photo loads, then the photo fades in over it */}
+      <Text style={{ fontFamily: fonts.display, fontSize: size * 0.42, color: inkOf(base) }}>{initial}</Text>
+      {user?.photoUri ? <FadeInPhoto uri={user.photoUri} /> : null}
     </View>
   );
   if (!onEditPhoto) return circle;
@@ -217,6 +239,17 @@ export function Avatar({ user, size = 44, ring, onEditPhoto }: {
         <Ionicons name="camera" size={badge * 0.55} color={colors.white} />
       </View>
     </Pressable>
+  );
+}
+
+function FadeInPhoto({ uri }: { uri: string }) {
+  const opacity = useSharedValue(0);
+  const style = useAnimatedStyle(() => ({ opacity: opacity.value }));
+  return (
+    <Animated.View style={[StyleSheet.absoluteFill, style]}>
+      <Image source={{ uri }} style={StyleSheet.absoluteFill} progressiveRenderingEnabled
+        onLoad={() => { opacity.value = withTiming(1, { duration: 220 }); }} />
+    </Animated.View>
   );
 }
 
@@ -235,7 +268,7 @@ export function SectionHeader({ title, action, onAction }: { title: string; acti
   const s = st();
   return (
     <View style={s.section}>
-      <Text style={type.h2} accessibilityRole="header">{title}</Text>
+      <Text style={type.h2} accessibilityRole="header" {...balanced}>{title}</Text>
       {action && onAction ? (
         <Pressable onPress={onAction} hitSlop={10} accessibilityRole="button" style={{ minHeight: touch, justifyContent: 'center' }}>
           <Text style={{ color: colors.primaryDark, fontFamily: fonts.bodyBold }}>{action}</Text>
@@ -251,7 +284,7 @@ export function EmptyState({ emoji, title, body, actionLabel, onAction }: {
   return (
     <Glass tint="lavender" rounded={radius.lg} style={{ alignItems: 'center', padding: spacing.xl, marginVertical: spacing.sm }}>
       <Text style={{ fontSize: 48 }}>{emoji}</Text>
-      <Text style={[type.h2, { textAlign: 'center', marginTop: spacing.sm }]}>{title}</Text>
+      <Text style={[type.h2, { textAlign: 'center', marginTop: spacing.sm }]} {...balanced}>{title}</Text>
       {body ? <Text style={[type.body, { textAlign: 'center', color: colors.textMuted, marginTop: 4 }]}>{body}</Text> : null}
       {actionLabel && onAction ? <Button label={actionLabel} onPress={onAction} style={{ marginTop: spacing.lg }} /> : null}
     </Glass>
@@ -282,19 +315,91 @@ export function Sheet({ visible, onClose, title, children }: { visible: boolean;
   // and shrink the scroll area so the field being typed in always stays on screen.
   const bottomPad = keyboard > 0 ? keyboard + spacing.md : insets.bottom + spacing.lg;
   const maxScroll = Math.max(160, Math.min(560, screenH - insets.top - bottomPad - 140));
+
+  // Swipe down on the handle or title to dismiss. The drag follows your finger, can be caught
+  // again mid-way, and settles with a short, calm glide (no spring, no bounce).
+  const drag = useSharedValue(0);
+  useEffect(() => { if (visible) drag.value = 0; }, [visible, drag]);
+  const close = () => { Keyboard.dismiss(); onClose(); };
+  const pan = Gesture.Pan()
+    .activeOffsetY(6)
+    .failOffsetX([-24, 24])
+    .onBegin(() => { cancelAnimation(drag); })
+    .onUpdate((e) => { drag.value = e.translationY > 0 ? e.translationY : e.translationY * 0.15; })
+    .onEnd((e) => {
+      if (e.translationY > 110 || e.velocityY > 900) {
+        drag.value = withTiming(screenH, { duration: 180 }, (done) => { if (done) runOnJS(close)(); });
+      } else {
+        drag.value = withTiming(0, { duration: 180 });
+      }
+    });
+  const sheetStyle = useAnimatedStyle(() => ({ transform: [{ translateY: drag.value }] }));
+
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose} statusBarTranslucent>
-      <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(20,18,31,0.45)' }]} onPress={onClose} accessibilityLabel="Close" />
-      <View style={{ flex: 1, justifyContent: 'flex-end' }} pointerEvents="box-none">
-        <View style={{ backgroundColor: colors.bg, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, padding: spacing.lg, paddingBottom: bottomPad }}>
-          <View style={{ alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: colors.border, marginBottom: spacing.sm }} />
-          <View style={[s.section, { marginTop: 0 }]}>
-            <Text style={type.h2}>{title}</Text>
-            <IconButton icon="close" label="Close" onPress={onClose} />
-          </View>
-          <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: maxScroll }}>{children}</ScrollView>
+      {/* gestures inside an Android modal need their own root */}
+      <GestureHandlerRootView style={{ flex: 1 }}>
+        <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(20,18,31,0.45)' }]} onPress={onClose} accessibilityLabel="Close" />
+        <View style={{ flex: 1, justifyContent: 'flex-end' }} pointerEvents="box-none">
+          <Animated.View style={[{ backgroundColor: colors.bg, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, borderCurve: 'continuous', padding: spacing.lg, paddingTop: 0, paddingBottom: bottomPad }, sheetStyle]}>
+            <GestureDetector gesture={pan}>
+              <View accessibilityHint="Swipe down to close">
+                <View style={{ paddingVertical: spacing.sm }}>
+                  <View style={{ alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: colors.border }} />
+                </View>
+                <View style={[s.section, { marginTop: 0 }]}>
+                  <Text style={[type.h2, { flex: 1 }]} {...balanced}>{title}</Text>
+                  <IconButton icon="close" label="Close" onPress={onClose} />
+                </View>
+              </View>
+            </GestureDetector>
+            <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: maxScroll }}>{children}</ScrollView>
+          </Animated.View>
         </View>
-      </View>
+      </GestureHandlerRootView>
     </Modal>
+  );
+}
+
+// ---------- Skeleton loaders: grey shapes where content is about to appear ----------
+/** A soft placeholder block that gently breathes while content loads (instead of a spinner). */
+export function Skeleton({ width = '100%', height = 16, rounded = radius.sm, style }: {
+  width?: number | `${number}%`; height?: number; rounded?: number; style?: StyleProp<ViewStyle>;
+}) {
+  const o = useSharedValue(0.5);
+  useEffect(() => {
+    o.value = withRepeat(withTiming(1, { duration: 900 }), -1, true);
+    return () => cancelAnimation(o);
+  }, [o]);
+  const anim = useAnimatedStyle(() => ({ opacity: o.value }));
+  return (
+    <Animated.View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+      style={[{ width, height, borderRadius: rounded, borderCurve: 'continuous', backgroundColor: colors.surfaceAlt }, anim, style]} />
+  );
+}
+
+/** The shape of the Home screen, shown while the app starts up or the family first loads. */
+export function SkeletonScreen() {
+  const insets = useSafeAreaInsets();
+  return (
+    <View accessibilityLabel="Loading" accessibilityRole="progressbar"
+      style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top + spacing.lg, paddingHorizontal: spacing.lg, gap: spacing.md }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+        <View style={{ flex: 1, gap: spacing.sm }}>
+          <Skeleton width="60%" height={28} />
+          <Skeleton width="40%" height={14} />
+        </View>
+        <Skeleton width={48} height={48} rounded={24} />
+      </View>
+      <Skeleton height={190} rounded={radius.lg} style={{ marginTop: spacing.sm }} />
+      <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+        <Skeleton width={70} height={36} rounded={radius.pill} />
+        <Skeleton width={96} height={36} rounded={radius.pill} />
+        <Skeleton width={80} height={36} rounded={radius.pill} />
+      </View>
+      <Skeleton height={96} rounded={radius.md} />
+      <Skeleton height={96} rounded={radius.md} />
+      <Skeleton height={96} rounded={radius.md} />
+    </View>
   );
 }
