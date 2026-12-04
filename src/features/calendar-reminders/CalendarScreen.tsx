@@ -104,7 +104,7 @@ function EventCard({ event, index, onPress }: { event: AgendaItem; index: number
           <Text style={type.label}>{event.title}</Text>
           <Text style={type.small}>
             {relativeDay(event.start)}{event.allDay ? ' · all day' : ` · ${new Date(event.start).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`}
-            {event.virtual ? ' · from profile' : ''}{event.deviceCalendarEventId ? ' · 📱 synced' : ''}
+            {event.virtual ? (event.kind === 'holiday' ? ' · holiday' : ' · from profile') : ''}{event.deviceCalendarEventId ? ' · 📱 synced' : ''}
           </Text>
         </View>
         <AvatarStack users={members.filter((m) => event.assignedMemberIds.includes(m.id))} size={26} />
