@@ -172,18 +172,18 @@ export default function HomeScreen() {
           </View>
 
           {/* Filters for "Up next" and "Coming up" */}
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 28, marginHorizontal: -24 }}
-            contentContainerStyle={{ paddingHorizontal: 24, gap: 8 }} accessibilityRole="tablist">
+          <View accessibilityRole="tablist" style={{ flexDirection: 'row', marginTop: 28, padding: 4, gap: 2, borderRadius: 22, borderCurve: 'continuous', backgroundColor: 'rgba(255,255,255,0.14)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' }}>
             {FILTERS.map((f) => {
               const on = f.label === filter.label;
               return (
-                <Pressable key={f.label} onPress={() => { haptics.select(); setFilter(f); }} accessibilityRole="tab" accessibilityState={{ selected: on }} hitSlop={4}
-                  style={{ height: 36, paddingHorizontal: 16, borderRadius: 18, justifyContent: 'center', backgroundColor: on ? '#FFFFFF' : 'rgba(255,255,255,0.16)' }}>
-                  <Text textBreakStrategy="simple" style={{ fontFamily: fonts.semibold, fontSize: 13, color: on ? hero.play : hero.text }}>{f.label}</Text>
+                <Pressable key={f.label} onPress={() => { haptics.select(); setFilter(f); }} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={f.label}
+                  style={{ flex: f.label === 'All' ? 0.7 : 1, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2, backgroundColor: on ? '#FFFFFF' : 'transparent' }}>
+                  <Text textBreakStrategy="simple" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}
+                    style={{ fontFamily: on ? fonts.bodyBold : fonts.semibold, fontSize: 12, color: on ? hero.play : hero.text }}>{f.label}</Text>
                 </Pressable>
               );
             })}
-          </ScrollView>
+          </View>
 
           {/* Coming up (events, birthdays and to-dos), on frosted glass inside the hero */}
           {comingUp.length > 0 && (
