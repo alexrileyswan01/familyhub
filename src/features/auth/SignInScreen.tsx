@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
-import { Button, Card, Field, Screen } from '@/components/ui';
+import { Button, Field } from '@/components/ui';
 import { toast } from '@/components/Toast';
 import { cloudAuth } from '@/services/cloud';
 import { useAppStore } from '@/store/appStore';
 import { colors, spacing, type } from '@/theme';
+import { AuthLayout, SheetTitle } from './AuthLayout';
 
 const validEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.trim());
 
@@ -41,50 +42,43 @@ export default function SignInScreen() {
   };
 
   return (
-    <Screen edges={['top', 'bottom']}>
-      <View style={{ alignItems: 'center', marginVertical: spacing.xl }}>
-        <Text style={{ fontSize: 64 }}>🏡</Text>
-        <Text style={[type.title, { fontSize: 34 }]}>FamilyHub</Text>
-        <Text style={[type.body, { color: colors.textMuted, textAlign: 'center', marginTop: 4 }]}>
-          Birthdays, reminders, gifts and games, all in one cozy place.
+    <AuthLayout
+      title={sentTo ? 'Check your email' : 'Welcome home.'}
+      sub={sentTo ? `We sent a sign-in code to ${sentTo}.` : 'Birthdays, reminders, gifts and games for the whole family, all in one warm place.'}>
+      {!sentTo ? (
+        <>
+          <SheetTitle sub="No password needed. We’ll email you a sign-in code.">Sign in or join</SheetTitle>
+          <Field label="Email" value={email} onChangeText={setEmail} placeholder="you@example.com" keyboardType="email-address"
+            autoCapitalize="none" autoComplete="email" textContentType="emailAddress" onSubmitEditing={sendCode} returnKeyType="send" />
+          {error ? <Text textBreakStrategy="simple" style={{ color: colors.danger, marginBottom: spacing.md }}>{error}</Text> : null}
+          <Button label="Email me a code" icon="mail-outline" onPress={sendCode} loading={busy} />
+        </>
+      ) : (
+        <>
+          <SheetTitle sub="Type in the newest code. It can take a minute, so check spam too.">Enter your code</SheetTitle>
+          <Field label="Code" value={code} onChangeText={(t) => setCode(t.replace(/\D/g, '').slice(0, 10))} placeholder="Code from the email"
+            keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode" maxLength={10} autoFocus
+            style={{ fontSize: 22, letterSpacing: 4, textAlign: 'center' }} onSubmitEditing={verify} />
+          {error ? <Text textBreakStrategy="simple" style={{ color: colors.danger, marginBottom: spacing.md }}>{error}</Text> : null}
+          <Button label="Sign in" icon="arrow-forward" onPress={verify} loading={busy} disabled={code.length < 6} />
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: spacing.sm }}>
+            <Button small variant="ghost" label="Use another email" onPress={() => { setSentTo(null); setError(undefined); }} />
+            <Button small variant="ghost" label="Send a new code" onPress={async () => {
+              const r = await cloudAuth.requestCode(sentTo);
+              if (r.ok) toast('New code sent', 'success'); else setError(r.error);
+            }} />
+          </View>
+        </>
+      )}
+
+      {/* Quiet way in for people who just want to look around */}
+      <View style={{ marginTop: spacing.xl, paddingTop: spacing.lg, borderTopWidth: 1, borderTopColor: colors.border }}>
+        <Text textBreakStrategy="simple" style={type.label}>Just looking around?</Text>
+        <Text textBreakStrategy="simple" style={[type.small, { marginTop: 4, marginBottom: spacing.md }]}>
+          Try the Rivera family: six members, events, gift groups and a ready-to-spin gift swap. It stays on this phone only.
         </Text>
+        <Button label="Explore the sample family" icon="sparkles-outline" variant="secondary" onPress={loadSample} />
       </View>
-
-      <Card>
-        {!sentTo ? (
-          <>
-            <Text style={type.h2}>Sign in or join</Text>
-            <Text style={[type.small, { marginTop: 4, marginBottom: spacing.md }]}>No password needed. We’ll email you a sign-in code.</Text>
-            <Field label="Email" value={email} onChangeText={setEmail} placeholder="you@example.com" keyboardType="email-address"
-              autoCapitalize="none" autoComplete="email" textContentType="emailAddress" onSubmitEditing={sendCode} returnKeyType="send" />
-            {error ? <Text style={{ color: colors.danger, marginBottom: spacing.md }}>{error}</Text> : null}
-            <Button label="Email me a code" icon="mail-outline" onPress={sendCode} loading={busy} />
-          </>
-        ) : (
-          <>
-            <Text style={type.h2}>Check your email</Text>
-            <Text style={[type.small, { marginTop: 4, marginBottom: spacing.md }]}>We sent a code to {sentTo}. Type in the newest one; it can take a minute, so check spam too.</Text>
-            <Field label="Code" value={code} onChangeText={(t) => setCode(t.replace(/\D/g, '').slice(0, 10))} placeholder="Code from the email"
-              keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode" maxLength={10} autoFocus
-              style={{ fontSize: 22, letterSpacing: 4, textAlign: 'center' }} onSubmitEditing={verify} />
-            {error ? <Text style={{ color: colors.danger, marginBottom: spacing.md }}>{error}</Text> : null}
-            <Button label="Sign in" onPress={verify} loading={busy} disabled={code.length < 6} />
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: spacing.sm }}>
-              <Button small variant="ghost" label="Use another email" onPress={() => { setSentTo(null); setError(undefined); }} />
-              <Button small variant="ghost" label="Send a new code" onPress={async () => {
-                const r = await cloudAuth.requestCode(sentTo);
-                if (r.ok) toast('New code sent', 'success'); else setError(r.error);
-              }} />
-            </View>
-          </>
-        )}
-      </Card>
-
-      <Card style={{ backgroundColor: colors.surfaceAlt }}>
-        <Text style={type.label}>Just looking around?</Text>
-        <Text style={[type.small, { marginVertical: spacing.sm }]}>Try the Rivera family: six members, events, gift groups and a ready-to-spin gift swap. It stays on this phone only.</Text>
-        <Button label="Explore the sample family" icon="sparkles" variant="secondary" onPress={loadSample} />
-      </Card>
-    </Screen>
+    </AuthLayout>
   );
 }
