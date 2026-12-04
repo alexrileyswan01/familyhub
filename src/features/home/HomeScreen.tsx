@@ -5,9 +5,8 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NotificationBadge } from '@/components/NotificationBadge';
-import { Avatar, AvatarStack, balanced, Card, EmptyState, Glass, SectionHeader } from '@/components/ui';
+import { Avatar, balanced, Card, Glass } from '@/components/ui';
 import { AgendaItem, buildAgenda, kindStyle, relativeDay } from '@/features/calendar-reminders/agenda';
-import { ReminderRow } from '@/features/calendar-reminders/ReminderRow';
 import { haptics } from '@/services/haptics';
 import { pickProfilePhoto } from '@/services/photoService';
 import { useAppStore, useCurrentUser, useFamilyMembers } from '@/store/appStore';
@@ -15,15 +14,21 @@ import { colors, fonts, radius, spacing, type } from '@/theme';
 import type { EventKind } from '@/types/models';
 import { HeroArt, HeroIconButton, HouseMark, hero } from './HomeHero';
 
-const FILTERS: { label: string; kinds: EventKind[] | null }[] = [
+type Kind = EventKind | 'todo';
+/** One line on Home: a calendar event, an automatic birthday, or an open to-do (reminder). */
+type HomeItem = Pick<AgendaItem, 'id' | 'title' | 'start' | 'allDay' | 'notes' | 'assignedMemberIds'> & { kind: Kind };
+
+const FILTERS: { label: string; kinds: Kind[] | null }[] = [
   { label: 'All', kinds: null },
+  { label: 'To-dos', kinds: ['todo'] },
   { label: 'Birthdays', kinds: ['birthday'] },
   { label: 'Events', kinds: ['event'] },
   { label: 'Holidays', kinds: ['holiday'] },
   { label: 'Gifts', kinds: ['gift-deadline'] },
 ];
+const EMOJI: Record<Kind, string> = { todo: '✅', birthday: kindStyle.birthday.emoji, event: kindStyle.event.emoji, holiday: kindStyle.holiday.emoji, 'gift-deadline': kindStyle['gift-deadline'].emoji };
 
-const timeOf = (e: AgendaItem) => (e.allDay ? 'All day' : new Date(e.start).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }));
+const timeOf = (e: Pick<HomeItem, 'allDay' | 'start'>) => (e.allDay ? 'All day' : new Date(e.start).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }));
 const dayLabel = (iso: string) => {
   const rel = relativeDay(iso);
   return rel === 'Today' || rel === 'Tomorrow' ? rel : new Date(iso).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
@@ -47,19 +52,20 @@ export default function HomeScreen() {
   const [focused, setFocused] = useState(false);
   useFocusEffect(useCallback(() => { setFocused(true); return () => setFocused(false); }, []));
 
-  const agenda = useMemo(() => buildAgenda(events, members, new Date(), 60), [events, members]);
-  const shown = filter.kinds ? agenda.filter((e) => filter.kinds!.includes(e.kind)) : agenda;
+  // Events, birthdays and open to-dos in one list, soonest first (overdue to-dos stay at the top).
+  const items = useMemo<HomeItem[]>(() => {
+    const todos: HomeItem[] = reminders
+      .filter((r) => !r.completed && r.dueAt && (r.shared || r.createdBy === me?.id))
+      .map((r) => ({ id: r.id, title: r.title, start: r.dueAt!, allDay: false, assignedMemberIds: r.assignedMemberId ? [r.assignedMemberId] : [], kind: 'todo' }));
+    return [...buildAgenda(events, members, new Date(), 60), ...todos].sort((a, b) => a.start.localeCompare(b.start));
+  }, [events, members, reminders, me?.id]);
+  const shown = filter.kinds ? items.filter((e) => filter.kinds!.includes(e.kind)) : items;
   const next = shown[0];
-  const comingUp = shown.slice(1, 5);
+  const comingUp = shown.slice(1, 4);
   const weekCount = useMemo(() => {
     const in7 = Date.now() + 7 * 864e5;
-    return agenda.filter((e) => new Date(e.start).getTime() <= in7).length
-      + reminders.filter((r) => !r.completed && r.dueAt && new Date(r.dueAt).getTime() <= in7 && (r.shared || r.createdBy === me?.id)).length;
-  }, [agenda, reminders, me?.id]);
-  const myReminders = useMemo(() => reminders
-    .filter((r) => !r.completed && (r.shared || r.createdBy === me?.id))
-    .sort((a, b) => (a.dueAt ?? '9').localeCompare(b.dueAt ?? '9'))
-    .slice(0, 3), [reminders, me?.id]);
+    return items.filter((e) => new Date(e.start).getTime() <= in7).length;
+  }, [items]);
   // the bell's badge: reminders due by the end of today (overdue ones included) that aren't done yet
   const dueNow = useMemo(() => {
     const endOfToday = new Date(); endOfToday.setHours(23, 59, 59, 999);
@@ -73,18 +79,22 @@ export default function HomeScreen() {
     hasPhoto, onPicked: (uri) => setMemberPhoto(id, uri), onRemove: () => setMemberPhoto(id, undefined),
   });
   const familyLabel = family?.name ? (/^the\s/i.test(family.name) ? family.name : `the ${family.name}`) : 'your family';
-  const openNext = () => {
-    if (!next) return router.push('/(tabs)/calendar?new=1');
-    if (next.kind === 'birthday') return router.push('/(tabs)/gifting');
+  const open = (e?: HomeItem) => {
+    if (!e) return router.push(filter.kinds?.[0] === 'todo' ? '/reminders?new=1' : '/(tabs)/calendar?new=1');
+    if (e.kind === 'todo') return router.push('/reminders');
+    if (e.kind === 'birthday') return router.push('/(tabs)/gifting');
     router.push('/(tabs)/calendar');
   };
+  const isTodos = filter.kinds?.[0] === 'todo';
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       {focused && <StatusBar style="light" />}
+      {/* keeps the clock readable when the page scrolls under it */}
+      <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top, backgroundColor: hero.sky[0], zIndex: 2 }} />
       <ScrollView contentContainerStyle={{ paddingBottom: 140 }} showsVerticalScrollIndicator={false}>
         {/* ---------- Golden hour hero ---------- */}
-        <View style={{ minHeight: Math.max(560, screenH * 0.74), paddingTop: insets.top + spacing.md, paddingHorizontal: 24, paddingBottom: 56, backgroundColor: hero.sky[1], overflow: 'hidden' }}>
+        <View style={{ paddingTop: insets.top + spacing.md, paddingHorizontal: 24, paddingBottom: 52, backgroundColor: hero.sky[1], overflow: 'hidden' }}>
           <HeroArt />
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <HouseMark />
@@ -98,32 +108,32 @@ export default function HomeScreen() {
             </View>
           </View>
 
-          <Text textBreakStrategy="simple" style={{ marginTop: 30, fontFamily: fonts.light, fontSize: 34, letterSpacing: -0.5, color: hero.text }} accessibilityRole="header">
+          <Text textBreakStrategy="simple" style={{ marginTop: 22, fontFamily: fonts.light, fontSize: 34, letterSpacing: -0.5, color: hero.text }} accessibilityRole="header">
             Hi, {me?.name?.split(' ')[0] ?? 'friend'}!
           </Text>
           <Text textBreakStrategy="simple" style={{ marginTop: 2, fontFamily: fonts.light, fontSize: 15, color: hero.muted }}>
             {weekCount === 0 ? `A quiet week for ${familyLabel}` : `${weekCount} thing${weekCount === 1 ? '' : 's'} this week for ${familyLabel}`}
           </Text>
 
-          <View style={{ flex: 1, minHeight: 80 }} />
+          <View style={{ height: Math.min(48, screenH * 0.05) }} />
 
           {/* Up next */}
           <View style={{ alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 5, borderRadius: radius.pill, backgroundColor: 'rgba(255,255,255,0.18)' }}>
             <Text textBreakStrategy="simple" style={{ fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 0.3, color: hero.text }}>
-              {next ? `Up next · ${dayLabel(next.start)}` : filter.kinds ? `No ${filter.label.toLowerCase()} coming up` : 'Nothing planned yet'}
+              {next ? `${next.kind === 'todo' ? 'To-do' : 'Up next'} · ${dayLabel(next.start)}` : filter.kinds ? `No ${filter.label.toLowerCase()} coming up` : 'Nothing planned yet'}
             </Text>
           </View>
-          <Text {...balanced} numberOfLines={3} style={{ marginTop: 12, fontFamily: fonts.light, fontSize: 40, lineHeight: 44, letterSpacing: -1, color: hero.text }}>
-            {next ? next.title.replace(/\s*🎂$/, '') : 'Plan something together'}
+          <Text {...balanced} numberOfLines={3} style={{ marginTop: 12, fontFamily: fonts.light, fontSize: 38, lineHeight: 42, letterSpacing: -1, color: hero.text }}>
+            {next ? next.title.replace(/\s*🎂$/, '') : isTodos ? 'All caught up' : 'Plan something together'}
           </Text>
           <Text textBreakStrategy="simple" numberOfLines={2} style={{ marginTop: 10, maxWidth: 300, fontFamily: fonts.light, fontSize: 15, lineHeight: 21, color: hero.muted }}>
-            {next ? [timeOf(next), next.notes].filter(Boolean).join(' · ') : 'Add a dinner, a game night or a birthday, and everyone will see it here.'}
+            {next ? [timeOf(next), next.notes].filter(Boolean).join(' · ') : isTodos ? 'No open to-dos. Enjoy the quiet.' : 'Add a dinner, a game night or a birthday, and everyone will see it here.'}
           </Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 20 }}>
-            <Pressable onPress={() => { haptics.tap(); openNext(); }} accessibilityRole="button"
+            <Pressable onPress={() => { haptics.tap(); open(next); }} accessibilityRole="button"
               style={({ pressed }) => ({ height: 48, paddingLeft: 18, paddingRight: 22, borderRadius: 24, backgroundColor: '#FFFFFF', flexDirection: 'row', alignItems: 'center', gap: 8, opacity: pressed ? 0.85 : 1 })}>
               <Ionicons name={next ? 'play' : 'add'} size={16} color={hero.play} />
-              <Text textBreakStrategy="simple" style={{ fontFamily: fonts.semibold, fontSize: 15, color: hero.ink }}>{next ? 'See the plan' : 'Add an event'}</Text>
+              <Text textBreakStrategy="simple" style={{ fontFamily: fonts.semibold, fontSize: 15, color: hero.ink }}>{next ? (next.kind === 'todo' ? 'Open to-dos' : 'See the plan') : isTodos ? 'Add a to-do' : 'Add an event'}</Text>
             </Pressable>
             {people.length > 0 && (
               <View style={{ flexDirection: 'row' }} accessibilityLabel={`${people.length} people`}>
@@ -149,6 +159,34 @@ export default function HomeScreen() {
               );
             })}
           </ScrollView>
+
+          {/* Coming up (events, birthdays and to-dos), on frosted glass inside the hero */}
+          {comingUp.length > 0 && (
+            <View style={{ marginTop: 16, borderRadius: 22, borderCurve: 'continuous', backgroundColor: 'rgba(255,255,255,0.12)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)', paddingHorizontal: 14, paddingVertical: 6 }}>
+              {comingUp.map((e, i) => (
+                <Pressable key={e.id} onPress={() => { haptics.tap(); open(e); }} accessibilityRole="button"
+                  style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, opacity: pressed ? 0.7 : 1,
+                    borderTopWidth: i ? 1 : 0, borderTopColor: 'rgba(255,255,255,0.14)' })}>
+                  <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' }}>
+                    <Text style={{ fontSize: 17 }}>{EMOJI[e.kind]}</Text>
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text textBreakStrategy="simple" numberOfLines={1} style={{ fontFamily: fonts.semibold, fontSize: 15, color: hero.text }}>{e.title}</Text>
+                    <Text textBreakStrategy="simple" numberOfLines={1} style={{ fontFamily: fonts.light, fontSize: 13, color: hero.muted }}>
+                      {relativeDay(e.start)}{e.allDay ? '' : ` · ${timeOf(e)}`}{e.kind === 'todo' ? ' · to-do' : ''}
+                    </Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={16} color={hero.muted} />
+                </Pressable>
+              ))}
+              <Pressable onPress={() => router.push(isTodos ? '/reminders' : '/(tabs)/calendar')} hitSlop={6} accessibilityRole="button"
+                style={{ paddingVertical: 10, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.14)' }}>
+                <Text textBreakStrategy="simple" style={{ fontFamily: fonts.semibold, fontSize: 13, color: hero.text, textAlign: 'center' }}>
+                  {isTodos ? 'All to-dos' : 'See the whole calendar'}
+                </Text>
+              </Pressable>
+            </View>
+          )}
         </View>
 
         {/* ---------- Everything else, on a paper sheet that overlaps the hero ---------- */}
@@ -160,30 +198,7 @@ export default function HomeScreen() {
             </Card>
           )}
 
-          <SectionHeader title="Coming up" action="See all" onAction={() => router.push('/(tabs)/calendar')} />
-          {comingUp.length === 0 ? (
-            <Text textBreakStrategy="simple" style={[type.small, { marginBottom: spacing.md }]}>{next ? 'That’s everything for now.' : 'Nothing on the calendar yet.'}</Text>
-          ) : comingUp.map((e, i) => (
-            <Card key={e.id} index={i} onPress={() => router.push(e.kind === 'birthday' ? '/(tabs)/gifting' : '/(tabs)/calendar')}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-                <View style={{ width: 48, height: 48, borderRadius: radius.sm, backgroundColor: kindStyle[e.kind].color + '22', alignItems: 'center', justifyContent: 'center' }}>
-                  <Text textBreakStrategy="simple" style={{ fontSize: 24 }}>{kindStyle[e.kind].emoji}</Text>
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text textBreakStrategy="simple" style={type.label}>{e.title}</Text>
-                  <Text textBreakStrategy="simple" style={type.small}>{relativeDay(e.start)}{e.allDay ? '' : ` · ${timeOf(e)}`}</Text>
-                </View>
-                <AvatarStack users={members.filter((m) => e.assignedMemberIds.includes(m.id))} size={28} />
-              </View>
-            </Card>
-          ))}
-
-          <SectionHeader title="To-dos" action="All reminders" onAction={() => router.push('/reminders')} />
-          {myReminders.length === 0
-            ? <EmptyState emoji="✅" title="All caught up!" body="Enjoy the quiet. Or add a reminder for the next big day." />
-            : myReminders.map((r) => <ReminderRow key={r.id} reminder={r} />)}
-
-          <Glass tint="lavender" rounded={radius.lg} style={{ paddingVertical: spacing.md, paddingHorizontal: spacing.sm, marginTop: spacing.lg }}>
+          <Glass tint="lavender" rounded={radius.lg} style={{ paddingVertical: spacing.md, paddingHorizontal: spacing.sm }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: spacing.sm, marginBottom: spacing.sm }}>
               <Text textBreakStrategy="simple" style={{ fontFamily: fonts.displayMedium, fontSize: 16, color: colors.text }}>Family</Text>
               <Pressable onPress={() => router.push('/family')} hitSlop={10} accessibilityRole="button">

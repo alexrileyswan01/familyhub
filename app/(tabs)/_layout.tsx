@@ -78,6 +78,8 @@ export default function TabsLayout() {
         {/* Helper lives in the + drawer now; the screen stays reachable, just not as a tab. */}
         <Tabs.Screen name="assistant" options={{ title: 'Helper', href: null }} />
       </Tabs>
+      {/* A solid strip under the floating bar, so scrolled content never shows in the phone's own navigation area. */}
+      <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: insets.bottom + 12, backgroundColor: colors.bg }} />
       <QuickAddSheet visible={sheetOpen} onClose={() => setSheetOpen(false)} />
     </>
   );
