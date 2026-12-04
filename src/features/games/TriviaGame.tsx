@@ -87,7 +87,7 @@ export default function TriviaGame() {
             return (
               <Pressable key={o} onPress={() => answer(i)} accessibilityRole="button" accessibilityLabel={o}
                 style={{ minHeight: touch + 8, backgroundColor: bg, borderRadius: radius.md, padding: spacing.md, marginBottom: spacing.sm, justifyContent: 'center', borderWidth: 1.5, borderColor: colors.border }}>
-                <Text style={{ fontSize: 18, fontWeight: '600', color: picked !== null && (isAnswer || picked === i) ? colors.white : colors.text }}>{o}</Text>
+                <Text style={{ fontSize: 18, fontWeight: '600', color: picked !== null && isAnswer ? colors.white : picked === i ? colors.onPrimary : colors.text }}>{o}</Text>
               </Pressable>
             );
           })}
@@ -106,7 +106,7 @@ export default function TriviaGame() {
           {wyr[round].map((o, i) => (
             <Pressable key={o} onPress={() => answer(i)} accessibilityRole="button"
               style={{ minHeight: 110, backgroundColor: picked === i ? colors.primary : i === 0 ? colors.sky : colors.sun, borderRadius: radius.lg, padding: spacing.lg, marginBottom: spacing.md, justifyContent: 'center', opacity: picked !== null && picked !== i ? 0.5 : 1 }}>
-              <Text style={{ fontSize: 22, fontWeight: '800', textAlign: 'center', color: picked === i ? colors.white : '#2B2350' }}>{o}</Text>
+              <Text style={{ fontSize: 22, fontWeight: '800', textAlign: 'center', color: picked === i ? colors.onPrimary : '#1F2A44' }}>{o}</Text>
             </Pressable>
           ))}
           {picked !== null && <Text style={[type.body, { textAlign: 'center' }]}>Great pick! Now tell everyone why. 🗣️</Text>}

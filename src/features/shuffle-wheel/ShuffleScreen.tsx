@@ -179,7 +179,7 @@ function RevealModal({ assignment, budget, onClose }: { assignment: GiftAssignme
                     <Text style={[type.title, { marginTop: spacing.sm }]}>{receiver?.name}</Text>
                   </Animated.View>
                 ) : (
-                  <Text style={{ color: colors.white, fontSize: 20, fontWeight: '800', textAlign: 'center' }}>🎁{'\n'}Press & hold{'\n'}to reveal</Text>
+                  <Text style={{ color: colors.onPrimary, fontSize: 20, fontWeight: '800', textAlign: 'center' }}>🎁{'\n'}Press & hold{'\n'}to reveal</Text>
                 )}
               </Pressable>
               <Text style={[type.small, { textAlign: 'center', marginTop: spacing.md }]}>
