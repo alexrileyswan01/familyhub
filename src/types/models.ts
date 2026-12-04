@@ -94,6 +94,8 @@ export interface ExchangeConfig {
   drawnAt?: ISODate;
   /** Nobody gets the same person they had last season (shared families; on unless switched off). */
   avoidRepeats?: boolean;
+  /** From the day before the swap, each person may choose to see who's buying for them. */
+  earlyReveal?: boolean;
 }
 
 export type Priority = 'low' | 'medium' | 'high';

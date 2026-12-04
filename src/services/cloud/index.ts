@@ -167,6 +167,14 @@ export const askMatchQuestion = (groupId: ID, question: string) =>
 export const answerSwapQuestion = (questionId: ID, answer: string) =>
   wrap(async () => { must(await supabase.rpc('answer_swap_question', { question_id: questionId, answer })); });
 
+export interface SantaStatus { enabled: boolean; opensOn?: string; available?: boolean; name?: string; emoji?: string }
+/** Day-before reveal: reveal = false only checks whether it's open; reveal = true asks to see your Santa. */
+export const mySecretSanta = (groupId: ID, reveal: boolean) => wrap(async () => {
+  const r = must(await supabase.rpc('my_secret_santa', { group_id: groupId, reveal })) as
+    { enabled: boolean; opens_on?: string; available?: boolean; name?: string; emoji?: string };
+  return { enabled: r.enabled, opensOn: r.opens_on, available: r.available, name: r.name, emoji: r.emoji } as SantaStatus;
+});
+
 // ---------- saving changes ----------
 type Table = 'members' | 'invites' | 'events' | 'reminders' | 'gift_groups' | 'gift_ideas' | 'gift_claims';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
