@@ -62,7 +62,7 @@ select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
 do $$ begin
   delete from gift_claims; -- no visible rows, so nothing deleted
   begin
-    insert into gift_claims (idea_id,family_id,claimed_by) select id,family_id,public.my_member_id(family_id) from gift_ideas where title='Cozy slippers';
+    insert into gift_claims (idea_id,family_id,claimed_by) select id,family_id,private.my_member_id(family_id) from gift_ideas where title='Cozy slippers';
     insert into t values ('maria_self_claim','allowed');
   exception when others then insert into t values ('maria_self_claim','blocked'); end;
 end $$;
