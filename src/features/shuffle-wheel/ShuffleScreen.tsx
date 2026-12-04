@@ -1,6 +1,6 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Modal, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -141,7 +141,7 @@ export default function ShuffleScreen() {
     : holding && receiverFirst ? (wishCount ? `Their wishlist has ${wishCount} idea${wishCount === 1 ? '' : 's'}.` : 'No wishlist yet. Try a secret question below!')
     : canPeek ? 'Press and hold the button to peek. Let go to hide it.'
     : isCloud ? 'You’re not in this swap.' : 'Pass the phone around: tap your name below to peek.';
-  const pairs = exchange.exclusionPairs.length;
+  const daysLeft = group.date ? Math.max(0, Math.round((isoToDay(group.date).getTime() - new Date(new Date().toDateString()).getTime()) / 864e5)) : undefined;
   const showWho = () => Alert.alert(`Who’s in (${participants.length})`, participants.map((p) => `${p.avatarEmoji} ${p.name}`).join('\n') || 'Nobody yet.');
   const more = () => Alert.alert(group.name, undefined, [
     ...(isCloud && drawn ? [{ text: 'Send match links', onPress: () => setSendingLinks(true) }] : []),
@@ -168,13 +168,13 @@ export default function ShuffleScreen() {
           </View>
 
           {/* the "portrait": the lit gift, or the wheel while names are drawn */}
-          <View style={{ height: 250, alignItems: 'center', justifyContent: 'center', marginTop: 6 }}>
+          <View style={{ height: spinning ? 250 : 190, alignItems: 'center', justifyContent: 'center', marginTop: 4 }}>
             {!drawn && participants.length >= 2 && (
               <View style={{ position: 'absolute', opacity: spinning ? 1 : 0 }} pointerEvents="none">
                 <ShuffleWheel members={participants} spinKey={spinKey} onSpinEnd={onSpinEnd} size={236} />
               </View>
             )}
-            {!spinning && <SwapGift size={210} />}
+            {!spinning && <SwapGift size={170} />}
           </View>
 
           <TagPill>{tag}</TagPill>
@@ -184,32 +184,36 @@ export default function ShuffleScreen() {
           {group.date && <CountdownBar swapDate={isoToDay(group.date)} buyByLabel={`Swap ${swapDayLabel(group.date)}`} />}
 
           <View style={{ flexDirection: 'row', gap: 10, marginTop: 18 }}>
-            <StatTile label="Spending limit" value={exchange.budgetCap ? `$${exchange.budgetCap}` : 'No limit'} />
-            <StatTile label="Never paired" value={pairs ? `${pairs} pair${pairs === 1 ? '' : 's'}` : 'Anyone'} />
+            {daysLeft !== undefined
+              ? <StatTile label="Swap in" value={daysLeft === 0 ? 'Today!' : daysLeft === 1 ? '1 day' : `${daysLeft} days`} />
+              : <StatTile label="Playing" value={`${participants.length} people`} />}
+            <StatTile label="Spend up to" value={exchange.budgetCap ? `$${exchange.budgetCap}` : 'No limit'} />
           </View>
 
           {/* Who's in · big round action · Wishlists */}
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 36, marginTop: 28 }}>
-            <GlassButton icon="people-outline" label="Who’s in" onPress={showWho} size={50} />
+          <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'center', gap: 28, marginTop: 26 }}>
+            <ActionLabel text="Who’s in"><GlassButton icon="people-outline" label="Who’s in" onPress={showWho} size={50} /></ActionLabel>
+            <ActionLabel text={!drawn ? (isOrganizer ? 'Draw names' : 'Not drawn yet') : canPeek ? (holding ? 'Let go to hide' : 'Hold to peek') : 'Drawn'} main>
             {!drawn ? (
               <Pressable onPress={spin} disabled={spinning || participants.length < 2 || !isOrganizer}
                 accessibilityRole="button" accessibilityLabel={isOrganizer ? 'Draw names' : 'Only the organizer can draw names'}
-                style={({ pressed }) => ({ width: 84, height: 84, borderRadius: 42, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center',
+                style={({ pressed }) => ({ width: 76, height: 76, borderRadius: 38, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center',
                   opacity: spinning || participants.length < 2 || !isOrganizer ? 0.5 : pressed ? 0.88 : 1 })}>
-                <Ionicons name="shuffle" size={32} color={swapHero.ink} />
+                <Ionicons name="shuffle" size={30} color={swapHero.ink} />
               </Pressable>
             ) : canPeek ? (
               <Pressable onPressIn={() => { haptics.select(); setHolding(true); }} onPressOut={() => { setHolding(false); if (mine) useAppStore.getState().revealAssignment(mine.id); }}
                 accessibilityRole="button" accessibilityLabel={holding && receiverFirst ? `You’re gifting ${receiverFirst}` : 'Press and hold to see who you got'}
-                style={{ width: 84, height: 84, borderRadius: 42, backgroundColor: holding ? colors.primary : '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
-                <Ionicons name={holding ? 'eye' : 'eye-outline'} size={32} color={holding ? colors.onPrimary : swapHero.ink} />
+                style={{ width: 76, height: 76, borderRadius: 38, backgroundColor: holding ? colors.primary : '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
+                <Ionicons name={holding ? 'eye' : 'eye-outline'} size={30} color={holding ? colors.onPrimary : swapHero.ink} />
               </Pressable>
             ) : (
-              <View style={{ width: 84, height: 84, borderRadius: 42, backgroundColor: swapHero.glass, alignItems: 'center', justifyContent: 'center' }}>
+              <View style={{ width: 76, height: 76, borderRadius: 38, backgroundColor: swapHero.glass, alignItems: 'center', justifyContent: 'center' }}>
                 <Ionicons name="gift-outline" size={30} color={swapHero.text} />
               </View>
             )}
-            <GlassButton icon="heart-outline" label="Wishlists" onPress={() => router.push('/(tabs)/gifting')} size={50} />
+            </ActionLabel>
+            <ActionLabel text="Wishlists"><GlassButton icon="heart-outline" label="Wishlists" onPress={() => router.push('/(tabs)/gifting')} size={50} /></ActionLabel>
           </View>
         </View>
 
@@ -272,21 +276,26 @@ export default function ShuffleScreen() {
                   })}
                 </>
               )}
+              {mine && <Overline first>Your part</Overline>}
               {mine && (
                 <Pressable onPress={() => toggleBought(mine)}
                   accessibilityRole="checkbox" accessibilityState={{ checked: Boolean(mine.bought) }}
-                  style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginTop: spacing.sm, padding: spacing.md,
-                    borderRadius: radius.lg, borderCurve: 'continuous', borderWidth: 1.5, opacity: pressed ? 0.85 : 1,
-                    borderColor: mine.bought ? colors.sage : colors.border, backgroundColor: mine.bought ? colors.sage + '22' : 'transparent' })}>
-                  <Text style={{ fontSize: 24 }}>{mine.bought ? '✅' : '🛍️'}</Text>
+                  style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14, paddingHorizontal: 16,
+                    borderRadius: radius.lg, borderCurve: 'continuous', borderWidth: 1, opacity: pressed ? 0.85 : 1,
+                    borderColor: mine.bought ? colors.sage + '55' : colors.border, backgroundColor: mine.bought ? colors.sage + '14' : colors.surface })}>
+                  <View style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center',
+                    backgroundColor: mine.bought ? colors.sage : colors.primary + '22' }}>
+                    <Ionicons name={mine.bought ? 'checkmark' : 'bag-handle-outline'} size={22} color={mine.bought ? '#FFFFFF' : colors.primaryDark} />
+                  </View>
                   <View style={{ flex: 1 }}>
-                    <Text textBreakStrategy="simple" style={type.label}>{mine.bought ? 'You got your gift' : 'Got your gift yet?'}</Text>
-                    <Text textBreakStrategy="simple" style={type.small}>{mine.bought ? 'Tap to undo.' : 'Tap when it’s bought, so the organizer knows.'}</Text>
+                    <Text textBreakStrategy="simple" style={type.label}>{mine.bought ? 'Gift bought' : 'Got your gift yet?'}</Text>
+                    <Text textBreakStrategy="simple" style={type.small}>{mine.bought ? 'Nice work! Tap if you need to undo.' : 'Tap once it’s bought, so the organizer knows.'}</Text>
                   </View>
                 </Pressable>
               )}
               {isCloud && mine && <SecretSantaCard key={`s-${exchange.drawnAt}`} groupId={group.id} liveKey={group} />}
               {isCloud && <SecretQuestions key={`q-${exchange.drawnAt}`} groupId={group.id} inSwap={Boolean(mine)} liveKey={group} />}
+              {isCloud && isOrganizer && <Overline first={!mine}>Organizer</Overline>}
               {isCloud && isOrganizer && <ShoppingProgress key={exchange.drawnAt} groupId={group.id} groupName={group.name} date={group.date} refreshKey={String(mine?.bought)} liveKey={group} />}
               {isCloud && isOrganizer && (
                 <Card style={{ marginTop: spacing.md }}>
@@ -296,10 +305,15 @@ export default function ShuffleScreen() {
                 </Card>
               )}
               {isCloud && isOrganizer && swapSettings}
-              {isOrganizer && <Button label="Redraw names" variant="secondary" icon="refresh" style={{ marginTop: spacing.md }} onPress={() =>
-                Alert.alert('Redraw everyone?', 'Everyone will get a new person. Anyone who already peeked will need to look again.', [
+              {isOrganizer && (
+                <Pressable onPress={() => Alert.alert('Redraw everyone?', 'Everyone will get a new person. Anyone who already peeked will need to look again.', [
                   { text: 'Keep current draw', style: 'cancel' }, { text: 'Redraw', style: 'destructive', onPress: () => clearAssignments(group.id) },
-                ])} />}
+                ])} accessibilityRole="button" hitSlop={8}
+                  style={({ pressed }) => ({ flexDirection: 'row', alignSelf: 'center', alignItems: 'center', gap: 6, marginTop: spacing.md, paddingVertical: 10, paddingHorizontal: 16, opacity: pressed ? 0.6 : 1 })}>
+                  <Ionicons name="refresh" size={16} color={colors.danger} />
+                  <Text textBreakStrategy="simple" style={{ fontFamily: fonts.semibold, fontSize: 14, color: colors.danger }}>Redraw names</Text>
+                </Pressable>
+              )}
             </>
           )}
         </View>
@@ -358,5 +372,26 @@ function RevealModal({ assignment, budget, onClose }: { assignment: GiftAssignme
         </View>
       </View>
     </Modal>
+  );
+}
+
+/** A round hero button with a small caption under it, so every icon says what it does. */
+function ActionLabel({ text, main, children }: { text: string; main?: boolean; children: ReactNode }) {
+  return (
+    <View style={{ alignItems: 'center', width: main ? 96 : 64 }}>
+      <View style={{ height: 76, justifyContent: 'center' }}>{children}</View>
+      <Text textBreakStrategy="simple" numberOfLines={1} importantForAccessibility="no"
+        style={{ marginTop: 8, fontFamily: main ? fonts.semibold : fonts.body, fontSize: 12, color: main ? swapHero.text : swapHero.muted }}>{text}</Text>
+    </View>
+  );
+}
+
+/** Small all-caps label that groups the cards on the sheet ("Your part", "Organizer"). */
+function Overline({ children, first }: { children: string; first?: boolean }) {
+  return (
+    <Text textBreakStrategy="simple" accessibilityRole="header"
+      style={{ marginTop: first ? spacing.xs : spacing.xl, marginBottom: spacing.sm, marginLeft: 4, fontFamily: fonts.bodyBold, fontSize: 12, letterSpacing: 1, textTransform: 'uppercase', color: colors.textMuted }}>
+      {children}
+    </Text>
   );
 }

@@ -5,7 +5,7 @@ import { Button, Card, Chip, ChipRow, IconButton } from '@/components/ui';
 import { toast } from '@/components/Toast';
 import { mySecretSanta, SantaStatus } from '@/services/cloud';
 import { haptics } from '@/services/haptics';
-import { colors, radius, spacing, type } from '@/theme';
+import { colors, fonts, radius, spacing, type } from '@/theme';
 
 /** Swap dates are calendar days, stored as noon UTC so they never slip a day between time zones. */
 export const dayToIso = (d: Date) =>
@@ -39,7 +39,14 @@ export function SwapSettings({ date, onDate, earlyReveal, onEarlyReveal }: {
 
   return (
     <Card style={{ marginTop: spacing.md }}>
-      <Text style={type.label}>Swap day</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <Text style={type.label}>Swap day</Text>
+        {date && (
+          <Pressable onPress={() => { haptics.select(); onDate(undefined); }} hitSlop={10} accessibilityRole="button" accessibilityLabel="Clear swap day">
+            <Text textBreakStrategy="simple" style={{ fontFamily: fonts.semibold, fontSize: 13, color: colors.primaryDark }}>Clear</Text>
+          </Pressable>
+        )}
+      </View>
       <Text style={[type.small, { marginBottom: spacing.sm }]}>Goes on everyone’s calendar. Givers get a reminder a week and 2 days before.</Text>
       <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface, borderRadius: radius.md, borderCurve: 'continuous', padding: spacing.sm, marginBottom: spacing.sm }}>
         <IconButton icon="chevron-back" label="Day before" onPress={() => shift(-1)} />
@@ -52,7 +59,6 @@ export function SwapSettings({ date, onDate, earlyReveal, onEarlyReveal }: {
         {quick.map((q) => (
           <Chip key={q.label} label={q.label} selected={Boolean(day) && day!.getTime() === q.d.getTime()} onPress={() => { haptics.select(); onDate(dayToIso(q.d)); }} />
         ))}
-        {date && <Chip label="Clear" onPress={() => onDate(undefined)} />}
       </ChipRow>
 
       <Pressable onPress={() => { haptics.select(); onEarlyReveal(!earlyReveal); }} accessibilityRole="switch" accessibilityState={{ checked: earlyReveal }} hitSlop={6}
@@ -95,8 +101,13 @@ export function SecretSantaCard({ groupId, liveKey }: { groupId: string; liveKey
   };
 
   return (
-    <Card style={{ marginTop: spacing.md, borderWidth: 1.5, borderColor: colors.primary }}>
-      <Text style={type.label}>Who’s my Secret Santa? 🎅</Text>
+    <Card style={{ marginTop: spacing.md }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+        <View style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary + '22' }}>
+          <Text style={{ fontSize: 22 }}>🎅</Text>
+        </View>
+        <Text textBreakStrategy="simple" style={[type.label, { flex: 1 }]}>Who’s my Secret Santa?</Text>
+      </View>
       {status.name ? (
         <View style={{ alignItems: 'center', paddingVertical: spacing.md }}>
           <Text style={{ fontSize: 44 }}>{status.emoji ?? '🎁'}</Text>
@@ -105,11 +116,11 @@ export function SecretSantaCard({ groupId, liveKey }: { groupId: string; liveKey
         </View>
       ) : status.available ? (
         <>
-          <Text style={[type.small, { marginTop: 2, marginBottom: spacing.md }]}>You can see who’s buying for you now, or keep it a surprise.</Text>
+          <Text style={[type.small, { marginTop: spacing.sm, marginBottom: spacing.md }]}>You can see who’s buying for you now, or keep it a surprise.</Text>
           <Button label={busy ? 'Revealing…' : 'Show me'} icon="eye-outline" onPress={reveal} disabled={busy} />
         </>
       ) : (
-        <Text style={[type.small, { marginTop: 2 }]}>
+        <Text style={[type.small, { marginTop: spacing.sm }]}>
           Opens {status.opensOn ? swapDayLabel(`${status.opensOn}T12:00:00.000Z`) : 'the day before the swap'}. You’ll get to choose whether to look.
         </Text>
       )}

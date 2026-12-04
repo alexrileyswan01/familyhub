@@ -4,7 +4,7 @@ import { Text, View } from 'react-native';
 import { Button, Card, Field } from '@/components/ui';
 import { toast } from '@/components/Toast';
 import { answerSwapQuestion, askMatchQuestion, SwapQuestion, SwapQuestions, swapQuestionsFor } from '@/services/cloud';
-import { colors, spacing, type } from '@/theme';
+import { colors, fonts, spacing, type } from '@/theme';
 
 const IDEAS = ['What size are you?', 'Favorite color?', 'Anything you already have too much of?'];
 
@@ -38,6 +38,9 @@ export function SecretQuestions({ groupId, inSwap, liveKey }: { groupId: string;
   };
 
   if (!qa || !inSwap) return null;
+  // suggestions they haven't asked yet (ignoring case and the question mark)
+  const norm = (t: string) => t.toLowerCase().replace(/[?\s]+$/, '');
+  const ideas = IDEAS.filter((i) => !qa.asked.some((q) => norm(q.question) === norm(i)));
 
   return (
     <>
@@ -53,20 +56,26 @@ export function SecretQuestions({ groupId, inSwap, liveKey }: { groupId: string;
         <Text style={type.label}>Ask your person a secret question</Text>
         <Text style={[type.small, { marginBottom: spacing.sm }]}>They’ll see the question, but not who asked.</Text>
         {qa.asked.map((q) => (
-          <View key={q.id} style={{ paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: colors.border }}>
-            <Text textBreakStrategy="simple" style={type.body}>“{q.question}”</Text>
-            <Text textBreakStrategy="simple" style={[type.small, q.answer ? { color: colors.text } : null]}>
-              {q.answer ? `↳ ${q.answer}` : 'Waiting for an answer…'}
-            </Text>
+          <View key={q.id} style={{ paddingVertical: 10, gap: 6, borderBottomWidth: 1, borderBottomColor: colors.border }}>
+            <Text textBreakStrategy="simple" style={[type.body, { fontFamily: fonts.semibold }]}>{q.question}</Text>
+            {q.answer ? (
+              <View style={{ alignSelf: 'flex-start', maxWidth: '90%', paddingVertical: 6, paddingHorizontal: 12, borderRadius: 14, borderTopLeftRadius: 4,
+                borderCurve: 'continuous', backgroundColor: colors.primary + '22' }}>
+                <Text textBreakStrategy="simple" style={[type.body, { color: colors.text }]}>{q.answer}</Text>
+              </View>
+            ) : (
+              <Text textBreakStrategy="simple" style={[type.small, { fontStyle: 'italic' }]}>Waiting for an answer…</Text>
+            )}
           </View>
         ))}
-        {qa.asked.length === 0 && (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: spacing.sm }}>
-            {IDEAS.map((i) => <Button key={i} small variant="secondary" label={i} onPress={() => setDraft(i)} />)}
+        {!draft && ideas.length > 0 && (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: spacing.md }}>
+            {ideas.map((i) => <Button key={i} small variant="secondary" label={i} onPress={() => setDraft(i)} />)}
           </View>
         )}
-        <Field label="Your question" value={draft} onChangeText={setDraft} placeholder="What size are you?" maxLength={200}
-          returnKeyType="send" onSubmitEditing={() => ask()} style={{ marginTop: spacing.sm }} />
+        <View style={{ height: spacing.lg }} />
+        <Field label="Your question" value={draft} onChangeText={setDraft} placeholder="Type a question…" maxLength={200}
+          returnKeyType="send" onSubmitEditing={() => ask()} />
         <Button label={busy ? 'Sending…' : 'Ask secretly'} icon="chatbubble-ellipses-outline" onPress={() => ask()} disabled={busy || !draft.trim()} />
       </Card>
     </>
