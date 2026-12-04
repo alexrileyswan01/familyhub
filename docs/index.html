@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Your secret match · FamilyHub</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --sky1:#5B7BC6; --sky2:#4161A8; --navy:#284171; --gold:#D28517; --ink:#16191F; --text:#1F2A44; --muted:#5E6475; --paper:#F9F9FC; --rose:#C2304A; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; min-height:100%; }
+  body { font-family: Nunito, system-ui, sans-serif; color: var(--text); background: var(--paper); -webkit-font-smoothing: antialiased; }
+  .hero { background: linear-gradient(180deg, var(--sky1), var(--sky2) 55%, var(--navy)); color:#fff; padding: calc(env(safe-area-inset-top) + 28px) 22px 70px; text-align:center; position:relative; overflow:hidden; }
+  .hero::after { content:""; position:absolute; left:50%; top:62%; width:420px; height:420px; transform:translate(-50%,-50%); background: radial-gradient(circle, rgba(239,186,106,.45), rgba(239,186,106,0) 62%); pointer-events:none; }
+  .hero > * { position:relative; z-index:1; }
+  .brand { font-weight:700; letter-spacing:.04em; font-size:13px; opacity:.85; text-transform:uppercase; }
+  h1 { font-weight:300; font-size:30px; line-height:1.15; margin:18px 0 6px; }
+  .sub { opacity:.85; font-size:15px; }
+  main { max-width:520px; margin:-46px auto 0; padding:0 16px calc(env(safe-area-inset-bottom) + 32px); position:relative; z-index:2; }
+  .card { background:#fff; border-radius:24px; padding:22px; box-shadow: 0 10px 30px rgba(40,65,113,.12); margin-bottom:14px; }
+  .reveal { text-align:center; }
+  .gift { width:120px; height:120px; margin:6px auto 14px; border-radius:30px; display:grid; place-items:center; font-size:64px; background:#FFEFD3; }
+  .tap { display:block; width:100%; min-height:54px; border:0; border-radius:18px; background:var(--gold); color:var(--ink); font:700 17px Nunito, sans-serif; cursor:pointer; }
+  .tap:active { opacity:.85; }
+  .who { font-size:34px; font-weight:700; margin:4px 0; }
+  .label { font-size:13px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; }
+  .facts { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:12px; }
+  .fact { background:#FFEFD3; color:#8A5208; border-radius:999px; padding:7px 13px; font-weight:700; font-size:14px; }
+  .wish { padding:12px 0; border-top:1px solid #ECEDF3; }
+  .wish:first-of-type { border-top:0; }
+  .wish b { font-weight:700; }
+  .wish small { color:var(--muted); display:block; margin-top:2px; }
+  .wish a { color:var(--navy); font-weight:700; word-break:break-all; }
+  .hot { color:var(--rose); font-size:12px; font-weight:700; margin-left:6px; }
+  .muted { color:var(--muted); font-size:14px; }
+  .hidden { display:none; }
+  .fade { animation: fade .35s cubic-bezier(.22,1,.36,1); }
+  @keyframes fade { from { opacity:0; transform: translateY(6px); } to { opacity:1; transform:none; } }
+  @media (prefers-reduced-motion: reduce) { .fade { animation:none; } }
+</style>
+</head>
+<body>
+<div class="hero">
+  <div class="brand">🏡 FamilyHub</div>
+  <h1 id="title">Your secret match</h1>
+  <div class="sub" id="sub">Just for you. Don't let anyone peek!</div>
+</div>
+<main>
+  <div class="card reveal" id="loading"><p class="muted">Opening your link…</p></div>
+
+  <div class="card reveal hidden" id="closed">
+    <div class="gift">🎁</div>
+    <p id="hi" style="font-size:18px;margin:0 0 16px"></p>
+    <button class="tap" id="open">Tap to see who you got</button>
+    <p class="muted" style="margin:14px 0 0">Make sure nobody is looking over your shoulder. 🤫</p>
+  </div>
+
+  <div class="hidden" id="opened">
+    <div class="card reveal fade">
+      <div class="label">You're getting a gift for</div>
+      <div style="font-size:52px;margin-top:8px" id="emoji"></div>
+      <div class="who" id="receiver"></div>
+      <div class="facts" id="facts"></div>
+    </div>
+    <div class="card fade">
+      <div class="label" style="margin-bottom:6px">Their wishlist</div>
+      <div id="wishes"></div>
+    </div>
+    <p class="muted" style="text-align:center">You can open this link again anytime. Keep it secret!</p>
+  </div>
+
+  <div class="card reveal hidden" id="bad">
+    <div class="gift">🔍</div>
+    <p style="font-size:18px;margin:0 0 6px"><b>This link didn't work</b></p>
+    <p class="muted" style="margin:0">It may be incomplete, or the names were drawn again. Ask the person who set up the swap to send you a new link.</p>
+  </div>
+</main>
+<script>
+(function () {
+  var SUPABASE_URL = 'https://rknsuewufjcaqwmdjyzs.supabase.co';
+  var KEY = 'sb_publishable_8YJT4SB4r6SHJIELpI_Lmg_xxFMcBoe';
+  var $ = function (id) { return document.getElementById(id); };
+  var show = function (id) { ['loading','closed','opened','bad'].forEach(function (x) { $(x).classList.toggle('hidden', x !== id); }); };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); };
+  var money = function (n) { return '$' + Number(n).toLocaleString('en-US', { maximumFractionDigits: 0 }); };
+
+  var token = new URLSearchParams(location.search).get('t') || (location.hash.indexOf('t=') >= 0 ? location.hash.split('t=')[1] : '');
+  // Keep the secret out of the address bar after reading it, so a quick glance or screenshot won't leak it.
+  try { if (token) history.replaceState(null, '', location.pathname); } catch (e) {}
+  if (!token || token.length < 20) { show('bad'); return; }
+
+  fetch(SUPABASE_URL + '/rest/v1/rpc/reveal_match', {
+    method: 'POST',
+    headers: { 'apikey': KEY, 'Authorization': 'Bearer ' + KEY, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token: token })
+  }).then(function (r) { return r.ok ? r.json() : null; }).then(function (m) {
+    if (!m || !m.receiver) { show('bad'); return; }
+    var first = String(m.giver || '').split(' ')[0];
+    $('title').textContent = (m.group_emoji ? m.group_emoji + ' ' : '') + (m.group || 'Gift swap');
+    $('hi').innerHTML = 'Hi <b>' + esc(first) + '</b>! Your match for <b>' + esc(m.group || 'the gift swap') + '</b> is ready.';
+    $('emoji').textContent = m.receiver_emoji || '🎁';
+    $('receiver').textContent = m.receiver;
+    var facts = [];
+    if (m.budget) facts.push('Up to ' + money(m.budget));
+    if (m.date) { var d = new Date(m.date + 'T12:00:00'); if (!isNaN(d)) facts.push('Swap on ' + d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })); }
+    $('facts').innerHTML = facts.map(function (f) { return '<span class="fact">' + esc(f) + '</span>'; }).join('');
+    var w = m.wishlist || [];
+    $('wishes').innerHTML = w.length ? w.map(function (i) {
+      var price = i.price_min && i.price_max ? money(i.price_min) + '–' + money(i.price_max) : i.price_max ? 'up to ' + money(i.price_max) : i.price_min ? 'from ' + money(i.price_min) : '';
+      var link = /^https?:\/\//i.test(i.link || '') ? '<small><a href="' + esc(i.link) + '" target="_blank" rel="noopener noreferrer">Open link</a></small>' : '';
+      return '<div class="wish"><b>' + esc(i.title) + '</b>' + (i.priority === 'high' ? '<span class="hot">★ really wants</span>' : '') +
+        (i.notes ? '<small>' + esc(i.notes) + '</small>' : '') + (price ? '<small>' + esc(price) + '</small>' : '') + link + '</div>';
+    }).join('') : '<p class="muted" style="margin:0">' + esc(String(m.receiver).split(' ')[0]) + " hasn't added a wishlist yet. Check back closer to the swap!</p>";
+    show('closed');
+    $('open').onclick = function () { show('opened'); };
+  }).catch(function () {
+    $('loading').innerHTML = '<p class="muted">Couldn\'t connect. Check your internet and refresh the page.</p>';
+  });
+})();
+</script>
+</body>
+</html>

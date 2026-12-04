@@ -10,6 +10,7 @@ import { useAppStore, useCurrentUser, useFamilyMembers } from '@/store/appStore'
 import { colors, radius, spacing, type, tabular } from '@/theme';
 import type { GiftAssignment, User } from '@/types/models';
 import { drawNames } from './derangement';
+import { MatchLinksSheet } from './MatchLinksSheet';
 import { ShuffleWheel } from './ShuffleWheel';
 
 export default function ShuffleScreen() {
@@ -27,6 +28,7 @@ export default function ShuffleScreen() {
   const [pendingPairs, setPendingPairs] = useState<{ giverId: string; receiverId: string }[] | null>(null);
   const [pairPick, setPairPick] = useState<string | null>(null);
   const [revealFor, setRevealFor] = useState<GiftAssignment | null>(null);
+  const [sendingLinks, setSendingLinks] = useState(false);
 
   if (!group) return <Screen><EmptyState emoji="🔍" title="Group not found" actionLabel="Back" onAction={() => router.back()} /></Screen>;
 
@@ -132,6 +134,13 @@ export default function ShuffleScreen() {
               </Card>
             );
           })}
+          {isCloud && isOrganizer && (
+            <Card style={{ marginTop: spacing.md }}>
+              <Text style={type.label}>Someone not on the app?</Text>
+              <Text style={[type.small, { marginTop: 2, marginBottom: spacing.md }]}>Text them a private link that shows only who they got, plus that person’s wishlist.</Text>
+              <Button label="Send match links" icon="link-outline" onPress={() => setSendingLinks(true)} />
+            </Card>
+          )}
           {isOrganizer && <Button label="Redraw names" variant="secondary" icon="refresh" style={{ marginTop: spacing.md }} onPress={() =>
             Alert.alert('Redraw everyone?', 'Everyone will get a new person. Anyone who already peeked will need to look again.', [
               { text: 'Keep current draw', style: 'cancel' }, { text: 'Redraw', style: 'destructive', onPress: () => clearAssignments(group.id) },
@@ -139,6 +148,7 @@ export default function ShuffleScreen() {
         </>
       )}
 
+      {sendingLinks && <MatchLinksSheet groupId={group.id} groupName={group.name} onClose={() => setSendingLinks(false)} />}
       {revealFor && <RevealModal assignment={revealFor} budget={exchange.budgetCap} onClose={() => setRevealFor(null)} />}
     </Screen>
   );

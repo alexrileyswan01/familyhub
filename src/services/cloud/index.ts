@@ -21,6 +21,7 @@ const friendly = (e: unknown): string => {
   if (wait) return `Please wait ${wait[1]} seconds, then ask for a new code.`;
   if (/rate limit|too many/i.test(msg)) return 'Too many codes sent recently. Wait a bit, then try again.';
   if (/expired|invalid.*(otp|token)|token.*invalid/i.test(msg)) return 'That code didn’t work or has expired. Ask for a new one.';
+  if (/match_links_for|reveal_match/.test(msg) && /could not find|does not exist/i.test(msg)) return 'Match links aren’t switched on yet. Ask the app owner to finish setting them up.';
   return msg;
 };
 const wrap = async <T>(fn: () => Promise<T>): Promise<CloudResult<T>> => {
@@ -121,6 +122,21 @@ export const joinFamily = (code: string, myName: string) =>
 
 export const drawExchange = (groupId: ID) =>
   wrap(async () => must(await supabase.rpc('draw_exchange', { group_id: groupId })) as number);
+
+/** Web page that opens a private match link (hosted on GitHub Pages, no app needed). */
+export const MATCH_PAGE_URL = process.env.EXPO_PUBLIC_MATCH_PAGE_URL ?? 'https://alexrileyswan01.github.io/familyhub/';
+export interface MatchLink { memberId: ID; name: string; url: string; hasApp: boolean; opened: boolean }
+/**
+ * Organizer only: one private link per person in the drawn swap, for people without the app.
+ * The server never tells the organizer who drew whom; each link shows only its own person's match.
+ */
+export const matchLinksFor = (groupId: ID) => wrap(async () => {
+  const rows = must(await supabase.rpc('match_links_for', { group_id: groupId })) as
+    { member_id: string; name: string; token: string; has_app: boolean; opened: boolean }[];
+  return rows.map((r): MatchLink => ({
+    memberId: r.member_id, name: r.name, url: `${MATCH_PAGE_URL}?t=${encodeURIComponent(r.token)}`, hasApp: r.has_app, opened: r.opened,
+  }));
+});
 
 // ---------- saving changes ----------
 type Table = 'members' | 'invites' | 'events' | 'reminders' | 'gift_groups' | 'gift_ideas' | 'gift_claims';
