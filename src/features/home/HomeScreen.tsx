@@ -16,7 +16,7 @@ import { HeroArt, HeroIconButton, HouseMark, hero } from './HomeHero';
 
 type Kind = EventKind | 'todo';
 /** One line on Home: a calendar event, an automatic birthday, or an open to-do (reminder). */
-type HomeItem = Pick<AgendaItem, 'id' | 'title' | 'start' | 'allDay' | 'notes' | 'assignedMemberIds'> & { kind: Kind };
+type HomeItem = Pick<AgendaItem, 'id' | 'title' | 'start' | 'allDay' | 'notes' | 'assignedMemberIds' | 'emoji'> & { kind: Kind };
 
 const FILTERS: { label: string; kinds: Kind[] | null }[] = [
   { label: 'All', kinds: null },
@@ -59,7 +59,12 @@ export default function HomeScreen() {
       .map((r) => ({ id: r.id, title: r.title, start: r.dueAt!, allDay: false, assignedMemberIds: r.assignedMemberId ? [r.assignedMemberId] : [], kind: 'todo' }));
     return [...buildAgenda(events, members, new Date(), 60), ...todos].sort((a, b) => a.start.localeCompare(b.start));
   }, [events, members, reminders, me?.id]);
-  const shown = filter.kinds ? items.filter((e) => filter.kinds!.includes(e.kind)) : items;
+  // On "All", holidays shouldn't crowd out the family's own plans: just the next two, then "See all".
+  const shown = useMemo(() => {
+    if (filter.kinds) return items.filter((e) => filter.kinds!.includes(e.kind));
+    let holidays = 0;
+    return items.filter((e) => e.kind !== 'holiday' || ++holidays <= 2);
+  }, [items, filter]);
   const next = shown[0];
   const comingUp = shown.slice(1, 4);
   const weekCount = useMemo(() => {
@@ -79,11 +84,25 @@ export default function HomeScreen() {
     hasPhoto, onPicked: (uri) => setMemberPhoto(id, uri), onRemove: () => setMemberPhoto(id, undefined),
   });
   const familyLabel = family?.name ? (/^the\s/i.test(family.name) ? family.name : `the ${family.name}`) : 'your family';
-  const open = (e?: HomeItem) => {
-    if (!e) return router.push(filter.kinds?.[0] === 'todo' ? '/reminders?new=1' : '/(tabs)/calendar?new=1');
+  const dateOf = (e: HomeItem) => encodeURIComponent(e.start);
+  /** Tapping a row: look at it. */
+  const view = (e: HomeItem) => {
     if (e.kind === 'todo') return router.push('/reminders');
     if (e.kind === 'birthday') return router.push('/(tabs)/gifting');
-    router.push('/(tabs)/calendar');
+    router.push(`/(tabs)/calendar?date=${dateOf(e)}`);
+  };
+  /** The big button under "Up next": the most useful next step for that kind of thing. */
+  const act = (e?: HomeItem) => {
+    if (!e) return router.push(filter.kinds?.[0] === 'todo' ? '/reminders?new=1' : '/(tabs)/calendar?new=1');
+    if (e.kind === 'holiday') return router.push(`/(tabs)/calendar?new=1&date=${dateOf(e)}&title=${encodeURIComponent(e.title)}`);
+    view(e);
+  };
+  const action: Record<Kind, { label: string; icon: keyof typeof Ionicons.glyphMap }> = {
+    event: { label: 'See details', icon: 'calendar-outline' },
+    holiday: { label: 'Plan something', icon: 'add' },
+    birthday: { label: 'Plan a gift', icon: 'gift-outline' },
+    'gift-deadline': { label: 'See details', icon: 'calendar-outline' },
+    todo: { label: 'Open to-dos', icon: 'checkbox-outline' },
   };
   const isTodos = filter.kinds?.[0] === 'todo';
 
@@ -130,10 +149,10 @@ export default function HomeScreen() {
             {next ? [timeOf(next), next.notes].filter(Boolean).join(' · ') : isTodos ? 'No open to-dos. Enjoy the quiet.' : 'Add a dinner, a game night or a birthday, and everyone will see it here.'}
           </Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 20 }}>
-            <Pressable onPress={() => { haptics.tap(); open(next); }} accessibilityRole="button"
+            <Pressable onPress={() => { haptics.tap(); act(next); }} accessibilityRole="button"
               style={({ pressed }) => ({ height: 48, paddingLeft: 18, paddingRight: 22, borderRadius: 24, backgroundColor: '#FFFFFF', flexDirection: 'row', alignItems: 'center', gap: 8, opacity: pressed ? 0.85 : 1 })}>
-              <Ionicons name={next ? 'play' : 'add'} size={16} color={hero.play} />
-              <Text textBreakStrategy="simple" style={{ fontFamily: fonts.semibold, fontSize: 15, color: hero.ink }}>{next ? (next.kind === 'todo' ? 'Open to-dos' : 'See the plan') : isTodos ? 'Add a to-do' : 'Add an event'}</Text>
+              <Ionicons name={next ? action[next.kind].icon : 'add'} size={17} color={hero.play} />
+              <Text textBreakStrategy="simple" style={{ fontFamily: fonts.semibold, fontSize: 15, color: hero.ink }}>{next ? action[next.kind].label : isTodos ? 'Add a to-do' : 'Add an event'}</Text>
             </Pressable>
             {people.length > 0 && (
               <View style={{ flexDirection: 'row' }} accessibilityLabel={`${people.length} people`}>
@@ -164,11 +183,11 @@ export default function HomeScreen() {
           {comingUp.length > 0 && (
             <View style={{ marginTop: 16, borderRadius: 22, borderCurve: 'continuous', backgroundColor: 'rgba(255,255,255,0.12)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)', paddingHorizontal: 14, paddingVertical: 6 }}>
               {comingUp.map((e, i) => (
-                <Pressable key={e.id} onPress={() => { haptics.tap(); open(e); }} accessibilityRole="button"
+                <Pressable key={e.id} onPress={() => { haptics.tap(); view(e); }} accessibilityRole="button"
                   style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, opacity: pressed ? 0.7 : 1,
                     borderTopWidth: i ? 1 : 0, borderTopColor: 'rgba(255,255,255,0.14)' })}>
                   <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' }}>
-                    <Text style={{ fontSize: 17 }}>{EMOJI[e.kind]}</Text>
+                    <Text style={{ fontSize: 17 }}>{e.emoji ?? EMOJI[e.kind]}</Text>
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text textBreakStrategy="simple" numberOfLines={1} style={{ fontFamily: fonts.semibold, fontSize: 15, color: hero.text }}>{e.title}</Text>
@@ -182,7 +201,7 @@ export default function HomeScreen() {
               <Pressable onPress={() => router.push(isTodos ? '/reminders' : '/(tabs)/calendar')} hitSlop={6} accessibilityRole="button"
                 style={{ paddingVertical: 10, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.14)' }}>
                 <Text textBreakStrategy="simple" style={{ fontFamily: fonts.semibold, fontSize: 13, color: hero.text, textAlign: 'center' }}>
-                  {isTodos ? 'All to-dos' : 'See the whole calendar'}
+                  {isTodos ? 'See all to-dos' : filter.kinds?.[0] === 'holiday' ? 'See all holidays' : 'See all'}
                 </Text>
               </Pressable>
             </View>
