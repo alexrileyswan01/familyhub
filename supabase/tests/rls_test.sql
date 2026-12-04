@@ -92,3 +92,25 @@ do $$ begin begin perform public.join_family('ZZZZZZ','Eve'); insert into t valu
 select 'TEST bad code rejected', v='rejected' as pass from t where k='badcode';
 do $$ begin begin perform public.draw_exchange((select id from gift_groups limit 1)); insert into t values('strangerdraw','allowed'); exception when others then insert into t values('strangerdraw','blocked'); end; end $$;
 select 'TEST stranger cannot draw', v='blocked' as pass from t where k='strangerdraw';
+
+-- Roles: a member can't promote themselves; an admin can promote someone
+select pg_temp.as_user('22222222-2222-2222-2222-222222222222');
+do $$ begin begin update members set role='admin' where user_id = auth.uid(); insert into t values('selfpromote','allowed'); exception when others then insert into t values('selfpromote','blocked'); end; end $$;
+select 'TEST member cannot make self admin', v='blocked' as pass from t where k='selfpromote';
+update members set name = 'Daniel' where user_id = auth.uid();
+select 'TEST member can rename self', count(*) = 1 as pass from members where name = 'Daniel';
+update members set user_id = auth.uid() where name = 'Ava'; -- not his row: the database doesn't even show it to him
+select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
+select 'TEST member cannot take over another member', user_id is null as pass from members where name = 'Ava';
+do $$ begin begin update members set user_id = '44444444-4444-4444-4444-444444444444' where name = 'Ava'; insert into t values('relink','allowed'); exception when others then insert into t values('relink','blocked'); end; end $$;
+select 'TEST even admin cannot relink accounts by hand', v='blocked' as pass from t where k='relink';
+update members set role='admin' where name = 'Daniel';
+select 'TEST admin can promote', role = 'admin' as pass from members where name = 'Daniel';
+
+-- Photos: any member can set anyone's photo (correct path only); strangers can't
+select pg_temp.as_user('22222222-2222-2222-2222-222222222222');
+select public.set_member_photo((select id from members where name='Ava'), (select family_id::text from members where name='Ava') || '/' || (select id::text from members where name='Ava') || '.jpg');
+select 'TEST member sets grandma photo', photo_path is not null as pass from members where name='Ava';
+do $$ begin begin perform public.set_member_photo((select id from members where name='Ava'), 'elsewhere/evil.jpg'); insert into t values('badpath','allowed'); exception when others then insert into t values('badpath','blocked'); end; end $$;
+select 'TEST odd photo path rejected', v='blocked' as pass from t where k='badpath';
+select 'TEST readable family code', invite_code ~ '^[A-HJ-NP-Z2-9]{6}$' as pass from families;

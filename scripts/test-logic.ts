@@ -3,6 +3,10 @@ import assert from 'node:assert/strict';
 import { drawNames, isValidDraw } from '../src/features/shuffle-wheel/derangement.ts';
 import { parseProductUrl } from '../src/services/retailers/parse.ts';
 import { mockReply, parseWhen } from '../src/services/llmService.ts';
+import {
+  eventFromRow, eventToRow, groupFromRow, groupToRow, ideaFromRow, ideaToRow, memberToRow, reminderFromRow, reminderToRow,
+} from '../src/services/cloud/mappers.ts';
+import { makeId } from '../src/utils/id.ts';
 
 let passed = 0;
 const test = (name: string, fn: () => void) => { fn(); passed++; console.log(`✓ ${name}`); };
@@ -96,6 +100,56 @@ test('assistant: parseWhen weekday is in the future', () => {
   const d = parseWhen('friday at 8pm', new Date('2026-12-02T10:00:00'))!; // a Wednesday
   assert.equal(d.getDay(), 5);
   assert.equal(d.getHours(), 20);
+});
+
+// ---- shared backend: app <-> database translation ----
+test('ids: makeId gives database-ready UUIDs', () => {
+  const seen = new Set<string>();
+  for (let i = 0; i < 2000; i++) {
+    const id = makeId('x');
+    assert.match(id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    seen.add(id);
+  }
+  assert.equal(seen.size, 2000);
+});
+test('cloud: partial edits only send the fields that changed', () => {
+  assert.deepEqual(memberToRow({ name: 'Rosa' }), { name: 'Rosa' });
+  const row = reminderToRow({ completed: true });
+  assert.equal(row.completed, true);
+  assert.deepEqual(Object.keys(row).sort(), ['completed', 'updated_at']);
+  assert.deepEqual(eventToRow({}), {});
+});
+test('cloud: clearing an optional field sends null, not nothing', () => {
+  assert.equal(memberToRow({ birthday: '' }).birthday, null);
+  assert.equal(reminderToRow({ dueAt: undefined }).due_at, null);
+  assert.equal(ideaToRow({ link: undefined }).link, null);
+});
+test('cloud: events and reminders survive a round trip', () => {
+  const e = { id: 'e1', familyId: 'f1', title: 'Dinner', kind: 'event' as const, start: '2026-12-16T22:00:00.000Z', allDay: false, assignedMemberIds: ['m1'], createdBy: 'm1' };
+  const back = eventFromRow({ ...eventToRow(e), ends_at: null, notes: null });
+  assert.deepEqual({ ...back, end: undefined, notes: undefined }, { ...e, end: undefined, notes: undefined });
+  const r = { id: 'r1', familyId: 'f1', title: 'Wrap', recurrence: 'none' as const, shared: false, completed: false, createdBy: 'm1', dueAt: '2026-12-14T01:00:00.000Z' };
+  assert.deepEqual(reminderFromRow({ ...reminderToRow(r), assigned_member_id: null }), { ...r, assignedMemberId: undefined });
+});
+test('cloud: gift swap settings round trip, budget lives in one place', () => {
+  const g = { id: 'g1', familyId: 'f1', name: 'Swap', occasion: 'exchange' as const, emoji: '🎁', memberIds: ['a', 'b'], recipientIds: [],
+    date: '2026-12-24T12:00:00.000Z', createdBy: 'a', exchange: { participantIds: ['a', 'b', 'c'], exclusionPairs: [['a', 'b']] as [string, string][], budgetCap: 50 } };
+  const row = groupToRow(g);
+  assert.equal(row.date, '2026-12-24');
+  assert.equal(row.budget_cap, 50);
+  const back = groupFromRow({ ...row, budget_cap: '50.00' }); // Postgres numeric arrives as a string
+  assert.equal(back.exchange?.budgetCap, 50);
+  assert.deepEqual(back.exchange?.exclusionPairs, [['a', 'b']]);
+  assert.equal(back.date, g.date);
+  assert.equal(groupFromRow({ ...row, exchange_participant_ids: null }).exchange, undefined);
+});
+test('cloud: claims merge into ideas, and a hidden claim reads as unclaimed', () => {
+  const row = { id: 'i1', family_id: 'f1', group_id: null, for_member_id: 'm2', title: 'Scarf', priority: 'high', added_by: 'm1', created_at: 'x', price_max: '40.00' };
+  const claimed = ideaFromRow(row, { idea_id: 'i1', claimed_by: 'm3', purchased: true });
+  assert.equal(claimed.claimedById, 'm3'); assert.equal(claimed.purchased, true); assert.equal(claimed.priceMax, 40);
+  const hidden = ideaFromRow(row); // the database didn't send the claim (it's the recipient's phone)
+  assert.equal(hidden.claimedById, undefined); assert.equal(hidden.purchased, false);
+  assert.equal('claimed_by' in ideaToRow({ ...claimed }), false); // claims never ride along on the idea row
 });
 
 console.log(`\n${passed} tests passed`);
