@@ -1,11 +1,13 @@
 import type { FamilyEvent, User } from '@/types/models';
 import { nextBirthday } from '@/utils/id';
+import { usHolidays } from './holidays';
 
 export interface AgendaItem extends FamilyEvent { virtual?: boolean }
 
 /**
  * Stored events + automatic birthdays from member profiles (skipped if a birthday event
- * for that member already exists in the window), sorted soonest first.
+ * for that member already exists in the window) + US holidays (skipped if the family already
+ * added a holiday event that day), sorted soonest first.
  */
 export function buildAgenda(events: FamilyEvent[], members: User[], from = new Date(), days = 365): AgendaItem[] {
   const startOfToday = new Date(from.getFullYear(), from.getMonth(), from.getDate()).getTime();
@@ -25,7 +27,17 @@ export function buildAgenda(events: FamilyEvent[], members: User[], from = new D
     })
     .filter((e) => inWindow(e.start));
 
-  return [...stored, ...birthdays].sort((a, b) => a.start.localeCompare(b.start));
+  const sameDay = (iso: string, d: Date) => { const x = new Date(iso); return x.getFullYear() === d.getFullYear() && x.getMonth() === d.getMonth() && x.getDate() === d.getDate(); };
+  const holidays: AgendaItem[] = [from.getFullYear(), from.getFullYear() + 1]
+    .flatMap((y) => usHolidays(y).map((h) => ({ ...h, y })))
+    .filter((h) => !stored.some((e) => e.kind === 'holiday' && sameDay(e.start, h.date)))
+    .map((h) => ({
+      id: `hol_${h.key}_${h.y}`, familyId: '', title: h.title, kind: 'holiday' as const,
+      start: h.date.toISOString(), allDay: true, assignedMemberIds: [], createdBy: 'system', virtual: true,
+    }))
+    .filter((e) => inWindow(e.start));
+
+  return [...stored, ...birthdays, ...holidays].sort((a, b) => a.start.localeCompare(b.start));
 }
 
 export const kindStyle: Record<FamilyEvent['kind'], { emoji: string; color: string; label: string }> = {
