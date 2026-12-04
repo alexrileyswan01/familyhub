@@ -153,6 +153,20 @@ export const exchangeProgress = (groupId: ID) => wrap(async () => {
   }));
 });
 
+export interface SwapQuestion { id: ID; question: string; answer?: string }
+export interface SwapQuestions { asked: SwapQuestion[]; inbox: SwapQuestion[] }
+/** Questions you asked your match (with answers) and questions asked of you (never who asked). */
+export const swapQuestionsFor = (groupId: ID) => wrap(async () => {
+  const r = must(await supabase.rpc('swap_questions_for', { group_id: groupId })) as
+    { asked: { id: string; question: string; answer: string | null }[]; inbox: { id: string; question: string; answer: string | null }[] };
+  const shape = (q: { id: string; question: string; answer: string | null }): SwapQuestion => ({ id: q.id, question: q.question, answer: q.answer ?? undefined });
+  return { asked: (r?.asked ?? []).map(shape), inbox: (r?.inbox ?? []).map(shape) } as SwapQuestions;
+});
+export const askMatchQuestion = (groupId: ID, question: string) =>
+  wrap(async () => { must(await supabase.rpc('ask_match_question', { group_id: groupId, question })); });
+export const answerSwapQuestion = (questionId: ID, answer: string) =>
+  wrap(async () => { must(await supabase.rpc('answer_swap_question', { question_id: questionId, answer })); });
+
 // ---------- saving changes ----------
 type Table = 'members' | 'invites' | 'events' | 'reminders' | 'gift_groups' | 'gift_ideas' | 'gift_claims';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
