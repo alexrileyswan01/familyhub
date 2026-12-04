@@ -39,6 +39,14 @@
   .bought { display:flex; align-items:center; gap:12px; width:100%; min-height:60px; padding:12px 16px; border-radius:18px; border:1.5px solid #E3E5EE; background:#fff; font:700 16px Nunito, sans-serif; color:var(--text); text-align:left; cursor:pointer; margin-bottom:14px; }
   .bought.on { border-color:#2E8F69; background:#E8F6EF; }
   .bought small { display:block; font-weight:400; font-size:13px; color:var(--muted); }
+  .q { padding:10px 0; border-top:1px solid #ECEDF3; }
+  .q:first-of-type { border-top:0; }
+  .q small { display:block; color:var(--muted); margin-top:2px; }
+  .q small.ans { color:var(--text); }
+  textarea { width:100%; min-height:64px; margin:10px 0 8px; padding:12px; border:1.5px solid #E3E5EE; border-radius:14px; font:400 16px Nunito, sans-serif; color:var(--text); resize:vertical; }
+  textarea:focus { outline:none; border-color:var(--gold); }
+  .small-btn { min-height:44px; padding:0 18px; border:0; border-radius:999px; background:var(--gold); color:var(--ink); font:700 15px Nunito, sans-serif; cursor:pointer; }
+  .small-btn:disabled { opacity:.5; }
   .hidden { display:none; }
   .fade { animation: fade .35s cubic-bezier(.22,1,.36,1); }
   @keyframes fade { from { opacity:0; transform: translateY(6px); } to { opacity:1; transform:none; } }
@@ -71,6 +79,18 @@
     <div class="card fade">
       <div class="label" style="margin-bottom:6px">Their wishlist</div>
       <div id="wishes"></div>
+    </div>
+    <div class="card fade hidden" id="inboxCard">
+      <div class="label">Questions for you 🎁</div>
+      <p class="muted" style="margin:4px 0 0">Someone who's buying for you asked. Answering helps them pick!</p>
+      <div id="inbox"></div>
+    </div>
+    <div class="card fade">
+      <div class="label" id="askTitle">Ask a secret question</div>
+      <p class="muted" style="margin:4px 0 0">They'll see the question, but not who asked.</p>
+      <div id="asked"></div>
+      <textarea id="askText" maxlength="200" placeholder="What size are you?" aria-label="Your question"></textarea>
+      <button class="small-btn" id="askBtn">Ask secretly</button>
     </div>
     <button class="bought" id="bought" aria-pressed="false"></button>
     <p class="muted" style="text-align:center">You can open this link again anytime. Keep it secret!</p>
@@ -139,6 +159,47 @@
         body: JSON.stringify({ token: token, bought: isBought })
       }).then(function (r) { if (!r.ok) throw new Error(); return r.json(); }).then(function (ok) { if (!ok) throw new Error(); })
         .catch(function () { isBought = !isBought; paintBought(); alert('Couldn\'t save that. Check your internet and try again.'); });
+    };
+    var rpc = function (name, body) {
+      return fetch(SUPABASE_URL + '/rest/v1/rpc/' + name, {
+        method: 'POST',
+        headers: { 'apikey': KEY, 'Authorization': 'Bearer ' + KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j && j.message ? j.message : 'Something went wrong'); return j; }); });
+    };
+    $('askTitle').textContent = 'Ask ' + String(m.receiver).split(' ')[0] + ' a secret question';
+    var paintQA = function (qa) {
+      var asked = qa.asked || [], inbox = qa.inbox || [];
+      $('asked').innerHTML = asked.map(function (q) {
+        return '<div class="q">“' + esc(q.question) + '”' + (q.answer ? '<small class="ans">↳ ' + esc(q.answer) + '</small>' : '<small>Waiting for an answer…</small>') + '</div>';
+      }).join('');
+      $('inboxCard').classList.toggle('hidden', inbox.length === 0);
+      $('inbox').innerHTML = inbox.map(function (q) {
+        return '<div class="q">“' + esc(q.question) + '”' +
+          '<textarea data-q="' + esc(q.id) + '" maxlength="300" aria-label="Your answer" placeholder="Your answer">' + esc(q.answer || '') + '</textarea>' +
+          '<button class="small-btn" data-save="' + esc(q.id) + '">' + (q.answer ? 'Update answer' : 'Send answer') + '</button></div>';
+      }).join('');
+      Array.prototype.forEach.call(document.querySelectorAll('[data-save]'), function (b) {
+        b.onclick = function () {
+          var id = b.getAttribute('data-save');
+          var box = document.querySelector('textarea[data-q="' + id + '"]');
+          if (!box.value.trim()) return;
+          b.disabled = true;
+          rpc('answer_question_by_link', { token: token, question_id: id, answer: box.value.trim() })
+            .then(function () { b.textContent = 'Sent ✓'; setTimeout(reloadQA, 800); })
+            .catch(function (e) { b.disabled = false; alert(e.message); });
+        };
+      });
+    };
+    var reloadQA = function () { rpc('reveal_match', { token: token }).then(function (x) { if (x) paintQA(x); }).catch(function () {}); };
+    paintQA(m);
+    $('askBtn').onclick = function () {
+      var q = $('askText').value.trim();
+      if (!q) return;
+      $('askBtn').disabled = true;
+      rpc('ask_question_by_link', { token: token, question: q })
+        .then(function () { $('askText').value = ''; $('askBtn').disabled = false; reloadQA(); })
+        .catch(function (e) { $('askBtn').disabled = false; alert(e.message); });
     };
     show('closed');
     $('open').onclick = function () { show('opened'); };
