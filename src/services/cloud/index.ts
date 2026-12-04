@@ -1,0 +1,157 @@
+import { supabase } from './client';
+import {
+  assignmentFromRow, eventFromRow, familyFromRow, groupFromRow, ideaFromRow, inviteFromRow, memberFromRow, reminderFromRow,
+} from './mappers';
+import type {
+  FamilyEvent, FamilyInvite, FamilySpace, GiftAssignment, GiftIdea, GiftingGroup, ID, ReminderItem, User,
+} from '@/types/models';
+
+/**
+ * Everything the app says to Supabase goes through here. The store keeps a copy on the phone and
+ * calls these to save changes; fetchSnapshot + subscribe bring everyone else's changes in.
+ */
+
+export type CloudResult<T = undefined> = { ok: true; data: T } | { ok: false; error: string };
+
+const friendly = (e: unknown): string => {
+  const msg = (e as { message?: string })?.message ?? String(e);
+  if (/network|fetch|Failed to fetch|timed out/i.test(msg)) return 'You seem to be offline. We’ll catch up when you’re back.';
+  if (/not.?authorized|email_address_not_authorized/i.test(msg)) return 'FamilyHub can’t email that address yet. Until family email is switched on, only the app owner’s email works.';
+  if (/rate limit|too many/i.test(msg)) return 'Too many codes sent recently. Wait a bit, then try again.';
+  if (/expired|invalid.*(otp|token)|token.*invalid/i.test(msg)) return 'That code didn’t work or has expired. Ask for a new one.';
+  return msg;
+};
+const wrap = async <T>(fn: () => Promise<T>): Promise<CloudResult<T>> => {
+  try { return { ok: true, data: await fn() }; } catch (e) { return { ok: false, error: friendly(e) }; }
+};
+// The database isn't code-generated into types yet, so rows come back loosely typed; the mappers give them shape.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const must = (r: { data: any; error: unknown }): any => { if (r.error) throw r.error; return r.data; };
+
+// ---------- sign-in ----------
+export const cloudAuth = {
+  /** Emails a 6-digit code. New emails get an account automatically. */
+  requestCode: (email: string) => wrap(async () => {
+    must(await supabase.auth.signInWithOtp({ email: email.trim().toLowerCase(), options: { shouldCreateUser: true } }));
+  }),
+  verifyCode: (email: string, code: string) => wrap(async () => {
+    const data = must(await supabase.auth.verifyOtp({ email: email.trim().toLowerCase(), token: code.trim(), type: 'email' }));
+    if (!data.user) throw new Error('That code didn’t work or has expired. Ask for a new one.');
+    return { userId: data.user.id, email: data.user.email ?? email };
+  }),
+  currentUser: async () => (await supabase.auth.getSession()).data.session?.user ?? null,
+  signOut: () => wrap(async () => { must(await supabase.auth.signOut()); }),
+};
+
+// ---------- family snapshot ----------
+export interface Snapshot {
+  family: FamilySpace;
+  meId: ID;
+  users: Record<ID, User>;
+  invites: FamilyInvite[];
+  events: FamilyEvent[];
+  reminders: ReminderItem[];
+  groups: GiftingGroup[];
+  ideas: GiftIdea[];
+  assignments: GiftAssignment[];
+}
+
+const PHOTO_URL_SECONDS = 60 * 60 * 24 * 7;
+
+/** Loads the signed-in person's family (or null if they haven't made or joined one yet). */
+export const fetchSnapshot = () => wrap<Snapshot | null>(async () => {
+  const user = await cloudAuth.currentUser();
+  if (!user) throw new Error('Signed out');
+  const mine = must(await supabase.from('members').select('id, family_id').eq('user_id', user.id).limit(1));
+  if (!mine.length) return null;
+  const fam = mine[0].family_id as string;
+
+  const [family, members, invites, events, reminders, groups, ideas, claims, assignments] = await Promise.all([
+    supabase.from('families').select('*').eq('id', fam).single(),
+    supabase.from('members').select('*').eq('family_id', fam).order('created_at'),
+    supabase.from('invites').select('*').eq('family_id', fam).order('created_at', { ascending: false }).limit(20),
+    supabase.from('events').select('*').eq('family_id', fam).order('starts_at'),
+    supabase.from('reminders').select('*').eq('family_id', fam),
+    supabase.from('gift_groups').select('*').eq('family_id', fam),
+    supabase.from('gift_ideas').select('*').eq('family_id', fam).order('created_at', { ascending: false }),
+    supabase.from('gift_claims').select('*').eq('family_id', fam), // the database hides claims on your own gifts
+    supabase.from('gift_assignments').select('*').eq('family_id', fam), // only your own draw comes back
+  ]);
+  const memberRows = must(members);
+
+  // Profile photos are private; signed links let the family's phones show them for a week.
+  const paths = memberRows.map((m) => m.photo_path).filter(Boolean) as string[];
+  const urls: Record<string, string> = {};
+  if (paths.length) {
+    const signed = await supabase.storage.from('avatars').createSignedUrls(paths, PHOTO_URL_SECONDS);
+    for (const s of signed.data ?? []) if (s.path && s.signedUrl) urls[s.path] = s.signedUrl;
+  }
+
+  const users = Object.fromEntries(memberRows.map((m) => [m.id, memberFromRow(m, m.photo_path ? urls[m.photo_path] : undefined)]));
+  const claimByIdea = Object.fromEntries(must(claims).map((c) => [c.idea_id, c]));
+  return {
+    family: familyFromRow(must(family), memberRows.map((m) => m.id)),
+    meId: mine[0].id,
+    users,
+    invites: must(invites).map(inviteFromRow),
+    events: must(events).map(eventFromRow),
+    reminders: must(reminders).map(reminderFromRow),
+    groups: must(groups).map(groupFromRow),
+    ideas: must(ideas).map((i) => ideaFromRow(i, claimByIdea[i.id])),
+    assignments: must(assignments).map(assignmentFromRow),
+  };
+});
+
+export const createFamily = (familyName: string, myName: string, emoji?: string) =>
+  wrap(async () => must(await supabase.rpc('create_family', { family_name: familyName, my_name: myName, my_emoji: emoji ?? '🙂' })) as string);
+
+export const joinFamily = (code: string, myName: string) =>
+  wrap(async () => must(await supabase.rpc('join_family', { code: code.trim().toUpperCase(), my_name: myName })) as string);
+
+export const drawExchange = (groupId: ID) =>
+  wrap(async () => must(await supabase.rpc('draw_exchange', { group_id: groupId })) as number);
+
+// ---------- saving changes ----------
+type Table = 'members' | 'invites' | 'events' | 'reminders' | 'gift_groups' | 'gift_ideas' | 'gift_claims';
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Row = Record<string, any>;
+
+export const cloudWrite = {
+  insert: (table: Table, row: Row) => wrap(async () => { must(await supabase.from(table).insert(row)); }),
+  update: (table: Table, id: ID, row: Row, key = 'id') => wrap(async () => {
+    if (Object.keys(row).length) must(await supabase.from(table).update(row).eq(key, id));
+  }),
+  remove: (table: Table, id: ID, key = 'id') => wrap(async () => { must(await supabase.from(table).delete().eq(key, id)); }),
+};
+
+/** Uploads a photo picked on this phone and returns its storage path plus a link to show it. */
+export const uploadPhoto = (familyId: ID, memberId: ID, localUri: string) => wrap(async () => {
+  const path = `${familyId}/${memberId}.jpg`;
+  // Supabase's recommended Expo approach: read the picked file into bytes and upload those.
+  const bytes = await fetch(localUri).then((r) => r.arrayBuffer());
+  must(await supabase.storage.from('avatars').upload(path, bytes, { contentType: 'image/jpeg', upsert: true }));
+  must(await supabase.rpc('set_member_photo', { member_id: memberId, photo: path }));
+  const signed = must(await supabase.storage.from('avatars').createSignedUrl(path, PHOTO_URL_SECONDS));
+  return { path, url: `${signed.signedUrl}&v=${Date.now()}` }; // &v= busts the image cache after a change
+});
+
+export const removePhoto = (familyId: ID, memberId: ID) => wrap(async () => {
+  await supabase.storage.from('avatars').remove([`${familyId}/${memberId}.jpg`]);
+  must(await supabase.rpc('set_member_photo', { member_id: memberId, photo: null }));
+});
+
+// ---------- live updates ----------
+/** Calls onChange (debounced) whenever anything in this family changes on any phone. */
+export const subscribeToFamily = (familyId: ID, onChange: () => void) => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const poke = () => { clearTimeout(timer); timer = setTimeout(onChange, 400); };
+  const channel = supabase.channel(`family-${familyId}`);
+  for (const table of ['members', 'events', 'reminders', 'gift_groups', 'gift_ideas', 'gift_claims']) {
+    // Deletes can't be filtered by family, so listen to them unfiltered (the refetch is family-scoped anyway).
+    channel.on('postgres_changes', { event: 'INSERT', schema: 'public', table, filter: `family_id=eq.${familyId}` }, poke);
+    channel.on('postgres_changes', { event: 'UPDATE', schema: 'public', table, filter: `family_id=eq.${familyId}` }, poke);
+    channel.on('postgres_changes', { event: 'DELETE', schema: 'public', table }, poke);
+  }
+  channel.subscribe();
+  return () => { clearTimeout(timer); supabase.removeChannel(channel); };
+};

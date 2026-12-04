@@ -1,5 +1,13 @@
-export const makeId = (prefix = 'id'): string =>
-  `${prefix}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+/**
+ * A random UUID (version 4). The shared database requires this format, and making the id on the
+ * phone lets a new item show up instantly before Supabase has confirmed it.
+ * The prefix argument is kept so older call sites still read clearly; it isn't part of the id.
+ */
+export const makeId = (_prefix = 'id'): string =>
+  'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
+  });
 
 // No 0/O/1/I so codes are easy to read aloud to Grandma over the phone.
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';

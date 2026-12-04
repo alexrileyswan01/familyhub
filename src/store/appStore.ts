@@ -1,7 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { toast } from '@/components/Toast';
 import { buildSampleFamily } from '@/data/seed';
+import * as cloud from '@/services/cloud';
+import {
+  eventToRow, groupToRow, ideaToRow, inviteToRow, memberToRow, reminderToRow,
+} from '@/services/cloud/mappers';
 import type {
   ChatMessage, ConnectedRetailerAccount, FamilyEvent, FamilyInvite, FamilyRole, FamilySpace,
   GameSession, GiftAssignment, GiftIdea, GiftingGroup, ID, InviteChannel, ReminderItem, User,
@@ -11,10 +16,15 @@ import { avatarPalette, ThemePreference } from '@/theme';
 
 type Draft<T> = Omit<T, 'id' | 'familyId' | 'createdBy' | 'createdAt' | 'addedById'>;
 
+/** demo = the sample family, only on this phone. cloud = a real family shared through Supabase. */
+export type DataMode = 'demo' | 'cloud';
+
 interface AppState {
   // auth
   currentUserId: ID | null;
   hydrated: boolean;
+  mode: DataMode | null;
+  syncing: boolean;
   // family
   users: Record<ID, User>;
   family: FamilySpace | null;
@@ -35,6 +45,14 @@ interface AppState {
 
   // ---- actions ----
   signIn: (user: Pick<User, 'name' | 'email'>) => void;
+  /** After the emailed code checks out: remember the account, then load (or set up) their family. */
+  startCloudSession: (account: { userId: string; email: string }) => Promise<void>;
+  /** Pull the latest family data from Supabase. Safe to call any time; does nothing in demo mode. */
+  refreshFromCloud: () => Promise<void>;
+  applySnapshot: (snap: cloud.Snapshot) => void;
+  createFamilyCloud: (familyName: string, myName: string) => Promise<string | null>;
+  joinFamilyCloud: (code: string, myName: string) => Promise<string | null>;
+  setMemberPhoto: (memberId: ID, localUri: string | undefined) => Promise<void>;
   signOut: () => void;
   loadSampleFamily: () => void;
   resetAll: () => void;
@@ -79,7 +97,16 @@ interface AppState {
 
 const empty = {
   currentUserId: null, users: {}, family: null, invites: [], events: [], reminders: [], groups: [],
-  ideas: [], assignments: [], accounts: [], messages: [], sessions: [],
+  ideas: [], assignments: [], accounts: [], messages: [], sessions: [], mode: null as DataMode | null,
+};
+
+/** Send a change to Supabase. If it fails, say so and reload, so the phone never drifts from the family copy. */
+const save = (p: Promise<cloud.CloudResult<unknown>>) => {
+  p.then((r) => {
+    if (r.ok) return;
+    toast(`Couldn’t save that: ${r.error}`, 'warn');
+    useAppStore.getState().refreshFromCloud();
+  });
 };
 
 export const useAppStore = create<AppState>()(
@@ -87,11 +114,79 @@ export const useAppStore = create<AppState>()(
     (set, get) => {
       const me = () => get().currentUserId ?? 'anonymous';
       const famId = () => get().family?.id ?? 'local';
+      const isCloud = () => get().mode === 'cloud' && Boolean(get().family);
 
       return {
         ...empty,
         hydrated: false,
+        syncing: false,
         themeByUser: {},
+
+        startCloudSession: async ({ userId, email }) => {
+          // Until they make or join a family, the account stands in as a placeholder member.
+          const placeholder = `auth:${userId}`;
+          const name = email.split('@')[0].replace(/[._-]+/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
+          set({
+            ...empty, mode: 'cloud', currentUserId: placeholder,
+            users: { [placeholder]: { id: placeholder, name, email, avatarEmoji: '🙂', avatarColor: avatarPalette[0], role: 'admin' } },
+          });
+          await get().refreshFromCloud();
+        },
+
+        refreshFromCloud: async () => {
+          if (get().mode !== 'cloud') return;
+          set({ syncing: true });
+          const r = await cloud.fetchSnapshot();
+          set({ syncing: false });
+          if (!r.ok) {
+            if (r.error === 'Signed out') set({ ...empty }); // their sign-in expired: back to the start screen
+            return; // offline: keep showing what's on the phone
+          }
+          if (r.data) get().applySnapshot(r.data);
+        },
+
+        applySnapshot: (snap) => set((s) => {
+          // Keep what only lives on this phone: calendar/notification links and which draws you've peeked at.
+          const deviceCal = Object.fromEntries(s.events.map((e) => [e.id, e.deviceCalendarEventId]));
+          const notif = Object.fromEntries(s.reminders.map((r) => [r.id, r.notificationId]));
+          const seen = new Set(s.assignments.filter((a) => a.revealed).map((a) => a.id));
+          const placeholder = s.currentUserId?.startsWith('auth:') ? s.currentUserId : null;
+          return {
+            family: snap.family, users: snap.users, currentUserId: snap.meId, invites: snap.invites,
+            events: snap.events.map((e) => ({ ...e, deviceCalendarEventId: deviceCal[e.id] })),
+            reminders: snap.reminders.map((r) => ({ ...r, notificationId: notif[r.id] })),
+            groups: snap.groups, ideas: snap.ideas,
+            assignments: snap.assignments.map((a) => ({ ...a, revealed: a.revealed || seen.has(a.id) })),
+            // carry the appearance choice over from the placeholder account to the real member
+            themeByUser: placeholder && s.themeByUser[placeholder] ? { ...s.themeByUser, [snap.meId]: s.themeByUser[placeholder] } : s.themeByUser,
+          };
+        }),
+
+        createFamilyCloud: async (familyName, myName) => {
+          const r = await cloud.createFamily(familyName, myName);
+          if (!r.ok) return r.error;
+          await get().refreshFromCloud();
+          return null;
+        },
+        joinFamilyCloud: async (code, myName) => {
+          const r = await cloud.joinFamily(code, myName);
+          if (!r.ok) return r.error;
+          await get().refreshFromCloud();
+          return null;
+        },
+
+        setMemberPhoto: async (memberId, localUri) => {
+          const fam = get().family;
+          // Show the new photo straight away; in a shared family, upload it for everyone else too.
+          set((s) => ({ users: { ...s.users, [memberId]: { ...s.users[memberId], photoUri: localUri } } }));
+          if (!isCloud() || !fam) return;
+          const r = localUri ? await cloud.uploadPhoto(fam.id, memberId, localUri) : await cloud.removePhoto(fam.id, memberId);
+          if (!r.ok) { toast(`Couldn’t save the photo: ${r.error}`, 'warn'); return; }
+          if (r.data && 'url' in r.data) {
+            const url = r.data.url;
+            set((s) => ({ users: { ...s.users, [memberId]: { ...s.users[memberId], photoUri: url } } }));
+          }
+        },
 
         signIn: ({ name, email }) => {
           const existing = Object.values(get().users).find((u) => email && u.email === email);
@@ -100,15 +195,21 @@ export const useAppStore = create<AppState>()(
           const user: User = { id, name, email, avatarEmoji: '😊', avatarColor: avatarPalette[0], role: 'admin' };
           set((s) => ({ users: { ...s.users, [id]: user }, currentUserId: id }));
         },
-        signOut: () => set({ currentUserId: null }),
+        signOut: () => {
+          if (get().mode === 'cloud') {
+            cloud.cloudAuth.signOut();
+            set({ ...empty }); // the family's data stays safe in Supabase; clear this phone's copy
+          } else set({ currentUserId: null });
+        },
 
         loadSampleFamily: () => {
+          if (get().mode === 'cloud') cloud.cloudAuth.signOut(); // keep the demo and a real family apart
           const seed = buildSampleFamily();
           set({
             ...empty,
             users: Object.fromEntries(seed.users.map((u) => [u.id, u])),
             family: seed.family, events: seed.events, reminders: seed.reminders, groups: seed.groups,
-            ideas: seed.ideas, accounts: seed.accounts, currentUserId: seed.currentUserId,
+            ideas: seed.ideas, accounts: seed.accounts, currentUserId: seed.currentUserId, mode: 'demo',
           });
         },
         resetAll: () => set({ ...empty }),
@@ -135,61 +236,105 @@ export const useAppStore = create<AppState>()(
             users: { ...s.users, [id]: { ...m, id, avatarColor: color } },
             family: s.family ? { ...s.family, memberIds: [...s.family.memberIds, id] } : s.family,
           }));
+          if (isCloud()) save(cloud.cloudWrite.insert('members', { id, family_id: famId(), ...memberToRow({ ...m, avatarColor: color }) }));
           return id;
         },
-        updateMember: (id, patch) => set((s) => ({ users: { ...s.users, [id]: { ...s.users[id], ...patch } } })),
+        updateMember: (id, patch) => {
+          set((s) => ({ users: { ...s.users, [id]: { ...s.users[id], ...patch } } }));
+          if (isCloud()) save(cloud.cloudWrite.update('members', id, memberToRow(patch)));
+        },
         createInvite: (channel, role, sentTo) => {
           const invite: FamilyInvite = {
             id: makeId('inv'), familyId: famId(), code: makeInviteCode(), channel, role, sentTo,
             createdAt: nowISO(), expiresAt: new Date(Date.now() + 7 * 864e5).toISOString(), status: 'pending',
           };
           set((s) => ({ invites: [invite, ...s.invites] }));
+          if (isCloud()) save(cloud.cloudWrite.insert('invites', inviteToRow(invite, me())));
           return invite;
         },
 
         addEvent: (e) => {
           const event: FamilyEvent = { ...e, id: makeId('evt'), familyId: famId(), createdBy: me() };
           set((s) => ({ events: [...s.events, event] }));
+          if (isCloud()) save(cloud.cloudWrite.insert('events', eventToRow(event)));
           return event;
         },
-        updateEvent: (id, patch) => set((s) => ({ events: s.events.map((e) => (e.id === id ? { ...e, ...patch } : e)) })),
-        deleteEvent: (id) => set((s) => ({ events: s.events.filter((e) => e.id !== id) })),
+        updateEvent: (id, patch) => {
+          set((s) => ({ events: s.events.map((e) => (e.id === id ? { ...e, ...patch } : e)) }));
+          if (isCloud()) save(cloud.cloudWrite.update('events', id, eventToRow(patch)));
+        },
+        deleteEvent: (id) => {
+          set((s) => ({ events: s.events.filter((e) => e.id !== id) }));
+          if (isCloud()) save(cloud.cloudWrite.remove('events', id));
+        },
 
         addReminder: (r) => {
           const reminder: ReminderItem = { ...r, id: makeId('rem'), familyId: famId(), createdBy: me() };
           set((s) => ({ reminders: [...s.reminders, reminder] }));
+          if (isCloud()) save(cloud.cloudWrite.insert('reminders', reminderToRow(reminder)));
           return reminder;
         },
-        updateReminder: (id, patch) => set((s) => ({ reminders: s.reminders.map((r) => (r.id === id ? { ...r, ...patch } : r)) })),
-        toggleReminder: (id) => set((s) => ({ reminders: s.reminders.map((r) => (r.id === id ? { ...r, completed: !r.completed } : r)) })),
-        deleteReminder: (id) => set((s) => ({ reminders: s.reminders.filter((r) => r.id !== id) })),
+        updateReminder: (id, patch) => {
+          set((s) => ({ reminders: s.reminders.map((r) => (r.id === id ? { ...r, ...patch } : r)) }));
+          if (isCloud()) save(cloud.cloudWrite.update('reminders', id, reminderToRow(patch)));
+        },
+        toggleReminder: (id) => {
+          const next = !get().reminders.find((r) => r.id === id)?.completed;
+          set((s) => ({ reminders: s.reminders.map((r) => (r.id === id ? { ...r, completed: next } : r)) }));
+          if (isCloud()) save(cloud.cloudWrite.update('reminders', id, reminderToRow({ completed: next })));
+        },
+        deleteReminder: (id) => {
+          set((s) => ({ reminders: s.reminders.filter((r) => r.id !== id) }));
+          if (isCloud()) save(cloud.cloudWrite.remove('reminders', id));
+        },
 
         addGroup: (g) => {
           const group: GiftingGroup = { ...g, id: makeId('grp'), familyId: famId(), createdBy: me() };
           set((s) => ({ groups: [...s.groups, group] }));
+          if (isCloud()) save(cloud.cloudWrite.insert('gift_groups', groupToRow(group)));
           return group;
         },
-        updateGroup: (id, patch) => set((s) => ({ groups: s.groups.map((g) => (g.id === id ? { ...g, ...patch } : g)) })),
-        deleteGroup: (id) => set((s) => ({
-          groups: s.groups.filter((g) => g.id !== id),
-          ideas: s.ideas.filter((i) => i.groupId !== id),
-          assignments: s.assignments.filter((a) => a.groupId !== id),
-        })),
+        updateGroup: (id, patch) => {
+          set((s) => ({ groups: s.groups.map((g) => (g.id === id ? { ...g, ...patch } : g)) }));
+          if (isCloud()) save(cloud.cloudWrite.update('gift_groups', id, groupToRow(patch)));
+        },
+        deleteGroup: (id) => {
+          set((s) => ({
+            groups: s.groups.filter((g) => g.id !== id),
+            ideas: s.ideas.filter((i) => i.groupId !== id),
+            assignments: s.assignments.filter((a) => a.groupId !== id),
+          }));
+          if (isCloud()) save(cloud.cloudWrite.remove('gift_groups', id));
+        },
         addIdea: (i) => {
           const idea: GiftIdea = { ...i, id: makeId('idea'), addedById: me(), createdAt: nowISO() };
           set((s) => ({ ideas: [idea, ...s.ideas] }));
+          if (isCloud()) save(cloud.cloudWrite.insert('gift_ideas', ideaToRow(idea, famId())));
           return idea;
         },
-        updateIdea: (id, patch) => set((s) => ({ ideas: s.ideas.map((i) => (i.id === id ? { ...i, ...patch } : i)) })),
-        deleteIdea: (id) => set((s) => ({ ideas: s.ideas.filter((i) => i.id !== id) })),
-        toggleClaim: (id) => set((s) => ({
-          ideas: s.ideas.map((i) => {
-            if (i.id !== id) return i;
-            if (i.claimedById === me()) return { ...i, claimedById: undefined, purchased: false };
-            if (i.claimedById) return i; // claimed by someone else
-            return { ...i, claimedById: me() };
-          }),
-        })),
+        updateIdea: (id, patch) => {
+          set((s) => ({ ideas: s.ideas.map((i) => (i.id === id ? { ...i, ...patch } : i)) }));
+          if (!isCloud()) return;
+          save(cloud.cloudWrite.update('gift_ideas', id, ideaToRow(patch)));
+          // "bought it" lives with the claim, which the recipient can't see
+          if ('purchased' in patch) save(cloud.cloudWrite.update('gift_claims', id, { purchased: Boolean(patch.purchased), updated_at: nowISO() }, 'idea_id'));
+        },
+        deleteIdea: (id) => {
+          set((s) => ({ ideas: s.ideas.filter((i) => i.id !== id) }));
+          if (isCloud()) save(cloud.cloudWrite.remove('gift_ideas', id));
+        },
+        toggleClaim: (id) => {
+          const idea = get().ideas.find((i) => i.id === id);
+          if (!idea || (idea.claimedById && idea.claimedById !== me())) return; // claimed by someone else
+          const unclaim = idea.claimedById === me();
+          set((s) => ({
+            ideas: s.ideas.map((i) => (i.id !== id ? i : unclaim ? { ...i, claimedById: undefined, purchased: false } : { ...i, claimedById: me() })),
+          }));
+          if (!isCloud()) return;
+          save(unclaim
+            ? cloud.cloudWrite.remove('gift_claims', id, 'idea_id')
+            : cloud.cloudWrite.insert('gift_claims', { idea_id: id, family_id: famId(), claimed_by: me() }));
+        },
 
         setAssignments: (groupId, pairs) => set((s) => ({
           assignments: [
@@ -199,10 +344,14 @@ export const useAppStore = create<AppState>()(
           groups: s.groups.map((g) => (g.id === groupId && g.exchange ? { ...g, exchange: { ...g.exchange, drawnAt: nowISO() } } : g)),
         })),
         revealAssignment: (id) => set((s) => ({ assignments: s.assignments.map((a) => (a.id === id ? { ...a, revealed: true } : a)) })),
-        clearAssignments: (groupId) => set((s) => ({
-          assignments: s.assignments.filter((a) => a.groupId !== groupId),
-          groups: s.groups.map((g) => (g.id === groupId && g.exchange ? { ...g, exchange: { ...g.exchange, drawnAt: undefined } } : g)),
-        })),
+        clearAssignments: (groupId) => {
+          set((s) => ({
+            assignments: s.assignments.filter((a) => a.groupId !== groupId),
+            groups: s.groups.map((g) => (g.id === groupId && g.exchange ? { ...g, exchange: { ...g.exchange, drawnAt: undefined } } : g)),
+          }));
+          // In a shared family the next spin redraws on the server, replacing everyone's matches.
+          if (isCloud()) save(cloud.cloudWrite.update('gift_groups', groupId, { exchange_drawn_at: null }));
+        },
 
         upsertAccount: (a) => set((s) => ({ accounts: [...s.accounts.filter((x) => x.id !== a.id), a] })),
         removeAccount: (id) => set((s) => ({ accounts: s.accounts.filter((a) => a.id !== id) })),
@@ -223,7 +372,7 @@ export const useAppStore = create<AppState>()(
     {
       name: 'familyhub-v1',
       storage: createJSONStorage(() => AsyncStorage),
-      partialize: ({ hydrated, ...rest }) => rest,
+      partialize: ({ hydrated, syncing, ...rest }) => rest,
       onRehydrateStorage: () => () => useAppStore.setState({ hydrated: true }),
     },
   ),
