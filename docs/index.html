@@ -80,6 +80,10 @@
       <div class="label" style="margin-bottom:6px">Their wishlist</div>
       <div id="wishes"></div>
     </div>
+    <div class="card fade hidden" id="santaCard" style="border:1.5px solid var(--gold)">
+      <div class="label">Who's my Secret Santa? 🎅</div>
+      <div id="santa"></div>
+    </div>
     <div class="card fade hidden" id="inboxCard">
       <div class="label">Questions for you 🎁</div>
       <p class="muted" style="margin:4px 0 0">Someone who's buying for you asked. Answering helps them pick!</p>
@@ -210,6 +214,24 @@
         .then(function () { $('askText').value = ''; $('askBtn').disabled = false; reloadQA(); })
         .catch(function (e) { $('askBtn').disabled = false; alert(e.message); });
     };
+    var dayLabel = function (iso) { var p = String(iso).split('-'); return new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }); };
+    var paintSanta = function (st) {
+      $('santaCard').classList.toggle('hidden', !(st && st.enabled));
+      if (!st || !st.enabled) return;
+      if (st.name) {
+        $('santa').innerHTML = '<div style="text-align:center;padding:12px 0"><div style="font-size:44px">' + esc(st.emoji || '🎁') + '</div>' +
+          '<div class="who" style="font-size:28px">' + esc(st.name) + '</div><div class="muted">is buying for you!</div></div>';
+      } else if (st.available) {
+        $('santa').innerHTML = '<p class="muted" style="margin:4px 0 12px">You can see who\'s buying for you now, or keep it a surprise.</p><button class="small-btn" id="santaBtn">Show me</button>';
+        $('santaBtn').onclick = function () {
+          $('santaBtn').disabled = true;
+          rpc('my_secret_santa_by_link', { token: token, reveal: true }).then(paintSanta).catch(function (e) { $('santaBtn').disabled = false; alert(e.message); });
+        };
+      } else {
+        $('santa').innerHTML = '<p class="muted" style="margin:4px 0 0">Opens ' + esc(dayLabel(st.opens_on)) + '. You\'ll get to choose whether to look.</p>';
+      }
+    };
+    rpc('my_secret_santa_by_link', { token: token, reveal: false }).then(paintSanta).catch(function () {});
     show('closed');
     $('open').onclick = function () { show('opened'); };
   }).catch(function () {
