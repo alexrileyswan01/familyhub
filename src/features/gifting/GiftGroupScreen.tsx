@@ -1,7 +1,8 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { Alert, Text, View } from 'react-native';
-import { AvatarStack, Button, Card, EmptyState, Screen, SectionHeader } from '@/components/ui';
+import { Ionicons } from '@expo/vector-icons';
+import { AvatarStack, Button, Card, EmptyState, IconBadge, Screen, SectionHeader } from '@/components/ui';
 import { relativeDay } from '@/features/calendar-reminders/agenda';
 import { useAppStore, useCurrentUser, useFamilyMembers } from '@/store/appStore';
 import { colors, spacing, type } from '@/theme';
@@ -31,21 +32,30 @@ export default function GiftGroupScreen() {
   return (
     <Screen edges={[]}>
       <Stack.Screen options={{ title: group.name }} />
-      <Card style={{ backgroundColor: colors.surfaceAlt }}>
-        <Text style={{ fontSize: 40 }}>{group.emoji}</Text>
-        <Text style={type.title}>{group.name}</Text>
-        <Text style={[type.small, { marginTop: 4 }]}>
-          {[group.date && relativeDay(group.date), group.budgetCap && `$${group.budgetCap} budget`, recipients.length > 0 && `for ${recipients.map((r) => r.name).join(' & ')}`].filter(Boolean).join(' · ')}
-        </Text>
+      <Card>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+          <IconBadge emoji={group.emoji} color={colors.plum} size={56} />
+          <View style={{ flex: 1 }}>
+            <Text style={type.h2} numberOfLines={2}>{group.name}</Text>
+            <Text style={[type.small, { marginTop: 2 }]}>
+              {[group.date && relativeDay(group.date), group.budgetCap && `$${group.budgetCap} limit`, recipients.length > 0 && `for ${recipients.map((r) => r.name).join(' & ')}`].filter(Boolean).join(' · ') || 'Plan a gift together'}
+            </Text>
+          </View>
+        </View>
         <View style={{ marginTop: spacing.md }}><AvatarStack users={members.filter((m) => group.memberIds.includes(m.id))} /></View>
       </Card>
 
       {group.exchange && (
         <Card style={{ backgroundColor: colors.primary }} onPress={() => router.push(`/shuffle/${group.id}`)}>
-          <Text style={[type.h2, { color: colors.onPrimary }]}>🎡 Gift Exchange Shuffle</Text>
-          <Text style={{ color: colors.onPrimary, marginTop: 4 }}>
-            {group.exchange.drawnAt ? 'Names are drawn. Tap to privately see who you got.' : 'Set the rules and spin the wheel to draw names.'}
-          </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+            <View style={{ flex: 1 }}>
+              <Text style={[type.label, { color: colors.onPrimary }]}>Open gift swap</Text>
+              <Text style={[type.small, { color: colors.onPrimary, marginTop: 2 }]}>
+                {group.exchange.drawnAt ? 'Names are drawn. Peek privately at who you got.' : 'Set the rules and draw names.'}
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color={colors.onPrimary} />
+          </View>
         </Card>
       )}
 

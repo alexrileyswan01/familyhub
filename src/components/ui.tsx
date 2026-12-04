@@ -129,7 +129,8 @@ export function Button({ label, onPress, variant = 'primary', icon, loading, dis
     primary: { bg: colors.primary, fg: colors.onPrimary, border: colors.primary },
     secondary: { bg: colors.surface, fg: colors.text, border: colors.border },
     ghost: { bg: 'transparent', fg: colors.primaryDark, border: 'transparent' },
-    danger: { bg: colors.surface, fg: colors.danger, border: colors.border },
+    // destructive actions stay quiet (red text, no box) so they never compete with the main button
+    danger: { bg: 'transparent', fg: colors.danger, border: 'transparent' },
   }[variant];
   // A quick double tap must never do the thing twice (two reminders, two invites…):
   // ignore taps for a moment after one lands, and for as long as an async save is still running.
@@ -405,5 +406,58 @@ export function SkeletonScreen() {
       <Skeleton height={96} rounded={radius.md} />
       <Skeleton height={96} rounded={radius.md} />
     </View>
+  );
+}
+
+// ---------- Small shared pieces (Golden hour fine-tuning) ----------
+/** A tinted circle holding an emoji or an icon: the leading mark on cards and rows. */
+export function IconBadge({ emoji, icon, color = colors.primary, size = 44 }: { emoji?: string; icon?: IconName; color?: string; size?: number }) {
+  return (
+    <View style={{ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: color + '24' }}>
+      {icon ? <Ionicons name={icon} size={size * 0.5} color={color} /> : <Text style={{ fontSize: size * 0.5 }}>{emoji}</Text>}
+    </View>
+  );
+}
+
+/** Full-width segmented control for 2 to 5 short options. Always fits the screen: no sideways scrolling. */
+export function Segmented<T extends string>({ options, value, onChange, style }: {
+  options: { id: T; label: string }[]; value: T; onChange: (id: T) => void; style?: StyleProp<ViewStyle>;
+}) {
+  return (
+    <View accessibilityRole="tablist" style={[{ flexDirection: 'row', padding: 4, gap: 4, borderRadius: 22, borderCurve: 'continuous', backgroundColor: colors.surfaceAlt, marginBottom: spacing.md }, style]}>
+      {options.map((o) => {
+        const on = o.id === value;
+        return (
+          <Pressable key={o.id} onPress={() => { haptics.select(); onChange(o.id); }} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={o.label}
+            style={{ flex: 1, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2, backgroundColor: on ? colors.primary : 'transparent' }}>
+            <Text {...safeLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}
+              style={{ fontFamily: on ? fonts.bodyBold : fonts.semibold, fontSize: 13, color: on ? colors.onPrimary : colors.textMuted }}>{o.label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** Pick one family member: a sideways row of photos with first names (like stories), the chosen one ringed in gold. */
+export function PersonPicker({ people, value, onChange, meId }: { people: User[]; value?: string; onChange: (id: string) => void; meId?: string }) {
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -spacing.lg, marginBottom: spacing.md }}
+      contentContainerStyle={{ paddingHorizontal: spacing.lg, gap: spacing.md }} accessibilityRole="tablist">
+      {people.map((p) => {
+        const on = p.id === value;
+        return (
+          <Pressable key={p.id} onPress={() => { haptics.select(); onChange(p.id); }} accessibilityRole="tab" accessibilityState={{ selected: on }}
+            accessibilityLabel={p.id === meId ? 'My list' : p.name} style={{ alignItems: 'center', width: 64 }}>
+            <View style={{ padding: 2, borderRadius: 32, borderWidth: 2, borderColor: on ? colors.primary : 'transparent' }}>
+              <Avatar user={p} size={52} />
+            </View>
+            <Text {...safeLabel} numberOfLines={1} style={{ marginTop: 4, fontFamily: on ? fonts.bodyBold : fonts.body, fontSize: 12, color: on ? colors.text : colors.textMuted }}>
+              {p.id === meId ? 'Me' : p.name.replace(/^(Grandma|Grandpa|Aunt|Uncle)\s+/, '').split(' ')[0]}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </ScrollView>
   );
 }

@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
-import { AvatarStack, Button, Card, Chip, ChipRow, EmptyState, Field, IconButton, Screen, SectionHeader, Sheet } from '@/components/ui';
+import { AvatarStack, Button, Card, Chip, ChipRow, EmptyState, Field, IconBadge, IconButton, PersonPicker, Screen, SectionHeader, Sheet } from '@/components/ui';
 import { relativeDay } from '@/features/calendar-reminders/agenda';
 import { haptics } from '@/services/haptics';
 import { useAppStore, useCurrentUser, useFamilyMembers } from '@/store/appStore';
@@ -42,12 +42,13 @@ export default function GiftingScreen() {
       ) : groups.map((g, i) => {
         const count = ideas.filter((x) => x.groupId === g.id).length;
         return (
-          <Card key={g.id} index={i} onPress={() => router.push(`/gifting/${g.id}`)}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-              <Text style={{ fontSize: 34 }}>{g.emoji}</Text>
+          // a gift swap opens straight on the swap screen; other groups open their idea board
+          <Card key={g.id} index={i} onPress={() => router.push(g.exchange ? `/shuffle/${g.id}` : `/gifting/${g.id}`)}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+              <IconBadge emoji={g.emoji} color={g.exchange ? colors.primary : colors.plum} size={48} />
               <View style={{ flex: 1 }}>
-                <Text style={type.h2}>{g.name}</Text>
-                <Text style={[type.small, tabular]}>{[g.date && relativeDay(g.date), g.exchange ? (g.exchange.drawnAt ? 'Names drawn ✓' : 'Ready to draw names') : `${count} ideas`, g.budgetCap && `$${g.budgetCap} budget`].filter(Boolean).join(' · ')}</Text>
+                <Text style={type.label} numberOfLines={1}>{g.name}</Text>
+                <Text style={[type.small, tabular]} numberOfLines={1}>{[g.date && relativeDay(g.date), g.exchange ? (g.exchange.drawnAt ? 'Names drawn' : 'Ready to draw names') : `${count} idea${count === 1 ? '' : 's'}`, g.budgetCap && `$${g.budgetCap} limit`].filter(Boolean).join(' · ')}</Text>
               </View>
               <AvatarStack users={members.filter((m) => g.memberIds.includes(m.id))} size={26} />
             </View>
@@ -56,20 +57,20 @@ export default function GiftingScreen() {
       })}
 
       <SectionHeader title="Wishlists" action="+ Add idea" onAction={() => setEditingIdea('new')} />
-      <ChipRow>{members.map((m) => <Chip key={m.id} label={`${m.avatarEmoji} ${m.id === me?.id ? 'Mine' : m.name}`} selected={wishlistFor === m.id} onPress={() => setWishlistFor(m.id)} />)}</ChipRow>
+      <PersonPicker people={members} value={wishlistFor} onChange={setWishlistFor} meId={me?.id} />
       {wishlist.length === 0 ? (
         <EmptyState emoji="📝" title={wishlistFor === me?.id ? 'Your wishlist is empty' : 'Nothing on this list yet'}
           body={wishlistFor === me?.id ? 'Add things you’d love so family can surprise you, without spoiling it.' : 'Add an idea you think they’d love.'}
           actionLabel="Add an idea" onAction={() => setEditingIdea('new')} />
       ) : wishlist.map((idea, i) => <IdeaCard key={idea.id} idea={idea} index={i} onEdit={() => setEditingIdea(idea)} />)}
 
-      {creating && <NewGroupSheet startAsSwap={swapFirst} onClose={() => { setCreating(false); setSwapFirst(false); }} onCreated={(id) => router.push(`/gifting/${id}`)} />}
+      {creating && <NewGroupSheet startAsSwap={swapFirst} onClose={() => { setCreating(false); setSwapFirst(false); }} onCreated={(id, swap) => router.push(swap ? `/shuffle/${id}` : `/gifting/${id}`)} />}
       {editingIdea && <IdeaEditor initial={editingIdea === 'new' ? undefined : editingIdea} defaultForId={wishlistFor} onClose={() => setEditingIdea(null)} />}
     </Screen>
   );
 }
 
-function NewGroupSheet({ onClose, onCreated, startAsSwap }: { onClose: () => void; onCreated: (id: string) => void; startAsSwap?: boolean }) {
+function NewGroupSheet({ onClose, onCreated, startAsSwap }: { onClose: () => void; onCreated: (id: string, swap: boolean) => void; startAsSwap?: boolean }) {
   const members = useFamilyMembers();
   const addGroup = useAppStore((s) => s.addGroup);
   const [name, setName] = useState('');
@@ -89,7 +90,7 @@ function NewGroupSheet({ onClose, onCreated, startAsSwap }: { onClose: () => voi
     });
     haptics.success();
     onClose();
-    onCreated(g.id);
+    onCreated(g.id, isSwap);
   };
 
   return (

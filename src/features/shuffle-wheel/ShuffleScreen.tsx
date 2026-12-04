@@ -4,8 +4,8 @@ import React, { ReactNode, useCallback, useEffect, useRef, useState } from 'reac
 import { Alert, Modal, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Animated, { ZoomIn } from 'react-native-reanimated';
-import { Avatar, Button, Card, Chip, ChipRow, EmptyState, Field, Screen, SectionHeader } from '@/components/ui';
+import Animated, { FadeIn } from 'react-native-reanimated';
+import { Avatar, Button, Card, Chip, ChipRow, EmptyState, Field, Screen, SectionHeader, Sheet } from '@/components/ui';
 import { toast } from '@/components/Toast';
 import { drawExchange, setGiftBought } from '@/services/cloud';
 import { haptics } from '@/services/haptics';
@@ -30,7 +30,7 @@ export default function ShuffleScreen() {
   const users = useAppStore((s) => s.users);
   const group = useAppStore((s) => s.groups.find((g) => g.id === groupId));
   const allAssignments = useAppStore((s) => s.assignments);
-  const { updateGroup, setAssignments, clearAssignments, refreshFromCloud } = useAppStore();
+  const { updateGroup, setAssignments, clearAssignments, refreshFromCloud, deleteGroup } = useAppStore();
   const isCloud = useAppStore((s) => s.mode === 'cloud');
   const [spinKey, setSpinKey] = useState(0);
   const [spinning, setSpinning] = useState(false);
@@ -38,6 +38,7 @@ export default function ShuffleScreen() {
   const [pairPick, setPairPick] = useState<string | null>(null);
   const [revealFor, setRevealFor] = useState<GiftAssignment | null>(null);
   const [sendingLinks, setSendingLinks] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [holding, setHolding] = useState(false); // press-and-hold on the big button shows your match
   const insets = useSafeAreaInsets();
   // White status bar over the navy hero, only while this screen is showing.
@@ -143,13 +144,18 @@ export default function ShuffleScreen() {
     : isCloud ? 'You’re not in this swap.' : 'Pass the phone around: tap your name below to peek.';
   const daysLeft = group.date ? Math.max(0, Math.round((isoToDay(group.date).getTime() - new Date(new Date().toDateString()).getTime()) / 864e5)) : undefined;
   const showWho = () => Alert.alert(`Who’s in (${participants.length})`, participants.map((p) => `${p.avatarEmoji} ${p.name}`).join('\n') || 'Nobody yet.');
-  const more = () => Alert.alert(group.name, undefined, [
-    ...(isCloud && drawn ? [{ text: 'Send match links', onPress: () => setSendingLinks(true) }] : []),
-    ...(drawn ? [{ text: 'Redraw names', style: 'destructive' as const, onPress: () => Alert.alert('Redraw everyone?', 'Everyone will get a new person. Anyone who already peeked will need to look again.', [
-      { text: 'Keep current draw', style: 'cancel' }, { text: 'Redraw', style: 'destructive', onPress: () => clearAssignments(group.id) },
-    ]) }] : []),
-    { text: 'Close', style: 'cancel' as const },
+  const confirmRedraw = () => Alert.alert('Redraw everyone?', 'Everyone will get a new person. Anyone who already peeked will need to look again.', [
+    { text: 'Keep current draw', style: 'cancel' }, { text: 'Redraw', style: 'destructive', onPress: () => clearAssignments(group.id) },
   ]);
+  const confirmDelete = () => Alert.alert('Delete this swap?', 'The draw, questions and ideas in it will be removed for everyone.', [
+    { text: 'Keep it', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => { deleteGroup(group.id); router.back(); } },
+  ]);
+  // the ⋯ menu: a bottom sheet, because Android pop-ups only fit three buttons
+  const menu: { icon: keyof typeof Ionicons.glyphMap; label: string; danger?: boolean; onPress: () => void }[] = [
+    ...(isCloud && drawn ? [{ icon: 'link-outline' as const, label: 'Send match links', onPress: () => setSendingLinks(true) }] : []),
+    ...(drawn ? [{ icon: 'refresh' as const, label: 'Redraw names', danger: true, onPress: confirmRedraw }] : []),
+    { icon: 'trash-outline' as const, label: 'Delete this swap', danger: true, onPress: confirmDelete },
+  ];
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -164,7 +170,7 @@ export default function ShuffleScreen() {
             <Text textBreakStrategy="simple" numberOfLines={1} style={{ flex: 1, textAlign: 'center', marginHorizontal: 10, fontFamily: fonts.semibold, fontSize: 15, color: swapHero.text }}>
               {group.emoji} {group.name}
             </Text>
-            {isOrganizer && drawn ? <GlassButton icon="ellipsis-horizontal" label="More options" onPress={more} /> : <View style={{ width: 40 }} />}
+            {isOrganizer ? <GlassButton icon="ellipsis-horizontal" label="More options" onPress={() => setMenuOpen(true)} /> : <View style={{ width: 40 }} />}
           </View>
 
           {/* the "portrait": the lit gift, or the wheel while names are drawn */}
@@ -306,9 +312,7 @@ export default function ShuffleScreen() {
               )}
               {isCloud && isOrganizer && swapSettings}
               {isOrganizer && (
-                <Pressable onPress={() => Alert.alert('Redraw everyone?', 'Everyone will get a new person. Anyone who already peeked will need to look again.', [
-                  { text: 'Keep current draw', style: 'cancel' }, { text: 'Redraw', style: 'destructive', onPress: () => clearAssignments(group.id) },
-                ])} accessibilityRole="button" hitSlop={8}
+                <Pressable onPress={confirmRedraw} accessibilityRole="button" hitSlop={8}
                   style={({ pressed }) => ({ flexDirection: 'row', alignSelf: 'center', alignItems: 'center', gap: 6, marginTop: spacing.md, paddingVertical: 10, paddingHorizontal: 16, opacity: pressed ? 0.6 : 1 })}>
                   <Ionicons name="refresh" size={16} color={colors.danger} />
                   <Text textBreakStrategy="simple" style={{ fontFamily: fonts.semibold, fontSize: 14, color: colors.danger }}>Redraw names</Text>
@@ -319,6 +323,16 @@ export default function ShuffleScreen() {
         </View>
       </ScrollView>
 
+      <Sheet visible={menuOpen} onClose={() => setMenuOpen(false)} title={group.name}>
+        {menu.map((m, i) => (
+          <Pressable key={m.label} onPress={() => { setMenuOpen(false); setTimeout(m.onPress, 250); }} accessibilityRole="button"
+            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 56, opacity: pressed ? 0.6 : 1,
+              borderTopWidth: i ? 1 : 0, borderTopColor: colors.border })}>
+            <Ionicons name={m.icon} size={22} color={m.danger ? colors.danger : colors.text} />
+            <Text textBreakStrategy="simple" style={[type.label, { color: m.danger ? colors.danger : colors.text }]}>{m.label}</Text>
+          </Pressable>
+        ))}
+      </Sheet>
       {sendingLinks && <MatchLinksSheet groupId={group.id} groupName={group.name} onClose={() => setSendingLinks(false)} />}
       {revealFor && <RevealModal assignment={revealFor} budget={exchange.budgetCap} onClose={() => setRevealFor(null)} />}
     </View>
@@ -355,12 +369,12 @@ function RevealModal({ assignment, budget, onClose }: { assignment: GiftAssignme
                 accessibilityRole="button" accessibilityLabel={holding ? `You’re giving a gift to ${receiver?.name}` : 'Press and hold to reveal'}
                 style={{ width: 240, height: 240, borderRadius: 120, backgroundColor: holding ? colors.surface : colors.primary, alignItems: 'center', justifyContent: 'center' }}>
                 {holding ? (
-                  <Animated.View entering={ZoomIn.springify()} style={{ alignItems: 'center' }}>
+                  <Animated.View entering={FadeIn.duration(180)} style={{ alignItems: 'center' }}>
                     <Avatar user={receiver} size={88} />
                     <Text style={[type.title, { marginTop: spacing.sm }]}>{receiver?.name}</Text>
                   </Animated.View>
                 ) : (
-                  <Text style={{ color: colors.onPrimary, fontSize: 20, fontWeight: '800', textAlign: 'center' }}>🎁{'\n'}Press & hold{'\n'}to reveal</Text>
+                  <Text style={{ color: colors.onPrimary, fontSize: 20, fontFamily: fonts.bodyBold, textAlign: 'center' }}>🎁{'\n'}Press & hold{'\n'}to reveal</Text>
                 )}
               </Pressable>
               <Text style={[type.small, { textAlign: 'center', marginTop: spacing.md }]}>
