@@ -4,6 +4,7 @@ import { Alert, Modal, Pressable, Text, View } from 'react-native';
 import Animated, { ZoomIn } from 'react-native-reanimated';
 import { Avatar, Button, Card, Chip, ChipRow, EmptyState, Field, Screen, SectionHeader } from '@/components/ui';
 import { toast } from '@/components/Toast';
+import { drawExchange } from '@/services/cloud';
 import { haptics } from '@/services/haptics';
 import { useAppStore, useCurrentUser, useFamilyMembers } from '@/store/appStore';
 import { colors, radius, spacing, type } from '@/theme';
@@ -19,7 +20,8 @@ export default function ShuffleScreen() {
   const users = useAppStore((s) => s.users);
   const group = useAppStore((s) => s.groups.find((g) => g.id === groupId));
   const allAssignments = useAppStore((s) => s.assignments);
-  const { updateGroup, setAssignments, clearAssignments } = useAppStore();
+  const { updateGroup, setAssignments, clearAssignments, refreshFromCloud } = useAppStore();
+  const isCloud = useAppStore((s) => s.mode === 'cloud');
   const [spinKey, setSpinKey] = useState(0);
   const [spinning, setSpinning] = useState(false);
   const [pendingPairs, setPendingPairs] = useState<{ giverId: string; receiverId: string }[] | null>(null);
@@ -31,7 +33,8 @@ export default function ShuffleScreen() {
   const exchange = group.exchange ?? { participantIds: group.memberIds, exclusionPairs: [] as [string, string][] };
   const participants = exchange.participantIds.map((id) => users[id]).filter(Boolean) as User[];
   const assignments = allAssignments.filter((a) => a.groupId === group.id);
-  const drawn = assignments.length > 0;
+  // In a shared family each phone only ever receives its own match, so "drawn" comes from the group.
+  const drawn = assignments.length > 0 || (isCloud && Boolean(exchange.drawnAt));
   const isOrganizer = group.createdBy === me?.id || me?.role === 'admin';
   const setExchange = (patch: Partial<typeof exchange>) => updateGroup(group.id, { exchange: { ...exchange, ...patch } });
 
@@ -49,21 +52,30 @@ export default function ShuffleScreen() {
     haptics.select();
   };
 
-  const spin = () => {
+  const spin = async () => {
+    // Check the house rules on the phone first, for a quick friendly message.
     const r = drawNames({ participantIds: exchange.participantIds, exclusionPairs: exchange.exclusionPairs });
     if (!r.ok) { haptics.warn(); return toast(r.reason, 'warn'); }
+    if (isCloud) {
+      // Shared family: the server makes the real draw, so no single phone ever knows everyone's match.
+      setSpinning(true);
+      const d = await drawExchange(group.id);
+      if (!d.ok) { setSpinning(false); return toast(d.error, 'warn'); }
+    } else {
+      setPendingPairs(r.pairs);
+      setSpinning(true);
+    }
     haptics.heavy();
-    setPendingPairs(r.pairs);
-    setSpinning(true);
     setSpinKey((k) => k + 1);
   };
 
-  const onSpinEnd = () => {
-    if (pendingPairs) setAssignments(group.id, pendingPairs);
+  const onSpinEnd = async () => {
+    if (isCloud) await refreshFromCloud();
+    else if (pendingPairs) setAssignments(group.id, pendingPairs);
     setPendingPairs(null);
     setSpinning(false);
     haptics.success();
-    toast('Names drawn! Everyone can now peek privately. 🤫', 'success');
+    toast(isCloud ? 'Names drawn! Everyone can see who they got on their own phone. 🤫' : 'Names drawn! Everyone can now peek privately. 🤫', 'success');
   };
 
   return (
@@ -104,7 +116,10 @@ export default function ShuffleScreen() {
       ) : (
         <>
           <SectionHeader title="Who did you get?" />
-          <Text style={[type.small, { marginBottom: spacing.sm }]}>Tap your own name, then press and hold to peek. Pass the phone around. No peeking at others! 🙈</Text>
+          <Text style={[type.small, { marginBottom: spacing.sm }]}>{isCloud
+            ? 'Only you can see who you got. Everyone else checks on their own phone. 🙈'
+            : 'Tap your own name, then press and hold to peek. Pass the phone around. No peeking at others! 🙈'}</Text>
+          {isCloud && assignments.length === 0 && <Text style={type.small}>You’re not in this swap, so there’s nobody for you to peek at.</Text>}
           {assignments.map((a, i) => {
             const giver = users[a.giverId];
             return (

@@ -1,39 +1,43 @@
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
-import { Button, Card, Chip, ChipRow, Field, Screen } from '@/components/ui';
+import { Button, Card, Field, Screen } from '@/components/ui';
 import { toast } from '@/components/Toast';
-import { authService } from '@/services/authService';
-import { haptics } from '@/services/haptics';
+import { cloudAuth } from '@/services/cloud';
 import { useAppStore } from '@/store/appStore';
 import { colors, spacing, type } from '@/theme';
 
-type Mode = 'sign-in' | 'sign-up' | 'magic';
+const validEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.trim());
 
+/**
+ * Passwordless sign-in: we email a 6-digit code. New emails get an account automatically,
+ * so there's no separate "sign up" and nothing to forget.
+ */
 export default function SignInScreen() {
-  const signIn = useAppStore((s) => s.signIn);
+  const startCloudSession = useAppStore((s) => s.startCloudSession);
   const loadSample = useAppStore((s) => s.loadSampleFamily);
-  const [mode, setMode] = useState<Mode>('sign-in');
-  const [name, setName] = useState('');
   const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [code, setCode] = useState('');
+  const [sentTo, setSentTo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
-  const submit = async () => {
+  const sendCode = async () => {
+    if (!validEmail(email)) return setError('That email doesn’t look quite right.');
     setBusy(true); setError(undefined);
-    const r = mode === 'sign-up' ? await authService.signUp(name, email, password)
-      : mode === 'magic' ? await authService.sendMagicLink(email)
-      : await authService.signInWithPassword(email, password);
+    const r = await cloudAuth.requestCode(email);
     setBusy(false);
-    if (!r.ok) { haptics.warn(); return setError(r.error); }
-    if (mode === 'magic') return toast(r.message ?? 'Check your email!', 'success');
-    haptics.success();
-    signIn({ name: r.name ?? 'Friend', email: r.email });
+    if (!r.ok) return setError(r.error);
+    setSentTo(email.trim().toLowerCase());
+    setCode('');
   };
 
-  const oauth = async (p: 'apple' | 'google') => {
-    const r = await authService.signInWithOAuth(p);
-    if (!r.ok) toast(r.error ?? 'Not available yet', 'warn');
+  const verify = async () => {
+    if (!sentTo) return;
+    setBusy(true); setError(undefined);
+    const r = await cloudAuth.verifyCode(sentTo, code);
+    if (!r.ok) { setBusy(false); return setError(r.error); }
+    await startCloudSession(r.data);
+    setBusy(false);
   };
 
   return (
@@ -47,26 +51,39 @@ export default function SignInScreen() {
       </View>
 
       <Card>
-        <ChipRow>
-          <Chip label="Sign in" selected={mode === 'sign-in'} onPress={() => setMode('sign-in')} />
-          <Chip label="New here" selected={mode === 'sign-up'} onPress={() => setMode('sign-up')} />
-          <Chip label="Email me a link" selected={mode === 'magic'} onPress={() => setMode('magic')} />
-        </ChipRow>
-        {mode === 'sign-up' && <Field label="Your name" value={name} onChangeText={setName} placeholder="e.g. Maria" autoComplete="name" />}
-        <Field label="Email" value={email} onChangeText={setEmail} placeholder="you@example.com" keyboardType="email-address" autoCapitalize="none" autoComplete="email" />
-        {mode !== 'magic' && <Field label="Password" value={password} onChangeText={setPassword} placeholder="At least 6 characters" secureTextEntry autoComplete="password" />}
-        {error ? <Text style={{ color: colors.danger, marginBottom: spacing.md }}>{error}</Text> : null}
-        <Button label={mode === 'sign-up' ? 'Create account' : mode === 'magic' ? 'Send magic link' : 'Sign in'} onPress={submit} loading={busy} />
-        <View style={{ flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md }}>
-          <Button label="Apple" icon="logo-apple" variant="secondary" onPress={() => oauth('apple')} style={{ flex: 1 }} />
-          <Button label="Google" icon="logo-google" variant="secondary" onPress={() => oauth('google')} style={{ flex: 1 }} />
-        </View>
+        {!sentTo ? (
+          <>
+            <Text style={type.h2}>Sign in or join</Text>
+            <Text style={[type.small, { marginTop: 4, marginBottom: spacing.md }]}>No password needed. We’ll email you a 6-digit code.</Text>
+            <Field label="Email" value={email} onChangeText={setEmail} placeholder="you@example.com" keyboardType="email-address"
+              autoCapitalize="none" autoComplete="email" textContentType="emailAddress" onSubmitEditing={sendCode} returnKeyType="send" />
+            {error ? <Text style={{ color: colors.danger, marginBottom: spacing.md }}>{error}</Text> : null}
+            <Button label="Email me a code" icon="mail-outline" onPress={sendCode} loading={busy} />
+          </>
+        ) : (
+          <>
+            <Text style={type.h2}>Check your email</Text>
+            <Text style={[type.small, { marginTop: 4, marginBottom: spacing.md }]}>We sent a 6-digit code to {sentTo}. It can take a minute; check spam too.</Text>
+            <Field label="Code" value={code} onChangeText={(t) => setCode(t.replace(/\D/g, '').slice(0, 6))} placeholder="123456"
+              keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode" maxLength={6} autoFocus
+              style={{ fontSize: 24, letterSpacing: 8, textAlign: 'center' }} onSubmitEditing={verify} />
+            {error ? <Text style={{ color: colors.danger, marginBottom: spacing.md }}>{error}</Text> : null}
+            <Button label="Sign in" onPress={verify} loading={busy} disabled={code.length !== 6} />
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: spacing.sm }}>
+              <Button small variant="ghost" label="Use another email" onPress={() => { setSentTo(null); setError(undefined); }} />
+              <Button small variant="ghost" label="Send a new code" onPress={async () => {
+                const r = await cloudAuth.requestCode(sentTo);
+                if (r.ok) toast('New code sent', 'success'); else setError(r.error);
+              }} />
+            </View>
+          </>
+        )}
       </Card>
 
       <Card style={{ backgroundColor: colors.surfaceAlt }}>
         <Text style={type.label}>Just looking around?</Text>
-        <Text style={[type.small, { marginVertical: spacing.sm }]}>Load the Rivera family: six members, events, gift groups and a ready-to-spin gift swap.</Text>
-        <Button label="Explore the sample family" icon="sparkles" variant="secondary" onPress={() => { haptics.success(); loadSample(); }} />
+        <Text style={[type.small, { marginVertical: spacing.sm }]}>Try the Rivera family: six members, events, gift groups and a ready-to-spin gift swap. It stays on this phone only.</Text>
+        <Button label="Explore the sample family" icon="sparkles" variant="secondary" onPress={loadSample} />
       </Card>
     </Screen>
   );

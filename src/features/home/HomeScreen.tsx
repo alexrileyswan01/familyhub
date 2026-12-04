@@ -37,9 +37,9 @@ export default function HomeScreen() {
   const bdayGroup = bdayIsMe ? undefined : groups.find((g) => bdayPerson && g.recipientIds.includes(bdayPerson.id));
   const bdayIdeas = ideas.filter((i) => bdayGroup && i.groupId === bdayGroup.id);
 
-  const updateMember = useAppStore((s) => s.updateMember);
+  const setMemberPhoto = useAppStore((s) => s.setMemberPhoto);
   const editPhoto = (id: string, hasPhoto: boolean) => pickProfilePhoto({
-    hasPhoto, onPicked: (uri) => updateMember(id, { photoUri: uri }), onRemove: () => updateMember(id, { photoUri: undefined }),
+    hasPhoto, onPicked: (uri) => setMemberPhoto(id, uri), onRemove: () => setMemberPhoto(id, undefined),
   });
   const needPhotos = members.some((m) => !m.photoUri);
 

@@ -8,6 +8,7 @@ import { ActivityIndicator, useColorScheme, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ToastHost } from '@/components/Toast';
+import { useCloudSync } from '@/services/cloud/useCloudSync';
 import { initNotifications } from '@/services/notificationService';
 import { useAppStore, useThemePreference } from '@/store/appStore';
 import { applyTheme, colors, resolveScheme } from '@/theme';
@@ -33,6 +34,7 @@ function useAuthGate() {
 
 export default function RootLayout() {
   const ready = useAuthGate();
+  useCloudSync();
   const [fontsLoaded] = useFonts({ Fredoka_600SemiBold, Fredoka_700Bold, Nunito_400Regular, Nunito_700Bold });
   const pref = useThemePreference();
   const scheme = resolveScheme(pref, useColorScheme());

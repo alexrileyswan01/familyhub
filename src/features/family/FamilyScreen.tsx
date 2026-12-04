@@ -22,7 +22,8 @@ const inviteBase = process.env.EXPO_PUBLIC_INVITE_BASE_URL ?? 'familyhub://join'
 export default function FamilyScreen() {
   const me = useCurrentUser();
   const members = useFamilyMembers();
-  const { family, invites, createInvite, addMember, updateMember, signOut, loadSampleFamily, resetAll } = useAppStore();
+  const { family, invites, createInvite, addMember, updateMember, setMemberPhoto, signOut, loadSampleFamily, resetAll } = useAppStore();
+  const isCloud = useAppStore((s) => s.mode === 'cloud');
   const [editing, setEditing] = useState<Partial<User> | null>(null);
   const [inviteTo, setInviteTo] = useState('');
   const [inviteRole, setInviteRole] = useState<FamilyRole>('member');
@@ -55,8 +56,11 @@ export default function FamilyScreen() {
     if (!editing?.name?.trim()) return toast('Every family member needs a name.', 'warn');
     if (editing.birthday && !/^\d{2}-\d{2}$/.test(editing.birthday)) return toast('Birthday format is MM-DD, like 04-17.', 'warn');
     const interests = interestsText.split(',').map((t) => t.trim()).filter(Boolean);
-    if (editing.id) updateMember(editing.id, { ...editing, interests });
-    else addMember({ name: editing.name.trim(), avatarEmoji: editing.avatarEmoji ?? '🙂', role: editing.role ?? 'member', birthday: editing.birthday, relationship: editing.relationship, interests });
+    if (editing.id) {
+      const { photoUri: _photo, id: _id, ...fields } = editing; // photos are saved separately, as soon as they're picked
+      updateMember(editing.id, { ...fields, interests });
+    }
+    else addMember({ name: editing.name.trim(), email: editing.email?.trim() || undefined, avatarEmoji: editing.avatarEmoji ?? '🙂', role: editing.role ?? 'member', birthday: editing.birthday, relationship: editing.relationship, interests });
     haptics.success();
     setEditing(null);
   };
@@ -109,15 +113,18 @@ export default function FamilyScreen() {
       </Card>
 
       <SectionHeader title="Account" />
-      <Button label="Sign out" variant="secondary" icon="log-out-outline" onPress={() => Alert.alert('Sign out?', 'Your family’s data stays on this phone. Sign back in any time.', [
+      {isCloud && <Text style={[type.small, { marginBottom: spacing.sm }]}>Signed in as {me?.email ?? 'you'} · everything syncs with your family.</Text>}
+      <Button label="Sign out" variant="secondary" icon="log-out-outline" onPress={() => Alert.alert('Sign out?', isCloud
+        ? 'Your family’s things stay saved. Sign back in with your email any time.'
+        : 'The sample family stays on this phone. Sign back in any time.', [
         { text: 'Cancel', style: 'cancel' }, { text: 'Sign out', style: 'destructive', onPress: signOut },
       ])} />
-      <Button label="Reload sample family" variant="ghost" onPress={() => Alert.alert('Reload sample family?', 'This replaces everything on this device with the Rivera family demo.', [
+      {!isCloud && <Button label="Reload sample family" variant="ghost" onPress={() => Alert.alert('Reload sample family?', 'This replaces everything on this device with the Rivera family demo.', [
         { text: 'Cancel', style: 'cancel' }, { text: 'Reload', onPress: loadSampleFamily },
-      ])} />
-      <Button label="Erase all data on this device" variant="danger" onPress={() => Alert.alert('Erase everything?', 'This can’t be undone.', [
+      ])} />}
+      {!isCloud && <Button label="Erase all data on this device" variant="danger" onPress={() => Alert.alert('Erase everything?', 'This can’t be undone.', [
         { text: 'Keep my data', style: 'cancel' }, { text: 'Erase', style: 'destructive', onPress: resetAll },
-      ])} />
+      ])} />}
 
       <Sheet visible={!!editing} onClose={() => setEditing(null)} title={editing?.id ? 'Edit member' : 'Add a family member'}>
         {editing && (
@@ -127,8 +134,8 @@ export default function FamilyScreen() {
                 <Avatar user={{ name: editing.name ?? '', avatarColor: editing.avatarColor ?? colors.plum, photoUri: editing.photoUri }} size={88}
                   onEditPhoto={() => pickProfilePhoto({
                     hasPhoto: Boolean(editing.photoUri),
-                    onPicked: (uri) => { updateMember(editing.id!, { photoUri: uri }); setEditing({ ...editing, photoUri: uri }); },
-                    onRemove: () => { updateMember(editing.id!, { photoUri: undefined }); setEditing({ ...editing, photoUri: undefined }); },
+                    onPicked: (uri) => { setMemberPhoto(editing.id!, uri); setEditing({ ...editing, photoUri: uri }); },
+                    onRemove: () => { setMemberPhoto(editing.id!, undefined); setEditing({ ...editing, photoUri: undefined }); },
                   })} />
                 <Text style={[type.small, { marginTop: 6 }]}>Tap the camera to {editing.photoUri ? 'change' : 'add'} a photo</Text>
               </View>
@@ -138,6 +145,13 @@ export default function FamilyScreen() {
             <Text style={[type.label, { marginBottom: 6 }]}>Fun emoji (games and the gift wheel)</Text>
             <ChipRow>{EMOJIS.map((e) => <Chip key={e} label={e} selected={editing.avatarEmoji === e} onPress={() => setEditing({ ...editing, avatarEmoji: e })} />)}</ChipRow>
             <Field label="Name" value={editing.name ?? ''} onChangeText={(name) => setEditing({ ...editing, name })} placeholder="Grandma Rosa" />
+            {isAdmin && editing.id !== me?.id && (
+              <Field label="Their email (optional)" value={editing.email ?? ''} onChangeText={(email) => setEditing({ ...editing, email })}
+                placeholder="grandma@example.com" keyboardType="email-address" autoCapitalize="none" />
+            )}
+            {isAdmin && editing.id !== me?.id && isCloud && (
+              <Text style={[type.small, { marginTop: -spacing.sm, marginBottom: spacing.md }]}>If they sign in with this email and join, this profile becomes theirs.</Text>
+            )}
             <Field label="Relationship (optional)" value={editing.relationship ?? ''} onChangeText={(relationship) => setEditing({ ...editing, relationship })} placeholder="Grandma, Cousin, Uncle…" />
             <Field label="Birthday (MM-DD)" value={editing.birthday ?? ''} onChangeText={(birthday) => setEditing({ ...editing, birthday })} placeholder="04-17" keyboardType="numbers-and-punctuation" maxLength={5} />
             <Field label="Interests (comma separated)" value={interestsText} onChangeText={setInterestsText} placeholder="baking, jazz, crosswords" />
