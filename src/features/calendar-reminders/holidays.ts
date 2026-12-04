@@ -2,7 +2,7 @@
  * US holidays, worked out for any year, so they show on the calendar and Home without anyone typing them in.
  * Fixed dates (Christmas) and floating ones (Thanksgiving = 4th Thursday of November, Easter by the church calendar).
  */
-export interface Holiday { key: string; title: string; date: Date }
+export interface Holiday { key: string; title: string; emoji: string; date: Date }
 
 /** The nth weekday of a month (weekday: 0 = Sunday … 6 = Saturday). n = -1 means the last one. */
 function nthWeekday(year: number, month: number, weekday: number, n: number): Date {
@@ -30,23 +30,23 @@ function easter(year: number): Date {
 export function usHolidays(year: number): Holiday[] {
   const d = (m: number, day: number) => new Date(year, m, day);
   return [
-    { key: 'new-year', title: 'New Year’s Day 🎉', date: d(0, 1) },
-    { key: 'mlk', title: 'Martin Luther King Jr. Day', date: nthWeekday(year, 0, 1, 3) },
-    { key: 'valentines', title: 'Valentine’s Day 💝', date: d(1, 14) },
-    { key: 'presidents', title: 'Presidents’ Day', date: nthWeekday(year, 1, 1, 3) },
-    { key: 'st-patricks', title: 'St. Patrick’s Day ☘️', date: d(2, 17) },
-    { key: 'easter', title: 'Easter 🐣', date: easter(year) },
-    { key: 'mothers', title: 'Mother’s Day 💐', date: nthWeekday(year, 4, 0, 2) },
-    { key: 'memorial', title: 'Memorial Day', date: nthWeekday(year, 4, 1, -1) },
-    { key: 'fathers', title: 'Father’s Day 👔', date: nthWeekday(year, 5, 0, 3) },
-    { key: 'juneteenth', title: 'Juneteenth', date: d(5, 19) },
-    { key: 'july4', title: 'Independence Day 🎆', date: d(6, 4) },
-    { key: 'labor', title: 'Labor Day', date: nthWeekday(year, 8, 1, 1) },
-    { key: 'halloween', title: 'Halloween 🎃', date: d(9, 31) },
-    { key: 'veterans', title: 'Veterans Day', date: d(10, 11) },
-    { key: 'thanksgiving', title: 'Thanksgiving 🦃', date: nthWeekday(year, 10, 4, 4) },
-    { key: 'xmas-eve', title: 'Christmas Eve', date: d(11, 24) },
-    { key: 'xmas', title: 'Christmas 🎄', date: d(11, 25) },
-    { key: 'nye', title: 'New Year’s Eve 🥂', date: d(11, 31) },
+    { key: 'new-year', title: 'New Year’s Day', emoji: '🎉', date: d(0, 1) },
+    { key: 'mlk', title: 'Martin Luther King Jr. Day', emoji: '🕊️', date: nthWeekday(year, 0, 1, 3) },
+    { key: 'valentines', title: 'Valentine’s Day', emoji: '💝', date: d(1, 14) },
+    { key: 'presidents', title: 'Presidents’ Day', emoji: '🏛️', date: nthWeekday(year, 1, 1, 3) },
+    { key: 'st-patricks', title: 'St. Patrick’s Day', emoji: '☘️', date: d(2, 17) },
+    { key: 'easter', title: 'Easter', emoji: '🐣', date: easter(year) },
+    { key: 'mothers', title: 'Mother’s Day', emoji: '💐', date: nthWeekday(year, 4, 0, 2) },
+    { key: 'memorial', title: 'Memorial Day', emoji: '🇺🇸', date: nthWeekday(year, 4, 1, -1) },
+    { key: 'fathers', title: 'Father’s Day', emoji: '👔', date: nthWeekday(year, 5, 0, 3) },
+    { key: 'juneteenth', title: 'Juneteenth', emoji: '✊🏾', date: d(5, 19) },
+    { key: 'july4', title: 'Independence Day', emoji: '🎆', date: d(6, 4) },
+    { key: 'labor', title: 'Labor Day', emoji: '🛠️', date: nthWeekday(year, 8, 1, 1) },
+    { key: 'halloween', title: 'Halloween', emoji: '🎃', date: d(9, 31) },
+    { key: 'veterans', title: 'Veterans Day', emoji: '🎖️', date: d(10, 11) },
+    { key: 'thanksgiving', title: 'Thanksgiving', emoji: '🦃', date: nthWeekday(year, 10, 4, 4) },
+    { key: 'xmas-eve', title: 'Christmas Eve', emoji: '🎁', date: d(11, 24) },
+    { key: 'xmas', title: 'Christmas', emoji: '🎄', date: d(11, 25) },
+    { key: 'nye', title: 'New Year’s Eve', emoji: '🥂', date: d(11, 31) },
   ];
 }

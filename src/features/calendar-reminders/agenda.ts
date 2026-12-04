@@ -2,7 +2,8 @@ import type { FamilyEvent, User } from '@/types/models';
 import { nextBirthday } from '@/utils/id';
 import { usHolidays } from './holidays';
 
-export interface AgendaItem extends FamilyEvent { virtual?: boolean }
+/** virtual = made by the app (birthdays from profiles, holidays); emoji = its own icon (holidays). */
+export interface AgendaItem extends FamilyEvent { virtual?: boolean; emoji?: string }
 
 /**
  * Stored events + automatic birthdays from member profiles (skipped if a birthday event
@@ -32,7 +33,7 @@ export function buildAgenda(events: FamilyEvent[], members: User[], from = new D
     .flatMap((y) => usHolidays(y).map((h) => ({ ...h, y })))
     .filter((h) => !stored.some((e) => e.kind === 'holiday' && sameDay(e.start, h.date)))
     .map((h) => ({
-      id: `hol_${h.key}_${h.y}`, familyId: '', title: h.title, kind: 'holiday' as const,
+      id: `hol_${h.key}_${h.y}`, familyId: '', title: h.title, emoji: h.emoji, kind: 'holiday' as const,
       start: h.date.toISOString(), allDay: true, assignedMemberIds: [], createdBy: 'system', virtual: true,
     }))
     .filter((e) => inWindow(e.start));
@@ -42,7 +43,7 @@ export function buildAgenda(events: FamilyEvent[], members: User[], from = new D
 
 export const kindStyle: Record<FamilyEvent['kind'], { emoji: string; color: string; label: string }> = {
   birthday: { emoji: '🎂', color: '#C2304A', label: 'Birthday' },
-  holiday: { emoji: '🎄', color: '#2E8F69', label: 'Holiday' },
+  holiday: { emoji: '🎉', color: '#2E8F69', label: 'Holiday' },
   'gift-deadline': { emoji: '🎁', color: '#A0610C', label: 'Gift deadline' },
   event: { emoji: '📌', color: '#4161A8', label: 'Event' },
 };
