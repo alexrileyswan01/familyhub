@@ -132,6 +132,8 @@ export interface GiftAssignment {
   giverId: ID;
   receiverId: ID;
   revealed: boolean;
+  /** The giver marked their gift as bought. */
+  bought?: boolean;
   createdAt: ISODate;
 }
 

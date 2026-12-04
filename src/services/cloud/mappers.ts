@@ -144,5 +144,5 @@ export const ideaToRow = (i: Partial<GiftIdea>, familyId?: string): Row => {
 };
 
 export const assignmentFromRow = (r: Row): GiftAssignment => ({
-  id: r.id, groupId: r.group_id, giverId: r.giver_id, receiverId: r.receiver_id, revealed: r.revealed, createdAt: r.created_at,
+  id: r.id, groupId: r.group_id, giverId: r.giver_id, receiverId: r.receiver_id, revealed: r.revealed, bought: r.bought_at != null, createdAt: r.created_at,
 });

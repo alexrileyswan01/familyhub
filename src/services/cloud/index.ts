@@ -138,6 +138,21 @@ export const matchLinksFor = (groupId: ID) => wrap(async () => {
   }));
 });
 
+/** Giver: mark your own gift for this swap as bought (or not). */
+export const setGiftBought = (groupId: ID, bought: boolean) =>
+  wrap(async () => { must(await supabase.rpc('set_gift_bought', { group_id: groupId, bought })); });
+
+export interface ShoppingStatus { memberId: ID; name: string; bought: boolean; hasApp: boolean; url?: string }
+/** Organizer only: who has bought and who's still shopping. Never who has whom. */
+export const exchangeProgress = (groupId: ID) => wrap(async () => {
+  const rows = must(await supabase.rpc('exchange_progress', { group_id: groupId })) as
+    { member_id: string; name: string; bought: boolean; has_app: boolean; token: string | null }[];
+  return rows.map((r): ShoppingStatus => ({
+    memberId: r.member_id, name: r.name, bought: r.bought, hasApp: r.has_app,
+    url: r.token ? `${MATCH_PAGE_URL}?t=${encodeURIComponent(r.token)}` : undefined,
+  }));
+});
+
 // ---------- saving changes ----------
 type Table = 'members' | 'invites' | 'events' | 'reminders' | 'gift_groups' | 'gift_ideas' | 'gift_claims';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
