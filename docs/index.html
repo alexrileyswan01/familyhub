@@ -75,7 +75,7 @@
   <div class="card reveal hidden" id="bad">
     <div class="gift">🔍</div>
     <p style="font-size:18px;margin:0 0 6px"><b>This link didn't work</b></p>
-    <p class="muted" style="margin:0">It may be incomplete, or the names were drawn again. Ask the person who set up the swap to send you a new link.</p>
+    <p class="muted" style="margin:0">Try opening it again from your text message. If it still doesn't work, the names may have been drawn again, so ask the person who set up the swap for a new link.</p>
   </div>
 </main>
 <script>
@@ -89,7 +89,11 @@
 
   var token = new URLSearchParams(location.search).get('t') || (location.hash.indexOf('t=') >= 0 ? location.hash.split('t=')[1] : '');
   // Keep the secret out of the address bar after reading it, so a quick glance or screenshot won't leak it.
-  try { if (token) history.replaceState(null, '', location.pathname); } catch (e) {}
+  // This tab remembers it, so refreshing the page still works.
+  try {
+    if (token) { sessionStorage.setItem('fh_match', token); history.replaceState(null, '', location.pathname); }
+    else token = sessionStorage.getItem('fh_match') || '';
+  } catch (e) {}
   if (!token || token.length < 20) { show('bad'); return; }
 
   fetch(SUPABASE_URL + '/rest/v1/rpc/reveal_match', {
