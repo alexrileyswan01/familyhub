@@ -230,14 +230,23 @@ export default function HomeScreen() {
                 <Text textBreakStrategy="simple" style={{ fontFamily: fonts.bodyBold, fontSize: 13, color: colors.primaryDark }}>{needPhotos ? 'Add photos' : 'See all'}</Text>
               </Pressable>
             </View>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-around' }}>
-              {members.filter((m) => m.id !== me?.id).slice(0, 5).map((m) => (
+            {/* faces in a row from the left, then a dashed "+ Invite" circle (scrolls sideways once the family grows) */}
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 14, paddingHorizontal: spacing.sm }}>
+              {members.filter((m) => m.id !== me?.id).map((m) => (
                 <View key={m.id} style={{ alignItems: 'center', gap: 4, width: 60 }}>
                   <Avatar user={m} size={52} onEditPhoto={() => editPhoto(m.id, Boolean(m.photoUri))} />
                   <Text textBreakStrategy="simple" numberOfLines={1} style={{ fontFamily: fonts.bodyBold, fontSize: 12, color: colors.text }}>{m.name.replace(/^(Grandma|Grandpa)\s+/, '')}</Text>
                 </View>
               ))}
-            </View>
+              <Pressable onPress={() => router.push('/family')} accessibilityRole="button" accessibilityLabel="Invite family"
+                style={({ pressed }) => ({ alignItems: 'center', gap: 4, width: 60, opacity: pressed ? 0.7 : 1 })}>
+                <View style={{ width: 52, height: 52, borderRadius: 26, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.primaryDark,
+                  alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary + '14' }}>
+                  <Ionicons name="add" size={24} color={colors.primaryDark} />
+                </View>
+                <Text textBreakStrategy="simple" numberOfLines={1} style={{ fontFamily: fonts.bodyBold, fontSize: 12, color: colors.primaryDark }}>Invite</Text>
+              </Pressable>
+            </ScrollView>
           </Glass>
         </View>
       </ScrollView>
