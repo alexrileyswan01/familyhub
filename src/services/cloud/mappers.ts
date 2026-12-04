@@ -91,7 +91,7 @@ export const groupFromRow = (r: Row): GiftingGroup => ({
   exchange: r.exchange_participant_ids
     ? {
       participantIds: r.exchange_participant_ids, exclusionPairs: r.exchange_exclusions ?? [],
-      budgetCap: num(r.budget_cap), drawnAt: opt(r.exchange_drawn_at),
+      budgetCap: num(r.budget_cap), drawnAt: opt(r.exchange_drawn_at), avoidRepeats: r.exchange_avoid_repeats ?? true,
     }
     : undefined,
   createdBy: r.created_by,
@@ -111,6 +111,7 @@ export const groupToRow = (g: Partial<GiftingGroup>): Row => {
     row.exchange_participant_ids = g.exchange ? g.exchange.participantIds : null;
     row.exchange_exclusions = g.exchange ? g.exchange.exclusionPairs : null;
     row.exchange_drawn_at = g.exchange?.drawnAt ?? null;
+    if (g.exchange) row.exchange_avoid_repeats = g.exchange.avoidRepeats ?? true;
     if (g.exchange && 'budgetCap' in g.exchange) row.budget_cap = g.exchange.budgetCap ?? null;
   }
   if ('createdBy' in g) row.created_by = g.createdBy;
