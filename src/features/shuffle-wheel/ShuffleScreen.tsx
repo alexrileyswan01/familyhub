@@ -1,11 +1,13 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Alert, Modal, Pressable, Switch, Text, View } from 'react-native';
 import Animated, { ZoomIn } from 'react-native-reanimated';
 import { Avatar, Button, Card, Chip, ChipRow, EmptyState, Field, Screen, SectionHeader } from '@/components/ui';
 import { toast } from '@/components/Toast';
 import { drawExchange, setGiftBought } from '@/services/cloud';
 import { haptics } from '@/services/haptics';
+import { ensurePermission } from '@/services/notificationService';
+import { syncSwapReminders } from '@/services/swapReminders';
 import { useAppStore, useCurrentUser, useFamilyMembers } from '@/store/appStore';
 import { colors, radius, spacing, type, tabular } from '@/theme';
 import type { GiftAssignment, User } from '@/types/models';
@@ -13,6 +15,7 @@ import { drawNames } from './derangement';
 import { MatchLinksSheet } from './MatchLinksSheet';
 import { SecretQuestions } from './SecretQuestions';
 import { ShoppingProgress } from './ShoppingProgress';
+import { SecretSantaCard, SwapSettings, swapDayLabel } from './SwapSettings';
 import { ShuffleWheel } from './ShuffleWheel';
 
 export default function ShuffleScreen() {
@@ -32,6 +35,17 @@ export default function ShuffleScreen() {
   const [revealFor, setRevealFor] = useState<GiftAssignment | null>(null);
   const [sendingLinks, setSendingLinks] = useState(false);
   const repeatNote = useRef(false); // a ref, because the wheel calls onSpinEnd from its own animation
+  const meId = me?.id;
+  const amGiver = Boolean(group && meId && allAssignments.some((a) => a.groupId === group.id && a.giverId === meId));
+  const swapDate = group?.date;
+
+  // In a swap with a date: ask once for notification permission so the "buy your gift" alerts can be set.
+  useEffect(() => {
+    if (!isCloud || !amGiver || !swapDate) return;
+    ensurePermission().then((ok) => {
+      if (ok) { const s = useAppStore.getState(); syncSwapReminders(s.groups, s.assignments, s.currentUserId); }
+    });
+  }, [isCloud, amGiver, swapDate]);
 
   if (!group) return <Screen><EmptyState emoji="🔍" title="Group not found" actionLabel="Back" onAction={() => router.back()} /></Screen>;
 
@@ -52,6 +66,10 @@ export default function ShuffleScreen() {
     if (isCloud) setGiftBought(a.groupId, bought).then((r) => { if (!r.ok) { toast(`Couldn’t save that: ${r.error}`, 'warn'); refreshFromCloud(); } });
   };
   const setExchange = (patch: Partial<typeof exchange>) => updateGroup(group.id, { exchange: { ...exchange, ...patch } });
+  const swapSettings = (
+    <SwapSettings date={group.date} onDate={(iso) => updateGroup(group.id, { date: iso, ...(iso ? {} : { exchange: { ...exchange, earlyReveal: false } }) })}
+      earlyReveal={Boolean(exchange.earlyReveal)} onEarlyReveal={(v) => setExchange({ earlyReveal: v })} />
+  );
 
   const toggleParticipant = (id: string) => {
     const ids = exchange.participantIds.includes(id) ? exchange.participantIds.filter((x) => x !== id) : [...exchange.participantIds, id];
@@ -99,7 +117,7 @@ export default function ShuffleScreen() {
   return (
     <Screen edges={[]}>
       <Text style={type.title}>{group.emoji} {group.name}</Text>
-      <Text style={[type.small, tabular, { marginBottom: spacing.md }]}>{participants.length} people{exchange.budgetCap ? ` · $${exchange.budgetCap} limit` : ''}</Text>
+      <Text style={[type.small, tabular, { marginBottom: spacing.md }]}>{participants.length} people{exchange.budgetCap ? ` · $${exchange.budgetCap} limit` : ''}{group.date ? ` · ${swapDayLabel(group.date)}` : ''}</Text>
 
       <View style={{ alignItems: 'center', marginVertical: spacing.md }}>
         {participants.length >= 2
@@ -142,6 +160,7 @@ export default function ShuffleScreen() {
             <Field label="Spending limit, $ (optional)" value={exchange.budgetCap ? String(exchange.budgetCap) : ''} keyboardType="number-pad" placeholder="40"
               onChangeText={(t) => setExchange({ budgetCap: Number(t) || undefined })} />
           </Card>
+          {isCloud && isOrganizer && swapSettings}
         </>
       ) : (
         <>
@@ -175,6 +194,7 @@ export default function ShuffleScreen() {
               </View>
             </Pressable>
           )}
+          {isCloud && mine && <SecretSantaCard key={`s-${exchange.drawnAt}`} groupId={group.id} liveKey={group} />}
           {isCloud && <SecretQuestions key={`q-${exchange.drawnAt}`} groupId={group.id} inSwap={Boolean(mine)} liveKey={group} />}
           {isCloud && isOrganizer && <ShoppingProgress key={exchange.drawnAt} groupId={group.id} groupName={group.name} date={group.date} refreshKey={String(mine?.bought)} liveKey={group} />}
           {isCloud && isOrganizer && (
@@ -184,6 +204,7 @@ export default function ShuffleScreen() {
               <Button label="Send match links" icon="link-outline" onPress={() => setSendingLinks(true)} />
             </Card>
           )}
+          {isCloud && isOrganizer && swapSettings}
           {isOrganizer && <Button label="Redraw names" variant="secondary" icon="refresh" style={{ marginTop: spacing.md }} onPress={() =>
             Alert.alert('Redraw everyone?', 'Everyone will get a new person. Anyone who already peeked will need to look again.', [
               { text: 'Keep current draw', style: 'cancel' }, { text: 'Redraw', style: 'destructive', onPress: () => clearAssignments(group.id) },
