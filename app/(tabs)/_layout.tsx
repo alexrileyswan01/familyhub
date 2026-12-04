@@ -8,31 +8,36 @@ import { QuickAddSheet } from '@/components/QuickAddSheet';
 import { haptics } from '@/services/haptics';
 import { colors, fonts, scheme } from '@/theme';
 
+// The selected tab sits on a soft cream pill (Golden hour design board).
 const tab = (icon: keyof typeof Ionicons.glyphMap, iconActive: keyof typeof Ionicons.glyphMap) =>
-  ({ color, focused }: { color: string; focused: boolean }) => <Ionicons name={focused ? iconActive : icon} size={24} color={color} />;
+  ({ color, focused }: { color: string; focused: boolean }) => (
+    <View style={{ width: 46, height: 30, borderRadius: 12, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center', backgroundColor: focused ? colors.tabPill : 'transparent' }}>
+      <Ionicons name={focused ? iconActive : icon} size={22} color={color} />
+    </View>
+  );
 
 /** Floating Liquid Glass tab bar: frosted, rounded, lifted off the bottom edge. */
 function GlassBar() {
   return (
-    <View style={[StyleSheet.absoluteFill, { borderRadius: 34, borderCurve: 'continuous', overflow: 'hidden', borderWidth: 1, borderColor: colors.glassEdge }]}>
+    <View style={[StyleSheet.absoluteFill, { borderRadius: 28, borderCurve: 'continuous', overflow: 'hidden', borderWidth: 1, borderColor: colors.glassEdge }]}>
       <BlurView tint={scheme === 'dark' ? 'dark' : 'light'} intensity={60}
         experimentalBlurMethod="dimezisBlurView" style={StyleSheet.absoluteFill} />
       {/* Mostly opaque: Android blur is weak, and labels must stay readable over busy cards. */}
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: scheme === 'dark' ? 'rgba(20,30,56,0.92)' : 'rgba(255,255,255,0.9)' }]} />
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: scheme === 'dark' ? 'rgba(20,30,56,0.94)' : 'rgba(255,255,255,0.95)' }]} />
     </View>
   );
 }
 
-/** The raised gold + in the middle of the bar: opens the thumb-first "Add something" drawer. */
+/** The gold rounded-square + in the middle of the bar: opens the thumb-first "Add something" drawer. */
 function PlusButton({ open, onPress }: { open: boolean; onPress: () => void }) {
   return (
     <View style={{ flex: 1, alignItems: 'center' }}>
       <Pressable onPress={() => { haptics.tap(); onPress(); }} accessibilityRole="button" accessibilityLabel="Add something"
         accessibilityState={{ expanded: open }}
         style={({ pressed }) => ({
-          width: 62, height: 62, marginTop: -26, borderRadius: 31, backgroundColor: colors.primary, borderWidth: 4, borderColor: colors.bg,
+          width: 54, height: 54, marginTop: 7, borderRadius: 18, borderCurve: 'continuous', backgroundColor: colors.primary,
           alignItems: 'center', justifyContent: 'center', transform: [{ rotate: open ? '45deg' : '0deg' }, { scale: pressed ? 0.94 : 1 }],
-          shadowColor: colors.primary, shadowOpacity: 0.4, shadowRadius: 12, shadowOffset: { width: 0, height: 8 }, elevation: 6,
+          shadowColor: colors.primary, shadowOpacity: 0.4, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 5,
         })}>
         <Ionicons name="add" size={32} color={colors.onPrimary} />
       </Pressable>
@@ -53,13 +58,13 @@ export default function TabsLayout() {
           animation: 'fade', // switching sections cross-fades quietly: no sliding or shaking
           lazy: false, // build every section at launch so the first tap on Calendar or Gifting is instant
           tabBarHideOnKeyboard: true, // get the floating bar out of the way while typing
-          tabBarActiveTintColor: colors.accent,
+          tabBarActiveTintColor: colors.tabActive,
           tabBarInactiveTintColor: colors.textMuted,
           tabBarLabelStyle: { fontSize: 11, fontFamily: fonts.bodyBold },
           tabBarBackground: () => <GlassBar />,
           tabBarStyle: {
             position: 'absolute', marginHorizontal: 16, bottom: insets.bottom + 12,
-            height: 68, paddingBottom: 8, paddingTop: 6, borderRadius: 34, borderTopWidth: 0,
+            height: 72, paddingBottom: 8, paddingTop: 8, borderRadius: 28, borderTopWidth: 0,
             backgroundColor: 'transparent', elevation: 0,
             shadowColor: colors.shadowColor, shadowOpacity: 0.18, shadowRadius: 20, shadowOffset: { width: 0, height: 10 },
           },

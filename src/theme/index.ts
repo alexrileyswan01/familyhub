@@ -37,6 +37,8 @@ const light = {
   glassEdge: 'rgba(255,255,255,0.85)',
   shadowColor: '#284171',
   glows: ['#FBDCA8', '#DCE5F7', '#F7D3D9', '#FFEFD3'], // amber, navy mist, rose, cream
+  tabActive: '#8A5208', // selected tab icon + label
+  tabPill: '#FFEFD3', // soft cream pill behind the selected tab
 };
 
 const dark: typeof light = {
@@ -63,6 +65,8 @@ const dark: typeof light = {
   glassEdge: 'rgba(255,255,255,0.12)',
   shadowColor: '#000000',
   glows: ['#3A2A14', '#1E2C52', '#3A1E2A', '#2A2416'],
+  tabActive: '#EFBA6A',
+  tabPill: 'rgba(239,186,106,0.16)',
 };
 
 const tints: Record<Scheme, Record<GlassTint, string>> = {
@@ -82,6 +86,8 @@ export const fonts = {
   displayMedium: 'Fredoka_600SemiBold',
   body: 'Nunito_400Regular',
   bodyBold: 'Nunito_700Bold',
+  light: 'Nunito_300Light', // big, airy hero titles (Golden hour Home)
+  semibold: 'Nunito_600SemiBold',
 };
 
 export const avatarPalette = ['#DD5368', '#4161A8', '#D28517', '#547690', '#B5838D', '#E0905A'];
