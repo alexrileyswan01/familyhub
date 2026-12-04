@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import React, { useMemo } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
+import { NotificationBadge } from '@/components/NotificationBadge';
 import { Avatar, AvatarStack, Card, EmptyState, Glass, IconButton, Screen, SectionHeader } from '@/components/ui';
 import { buildAgenda, kindStyle, relativeDay } from '@/features/calendar-reminders/agenda';
 import { ReminderRow } from '@/features/calendar-reminders/ReminderRow';
@@ -28,6 +29,12 @@ export default function HomeScreen() {
     .filter((r) => !r.completed && (r.shared || r.createdBy === me?.id))
     .sort((a, b) => (a.dueAt ?? '9').localeCompare(b.dueAt ?? '9'))
     .slice(0, 3), [reminders, me?.id]);
+  // the bell's badge: reminders due by the end of today (overdue ones included) that aren't done yet
+  const dueNow = useMemo(() => {
+    const endOfToday = new Date(); endOfToday.setHours(23, 59, 59, 999);
+    return reminders.filter((r) => !r.completed && (r.shared || r.createdBy === me?.id)
+      && r.dueAt && new Date(r.dueAt) <= endOfToday).length;
+  }, [reminders, me?.id]);
   const exchange = groups.find((g) => g.exchange && !g.exchange.drawnAt);
   const ideas = useAppStore((s) => s.ideas);
   const nextBday = useMemo(() => buildAgenda(events, members, new Date(), 366).find((e) => e.kind === 'birthday'), [events, members]);
@@ -49,6 +56,11 @@ export default function HomeScreen() {
       subtitle={family?.name}
       right={me ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+          <View>
+            <IconButton icon={dueNow > 0 ? 'notifications' : 'notifications-outline'}
+              label={dueNow > 0 ? `Reminders, ${dueNow} due today` : 'Reminders'} onPress={() => router.push('/reminders')} />
+            <NotificationBadge count={dueNow} />
+          </View>
           <IconButton icon="settings-outline" label="Settings and sign out" onPress={() => router.push('/family')} />
           <Avatar user={me} size={48} ring onEditPhoto={() => editPhoto(me.id, Boolean(me.photoUri))} />
         </View>
