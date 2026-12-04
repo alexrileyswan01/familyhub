@@ -118,7 +118,7 @@ export function TodayCards() {
 
   const cards = chip.kinds.map((kind) => {
     if (kind === 'birthday') {
-      if (!birthday) return <TodayCard key={kind} kind={kind} title={'Add\nbirthdays'} sub="So nobody’s day sneaks up on you" icon="add" label="Add birthdays" onPress={() => router.push('/family')} />;
+      if (!birthday) return <TodayCard key={kind} kind={kind} title={'Add\nbirthdays'} sub="Never miss a big day" icon="add" label="Add birthdays" onPress={() => router.push('/family')} />;
       const n = daysUntil(birthday.start);
       const name = birthday.title.replace(/'s Birthday.*$/, '');
       return <TodayCard key={kind} kind={kind} title={`${name}’s\nbirthday`} icon="arrow-forward" label="Plan a gift" onPress={() => router.push('/(tabs)/gifting')}

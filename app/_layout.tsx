@@ -52,7 +52,7 @@ export default function RootLayout() {
         <View key={`${scheme}-${fontsLoaded ? 'f' : 'nf'}`} style={{ flex: 1 }}>
           <Stack screenOptions={{
             headerTintColor: colors.primaryDark, headerStyle: { backgroundColor: colors.bg },
-            headerShadowVisible: false, headerTitleStyle: { color: colors.text, fontFamily: 'Fredoka_600SemiBold' },
+            headerShadowVisible: false, headerTitleStyle: { color: colors.text, fontFamily: 'Nunito_700Bold' },
             contentStyle: { backgroundColor: colors.bg }, headerBackButtonDisplayMode: 'minimal',
             // One calm, consistent page transition on both phones: slide in from the side, swipe back to return.
             animation: Platform.OS === 'ios' ? 'default' : 'slide_from_right', gestureEnabled: true,
