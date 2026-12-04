@@ -46,6 +46,7 @@ export default function HomeScreen() {
   const family = useAppStore((s) => s.family);
   const setMemberPhoto = useAppStore((s) => s.setMemberPhoto);
   const [filter, setFilter] = useState(FILTERS[0]);
+  const [scrolled, setScrolled] = useState(false); // the clock's backdrop only shows once the page moves
 
   // White status bar text over the navy hero. Rendered only while Home is on screen: the newest
   // <StatusBar> wins, and when this one goes away the app's normal one takes over again.
@@ -57,7 +58,10 @@ export default function HomeScreen() {
     const todos: HomeItem[] = reminders
       .filter((r) => !r.completed && r.dueAt && (r.shared || r.createdBy === me?.id))
       .map((r) => ({ id: r.id, title: r.title, start: r.dueAt!, allDay: false, assignedMemberIds: r.assignedMemberId ? [r.assignedMemberId] : [], kind: 'todo' }));
-    return [...buildAgenda(events, members, new Date(), 60, groups), ...todos].sort((a, b) => a.start.localeCompare(b.start));
+    // Soonest first; on the same day, the family's own plans come before a holiday.
+    const rank = (e: HomeItem) => (e.kind === 'holiday' ? 1 : 0);
+    return [...buildAgenda(events, members, new Date(), 60, groups), ...todos]
+      .sort((a, b) => a.start.localeCompare(b.start) || rank(a) - rank(b));
   }, [events, members, reminders, me?.id, groups]);
   // On "All", holidays shouldn't crowd out the family's own plans: just the next two, then "See all".
   const shown = useMemo(() => {
@@ -110,9 +114,10 @@ export default function HomeScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       {focused && <StatusBar style="light" />}
-      {/* keeps the clock readable when the page scrolls under it */}
-      <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top, backgroundColor: hero.sky[0], zIndex: 2 }} />
-      <ScrollView contentContainerStyle={{ paddingBottom: 140 }} showsVerticalScrollIndicator={false}>
+      {/* keeps the clock readable once the page scrolls under it; at the top the sky shows through */}
+      {scrolled && <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top, backgroundColor: hero.sky[0], zIndex: 2 }} />}
+      <ScrollView contentContainerStyle={{ paddingBottom: 140 }} showsVerticalScrollIndicator={false} scrollEventThrottle={32}
+        onScroll={(ev) => { const y = ev.nativeEvent.contentOffset.y > 8; if (y !== scrolled) setScrolled(y); }}>
         {/* ---------- Golden hour hero ---------- */}
         <View style={{ paddingTop: insets.top + spacing.md, paddingHorizontal: 24, paddingBottom: 52, backgroundColor: hero.sky[1], overflow: 'hidden' }}>
           <HeroArt />
@@ -193,7 +198,7 @@ export default function HomeScreen() {
                   <View style={{ flex: 1 }}>
                     <Text textBreakStrategy="simple" numberOfLines={1} style={{ fontFamily: fonts.semibold, fontSize: 15, color: hero.text }}>{e.title}</Text>
                     <Text textBreakStrategy="simple" numberOfLines={1} style={{ fontFamily: fonts.light, fontSize: 13, color: hero.muted }}>
-                      {relativeDay(e.start)}{e.allDay ? '' : ` · ${timeOf(e)}`}{e.kind === 'todo' ? ' · to-do' : ''}
+                      {relativeDay(e.start)}{e.allDay ? '' : ` · ${timeOf(e)}`}{e.kind === 'todo' ? ' · to-do' : e.href ? ' · gift swap' : ''}
                     </Text>
                   </View>
                   <Ionicons name="chevron-forward" size={16} color={hero.muted} />
@@ -220,7 +225,7 @@ export default function HomeScreen() {
 
           <Glass tint="lavender" rounded={radius.lg} style={{ paddingVertical: spacing.md, paddingHorizontal: spacing.sm }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: spacing.sm, marginBottom: spacing.sm }}>
-              <Text textBreakStrategy="simple" style={{ fontFamily: fonts.displayMedium, fontSize: 16, color: colors.text }}>Family</Text>
+              <Text textBreakStrategy="simple" style={{ fontFamily: fonts.semibold, fontSize: 17, color: colors.text }}>Family</Text>
               <Pressable onPress={() => router.push('/family')} hitSlop={10} accessibilityRole="button">
                 <Text textBreakStrategy="simple" style={{ fontFamily: fonts.bodyBold, fontSize: 13, color: colors.primaryDark }}>{needPhotos ? 'Add photos' : 'See all'}</Text>
               </Pressable>
