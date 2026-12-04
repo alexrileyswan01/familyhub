@@ -16,7 +16,7 @@ import { HeroArt, HeroIconButton, HouseMark, hero } from './HomeHero';
 
 type Kind = EventKind | 'todo';
 /** One line on Home: a calendar event, an automatic birthday, or an open to-do (reminder). */
-type HomeItem = Pick<AgendaItem, 'id' | 'title' | 'start' | 'allDay' | 'notes' | 'assignedMemberIds' | 'emoji'> & { kind: Kind };
+type HomeItem = Pick<AgendaItem, 'id' | 'title' | 'start' | 'allDay' | 'notes' | 'assignedMemberIds' | 'emoji' | 'href'> & { kind: Kind };
 
 const FILTERS: { label: string; kinds: Kind[] | null }[] = [
   { label: 'All', kinds: null },
@@ -57,8 +57,8 @@ export default function HomeScreen() {
     const todos: HomeItem[] = reminders
       .filter((r) => !r.completed && r.dueAt && (r.shared || r.createdBy === me?.id))
       .map((r) => ({ id: r.id, title: r.title, start: r.dueAt!, allDay: false, assignedMemberIds: r.assignedMemberId ? [r.assignedMemberId] : [], kind: 'todo' }));
-    return [...buildAgenda(events, members, new Date(), 60), ...todos].sort((a, b) => a.start.localeCompare(b.start));
-  }, [events, members, reminders, me?.id]);
+    return [...buildAgenda(events, members, new Date(), 60, groups), ...todos].sort((a, b) => a.start.localeCompare(b.start));
+  }, [events, members, reminders, me?.id, groups]);
   // On "All", holidays shouldn't crowd out the family's own plans: just the next two, then "See all".
   const shown = useMemo(() => {
     if (filter.kinds) return items.filter((e) => filter.kinds!.includes(e.kind));
@@ -88,6 +88,7 @@ export default function HomeScreen() {
   /** Tapping a row: look at it. */
   const view = (e: HomeItem) => {
     if (e.kind === 'todo') return router.push('/reminders');
+    if (e.href) return router.push(e.href as never);
     if (e.kind === 'birthday') return router.push('/(tabs)/gifting');
     router.push(`/(tabs)/calendar?date=${dateOf(e)}`);
   };
@@ -101,7 +102,7 @@ export default function HomeScreen() {
     event: { label: 'See details', icon: 'calendar-outline' },
     holiday: { label: 'Plan something', icon: 'add' },
     birthday: { label: 'Plan a gift', icon: 'gift-outline' },
-    'gift-deadline': { label: 'See details', icon: 'calendar-outline' },
+    'gift-deadline': { label: 'Open gift swap', icon: 'gift-outline' },
     todo: { label: 'Open to-dos', icon: 'checkbox-outline' },
   };
   const isTodos = filter.kinds?.[0] === 'todo';

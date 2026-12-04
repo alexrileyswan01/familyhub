@@ -18,14 +18,15 @@ const WEEK = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 export default function CalendarScreen() {
   const members = useFamilyMembers();
   const events = useAppStore((s) => s.events);
+  const groups = useAppStore((s) => s.groups);
   const [month, setMonth] = useState(() => { const d = new Date(); d.setDate(1); return d; });
   const [selected, setSelected] = useState(new Date());
   const [editing, setEditing] = useState<Partial<FamilyEvent> | null>(null);
 
   const all = useMemo(() => {
     const start = new Date(month.getFullYear(), month.getMonth() - 1, 1);
-    return buildAgenda(events, members, start, 120);
-  }, [events, members, month]);
+    return buildAgenda(events, members, start, 120, groups);
+  }, [events, members, month, groups]);
 
   const cells = useMemo(() => {
     const first = new Date(month.getFullYear(), month.getMonth(), 1);
@@ -91,12 +92,12 @@ export default function CalendarScreen() {
       <SectionHeader title={relativeDay(selected.toISOString())} action="+ Add" onAction={openNew} />
       {dayEvents.length === 0
         ? <Text style={[type.small, { marginBottom: spacing.md }]}>Nothing planned. A free day! ☕</Text>
-        : dayEvents.map((e, i) => <EventCard key={e.id} event={e} index={i} onPress={() => !e.virtual && setEditing(e)} />)}
+        : dayEvents.map((e, i) => <EventCard key={e.id} event={e} index={i} onPress={() => (e.href ? router.push(e.href as never) : !e.virtual && setEditing(e))} />)}
 
       <SectionHeader title="Upcoming" />
       {upcoming.length === 0
         ? <EmptyState emoji="🗓️" title="Your calendar is wide open" body="Add a birthday, holiday dinner or soccer game." actionLabel="Add event" onAction={openNew} />
-        : upcoming.map((e, i) => <EventCard key={e.id} event={e} index={i} onPress={() => !e.virtual && setEditing(e)} />)}
+        : upcoming.map((e, i) => <EventCard key={e.id} event={e} index={i} onPress={() => (e.href ? router.push(e.href as never) : !e.virtual && setEditing(e))} />)}
 
       {editing && <EventEditor initial={editing} onClose={() => setEditing(null)} />}
     </Screen>
@@ -114,7 +115,7 @@ function EventCard({ event, index, onPress }: { event: AgendaItem; index: number
           <Text style={type.label}>{event.title}</Text>
           <Text style={type.small}>
             {relativeDay(event.start)}{event.allDay ? ' · all day' : ` · ${new Date(event.start).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`}
-            {event.virtual ? (event.kind === 'holiday' ? ' · holiday' : ' · from profile') : ''}{event.deviceCalendarEventId ? ' · 📱 synced' : ''}
+            {event.virtual ? (event.kind === 'holiday' ? ' · holiday' : event.href ? ' · gift swap' : ' · from profile') : ''}{event.deviceCalendarEventId ? ' · 📱 synced' : ''}
           </Text>
         </View>
         <AvatarStack users={members.filter((m) => event.assignedMemberIds.includes(m.id))} size={26} />
