@@ -66,11 +66,14 @@ interface AppState {
   addEvent: (e: Draft<FamilyEvent>) => FamilyEvent;
   updateEvent: (id: ID, patch: Partial<FamilyEvent>) => void;
   deleteEvent: (id: ID) => void;
+  /** Put back something just deleted (the Undo button on the toast). Keeps the same id. */
+  restoreEvent: (e: FamilyEvent) => void;
 
   addReminder: (r: Draft<ReminderItem>) => ReminderItem;
   updateReminder: (id: ID, patch: Partial<ReminderItem>) => void;
   toggleReminder: (id: ID) => void;
   deleteReminder: (id: ID) => void;
+  restoreReminder: (r: ReminderItem) => void;
 
   addGroup: (g: Draft<GiftingGroup>) => GiftingGroup;
   updateGroup: (id: ID, patch: Partial<GiftingGroup>) => void;
@@ -78,6 +81,7 @@ interface AppState {
   addIdea: (i: Draft<GiftIdea>) => GiftIdea;
   updateIdea: (id: ID, patch: Partial<GiftIdea>) => void;
   deleteIdea: (id: ID) => void;
+  restoreIdea: (i: GiftIdea) => void;
   toggleClaim: (id: ID) => void;
 
   setAssignments: (groupId: ID, pairs: { giverId: ID; receiverId: ID }[]) => void;
@@ -99,6 +103,16 @@ const empty = {
   currentUserId: null, users: {}, family: null, invites: [], events: [], reminders: [], groups: [],
   ideas: [], assignments: [], accounts: [], messages: [], sessions: [], mode: null as DataMode | null,
 };
+
+// Deletes still on their way to the server, so an Undo can wait for them before re-adding.
+const pendingDeletes = new Map<string, Promise<unknown>>();
+const removeTracked = (table: Parameters<typeof cloud.cloudWrite.remove>[0], id: ID) => {
+  const p = cloud.cloudWrite.remove(table, id);
+  pendingDeletes.set(id, p);
+  p.finally(() => { if (pendingDeletes.get(id) === p) pendingDeletes.delete(id); });
+  return p;
+};
+const afterDelete = (id: ID) => pendingDeletes.get(id) ?? Promise.resolve();
 
 /** Send a change to Supabase. If it fails, say so and reload, so the phone never drifts from the family copy. */
 const save = (p: Promise<cloud.CloudResult<unknown>>) => {
@@ -265,7 +279,11 @@ export const useAppStore = create<AppState>()(
         },
         deleteEvent: (id) => {
           set((s) => ({ events: s.events.filter((e) => e.id !== id) }));
-          if (isCloud()) save(cloud.cloudWrite.remove('events', id));
+          if (isCloud()) save(removeTracked('events', id));
+        },
+        restoreEvent: (e) => {
+          set((s) => ({ events: s.events.some((x) => x.id === e.id) ? s.events : [...s.events, e] }));
+          if (isCloud()) save(afterDelete(e.id).then(() => cloud.cloudWrite.insert('events', eventToRow(e))));
         },
 
         addReminder: (r) => {
@@ -285,7 +303,11 @@ export const useAppStore = create<AppState>()(
         },
         deleteReminder: (id) => {
           set((s) => ({ reminders: s.reminders.filter((r) => r.id !== id) }));
-          if (isCloud()) save(cloud.cloudWrite.remove('reminders', id));
+          if (isCloud()) save(removeTracked('reminders', id));
+        },
+        restoreReminder: (r) => {
+          set((s) => ({ reminders: s.reminders.some((x) => x.id === r.id) ? s.reminders : [...s.reminders, r] }));
+          if (isCloud()) save(afterDelete(r.id).then(() => cloud.cloudWrite.insert('reminders', reminderToRow(r))));
         },
 
         addGroup: (g) => {
@@ -321,7 +343,16 @@ export const useAppStore = create<AppState>()(
         },
         deleteIdea: (id) => {
           set((s) => ({ ideas: s.ideas.filter((i) => i.id !== id) }));
-          if (isCloud()) save(cloud.cloudWrite.remove('gift_ideas', id));
+          if (isCloud()) save(removeTracked('gift_ideas', id));
+        },
+        restoreIdea: (i) => {
+          set((s) => ({ ideas: s.ideas.some((x) => x.id === i.id) ? s.ideas : [i, ...s.ideas] }));
+          if (!isCloud()) return;
+          // the claim was removed with the idea; put it back after the idea exists
+          const claim = i.claimedById
+            ? () => cloud.cloudWrite.insert('gift_claims', { idea_id: i.id, family_id: famId(), claimed_by: i.claimedById, purchased: Boolean(i.purchased) })
+            : null;
+          save(afterDelete(i.id).then(() => cloud.cloudWrite.insert('gift_ideas', ideaToRow(i, famId()))).then((r) => (r.ok && claim ? claim() : r)));
         },
         toggleClaim: (id) => {
           const idea = get().ideas.find((i) => i.id === id);

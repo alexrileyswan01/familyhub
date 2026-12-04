@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Avatar, Button, Chip, ChipRow, Field, Glass, Sheet } from '@/components/ui';
-import { toast } from '@/components/Toast';
+import { toast, undoToast } from '@/components/Toast';
 import { haptics } from '@/services/haptics';
 import { cancelReminder, describeScheduleFailure, scheduleReminder } from '@/services/notificationService';
 import { dispatchZap, isZapConfigured } from '@/services/zapierService';
@@ -42,7 +42,7 @@ const RECUR: Recurrence[] = ['none', 'daily', 'weekly', 'monthly', 'yearly'];
 
 export function ReminderEditor({ visible, onClose, initial }: { visible: boolean; onClose: () => void; initial?: Partial<ReminderItem> }) {
   const members = useFamilyMembers();
-  const { addReminder, updateReminder, deleteReminder } = useAppStore();
+  const { addReminder, updateReminder, deleteReminder, restoreReminder } = useAppStore();
   const [title, setTitle] = useState(initial?.title ?? '');
   const [due, setDue] = useState(initial?.dueAt ? new Date(initial.dueAt) : (() => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(9, 0, 0, 0); return d; })());
   const [recurrence, setRecurrence] = useState<Recurrence>(initial?.recurrence ?? 'none');
@@ -83,7 +83,15 @@ export function ReminderEditor({ visible, onClose, initial }: { visible: boolean
         <Chip label="🔒 Just me" selected={!shared} onPress={() => setShared(false)} />
       </ChipRow>
       <Button label="Save reminder" onPress={save} loading={busy} />
-      {initial?.id && <Button label="Delete" variant="danger" style={{ marginTop: spacing.sm }} onPress={() => { cancelReminder(initial.notificationId); deleteReminder(initial.id!); onClose(); }} />}
+      {initial?.id && <Button label="Delete" variant="danger" style={{ marginTop: spacing.sm }} onPress={() => {
+        const removed = useAppStore.getState().reminders.find((r) => r.id === initial.id);
+        cancelReminder(initial.notificationId); deleteReminder(initial.id!); onClose();
+        if (removed) undoToast('Reminder deleted', async () => {
+          restoreReminder({ ...removed, notificationId: undefined });
+          const sched = await scheduleReminder(removed); // bring its alert back too
+          if (sched.ok) updateReminder(removed.id, { notificationId: sched.id });
+        });
+      }} />}
     </Sheet>
   );
 }

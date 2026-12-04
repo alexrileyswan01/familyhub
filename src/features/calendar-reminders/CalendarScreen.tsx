@@ -2,7 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { AvatarStack, Button, Card, Chip, ChipRow, EmptyState, Field, IconButton, Screen, SectionHeader, Sheet } from '@/components/ui';
-import { toast } from '@/components/Toast';
+import { toast, undoToast } from '@/components/Toast';
 import { syncEventToDevice, removeEventFromDevice } from '@/services/calendarService';
 import { haptics } from '@/services/haptics';
 import { dispatchZap, isZapConfigured } from '@/services/zapierService';
@@ -117,7 +117,7 @@ const KINDS: EventKind[] = ['event', 'birthday', 'holiday', 'gift-deadline'];
 
 function EventEditor({ initial, onClose }: { initial: Partial<FamilyEvent>; onClose: () => void }) {
   const members = useFamilyMembers();
-  const { addEvent, updateEvent, deleteEvent, family } = useAppStore();
+  const { addEvent, updateEvent, deleteEvent, restoreEvent, family } = useAppStore();
   const [title, setTitle] = useState(initial.title ?? '');
   const [kind, setKind] = useState<EventKind>(initial.kind ?? 'event');
   const [start, setStart] = useState(new Date(initial.start ?? Date.now()));
@@ -166,7 +166,17 @@ function EventEditor({ initial, onClose }: { initial: Partial<FamilyEvent>; onCl
       </View>
       <Button label="Save event" onPress={save} loading={busy} />
       {initial.id && <Button label="Delete event" variant="danger" style={{ marginTop: spacing.sm }}
-        onPress={() => { removeEventFromDevice(initial.deviceCalendarEventId); deleteEvent(initial.id!); onClose(); }} />}
+        onPress={() => {
+          const removed = useAppStore.getState().events.find((e) => e.id === initial.id);
+          removeEventFromDevice(initial.deviceCalendarEventId); deleteEvent(initial.id!); onClose();
+          if (removed) undoToast('Event deleted', async () => {
+            restoreEvent({ ...removed, deviceCalendarEventId: undefined });
+            if (removed.deviceCalendarEventId) { // it was on the phone calendar too: put it back there
+              const r = await syncEventToDevice(removed);
+              if (r.ok) updateEvent(removed.id, { deviceCalendarEventId: r.deviceEventId });
+            }
+          });
+        }} />}
     </Sheet>
   );
 }
