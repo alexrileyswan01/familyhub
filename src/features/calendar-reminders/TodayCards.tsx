@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { haptics } from '@/services/haptics';
 import { useAppStore, useCurrentUser, useFamilyMembers } from '@/store/appStore';
@@ -23,7 +23,7 @@ type Kind = keyof typeof C;
 const CHIPS: { label: string; kinds: Kind[] }[] = [
   { label: 'All', kinds: ['birthday', 'swap', 'game'] },
   { label: 'Birthdays', kinds: ['birthday'] },
-  { label: 'Gift swaps', kinds: ['swap'] },
+  { label: 'Swaps', kinds: ['swap'] },
   { label: 'Games', kinds: ['game'] },
   { label: 'To-dos', kinds: ['todo'] },
 ];
@@ -143,19 +143,21 @@ export function TodayCards() {
       <Text accessibilityRole="header" style={{ fontFamily: fonts.light, fontSize: 32, lineHeight: 36, letterSpacing: -0.6, color: colors.text }}>
         What’s the{'\n'}<Text style={{ color: colors.primaryDark }}>family</Text> up to today?
       </Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 18, marginHorizontal: -20 }}
-        contentContainerStyle={{ paddingHorizontal: 20, gap: 8 }} accessibilityRole="tablist">
+      {/* Segmented control: all five filters fit the width, no sideways scrolling. */}
+      <View accessibilityRole="tablist" style={{ flexDirection: 'row', marginTop: 18, padding: 4, gap: 4, borderRadius: 22, borderCurve: 'continuous',
+        backgroundColor: colors.surfaceAlt }}>
         {CHIPS.map((c) => {
           const on = c.label === chip.label;
           return (
-            <Pressable key={c.label} onPress={() => { haptics.select(); setChip(c); }} accessibilityRole="tab" accessibilityState={{ selected: on }} hitSlop={4}
-              style={{ height: 34, paddingHorizontal: 14, borderRadius: 17, justifyContent: 'center', backgroundColor: on ? colors.primary : colors.surface,
-                borderWidth: on ? 0 : 1, borderColor: colors.border }}>
-              <Text textBreakStrategy="simple" style={{ fontFamily: fonts.semibold, fontSize: 13, color: on ? colors.onPrimary : colors.textMuted }}>{c.label}</Text>
+            <Pressable key={c.label} onPress={() => { haptics.select(); setChip(c); }} accessibilityRole="tab" accessibilityState={{ selected: on }}
+              style={{ flex: 1, height: 36, borderRadius: 18, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2,
+                backgroundColor: on ? colors.primary : 'transparent' }}>
+              <Text textBreakStrategy="simple" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}
+                style={{ fontFamily: on ? fonts.bodyBold : fonts.semibold, fontSize: 13, color: on ? colors.onPrimary : colors.textMuted }}>{c.label}</Text>
             </Pressable>
           );
         })}
-      </ScrollView>
+      </View>
       {cards}
     </View>
   );
