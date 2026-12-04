@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Text } from 'react-native';
-import Animated, { BounceIn, FadeIn } from 'react-native-reanimated';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { Button, Card, Field, Screen } from '@/components/ui';
 import { haptics } from '@/services/haptics';
 import { useAppStore, useCurrentUser, useFamilyMembers } from '@/store/appStore';
@@ -69,7 +69,7 @@ export default function EmojiGuess() {
       <Text style={[type.small, { marginBottom: spacing.sm }]}>Puzzle {round + 1} of {ROUNDS} · {p.category}</Text>
       {players.length > 1 && <TurnBanner player={current} />}
       <Card style={{ alignItems: 'center', paddingVertical: spacing.xxl }}>
-        <Animated.Text key={round} entering={BounceIn} style={{ fontSize: 64 }}>{p.emoji}</Animated.Text>
+        <Animated.Text key={round} entering={FadeIn.duration(200)} style={{ fontSize: 64 }}>{p.emoji}</Animated.Text>
       </Card>
       {result ? (
         <Animated.View entering={FadeIn}>

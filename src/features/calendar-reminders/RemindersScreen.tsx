@@ -1,7 +1,8 @@
 import { useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Button, Chip, ChipRow, EmptyState, Screen, SectionHeader } from '@/components/ui';
+import { Button, EmptyState, Screen, Segmented, SectionHeader } from '@/components/ui';
 import { useAppStore, useCurrentUser } from '@/store/appStore';
+import { spacing } from '@/theme';
 import type { ReminderItem } from '@/types/models';
 import { ReminderEditor, ReminderRow } from './ReminderRow';
 
@@ -23,11 +24,8 @@ export default function RemindersScreen() {
 
   return (
     <Screen edges={[]}>
-      <ChipRow>
-        <Chip label="To do" selected={filter === 'all'} onPress={() => setFilter('all')} />
-        <Chip label="Assigned to me" selected={filter === 'mine'} onPress={() => setFilter('mine')} />
-        <Chip label="Done" selected={filter === 'done'} onPress={() => setFilter('done')} />
-      </ChipRow>
+      <Segmented value={filter} onChange={setFilter} style={{ marginTop: spacing.md }}
+        options={[{ id: 'all', label: 'To do' }, { id: 'mine', label: 'Mine' }, { id: 'done', label: 'Done' }]} />
       <Button label="New reminder" icon="add" onPress={() => setEditing({})} />
       <SectionHeader title={filter === 'done' ? 'Finished' : 'Up next'} />
       {visible.length === 0

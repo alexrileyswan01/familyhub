@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Pressable, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { interpolate, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { Button, Chip, ChipRow, Screen } from '@/components/ui';
+import { Button, Chip, ChipRow, Screen, Segmented } from '@/components/ui';
 import { haptics } from '@/services/haptics';
 import { useAppStore, useCurrentUser, useFamilyMembers } from '@/store/appStore';
 import { colors, radius, spacing, type, tabular } from '@/theme';
@@ -85,12 +85,9 @@ export default function MemoryMatch() {
       <Screen edges={[]}>
         <Text style={[type.label, { marginBottom: 6 }]}>Card theme</Text>
         <ChipRow>{(Object.keys(MEMORY_DECKS) as Deck[]).map((d) => <Chip key={d} label={d} selected={deckName === d} onPress={() => setDeckName(d)} />)}</ChipRow>
-        <Text style={[type.label, { marginBottom: 6 }]}>Size</Text>
-        <ChipRow>
-          <Chip label="Little ones (4 pairs)" selected={pairs === 4} onPress={() => setPairs(4)} />
-          <Chip label="Classic (6 pairs)" selected={pairs === 6} onPress={() => setPairs(6)} />
-          <Chip label="Big (8 pairs)" selected={pairs === 8} onPress={() => setPairs(8)} />
-        </ChipRow>
+        <Text style={[type.label, { marginBottom: 6 }]}>How many pairs?</Text>
+        <Segmented value={String(pairs) as '4' | '6' | '8'} onChange={(v) => setPairs(Number(v))}
+          options={[{ id: '4', label: 'Easy · 4' }, { id: '6', label: 'Classic · 6' }, { id: '8', label: 'Big · 8' }]} />
         <PlayerPicker selected={playerIds} onChange={setPlayerIds} onStart={start} intro="Flip two cards to find a match. Find one and you go again!" />
       </Screen>
     );

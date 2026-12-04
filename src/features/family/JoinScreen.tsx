@@ -4,7 +4,7 @@ import { Text } from 'react-native';
 import { Button, Card, Field, Screen } from '@/components/ui';
 import { toast } from '@/components/Toast';
 import { useAppStore, useCurrentUser } from '@/store/appStore';
-import { spacing, type } from '@/theme';
+import { fonts, spacing, type } from '@/theme';
 
 /** Deep link target: familyhub://join/ABC123 (or the Lovable-hosted https invite page). */
 export default function JoinScreen() {
@@ -22,7 +22,7 @@ export default function JoinScreen() {
       <Card>
         <Text style={{ fontSize: 48, textAlign: 'center' }}>💌</Text>
         <Text style={[type.h2, { textAlign: 'center' }]}>You’ve been invited!</Text>
-        <Text style={[type.body, { textAlign: 'center', marginVertical: spacing.md }]}>Invite code <Text style={{ fontWeight: '800' }}>{code}</Text></Text>
+        <Text style={[type.body, { textAlign: 'center', marginVertical: spacing.md }]}>Invite code <Text style={{ fontFamily: fonts.bodyBold }}>{code}</Text></Text>
         {!signedIn ? (
           <>
             <Text style={[type.small, { textAlign: 'center', marginBottom: spacing.md }]}>Sign in with your email first, then enter this code on the next screen.</Text>

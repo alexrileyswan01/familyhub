@@ -1,9 +1,10 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React from 'react';
 import { Text, View } from 'react-native';
 import { Card, Screen, SectionHeader } from '@/components/ui';
 import { useAppStore } from '@/store/appStore';
-import { colors, radius, spacing, type } from '@/theme';
+import { colors, fonts, radius, spacing, type } from '@/theme';
 
 const GAMES = [
   { route: '/games/trivia', emoji: '🧠', title: 'Family Trivia & Would You Rather', blurb: 'Fun facts, questions about your own family, and silly choices.', color: colors.sky },
@@ -18,20 +19,22 @@ export default function GamesHubScreen() {
   return (
     <Screen title="Games" subtitle="Quick, cozy games to play together">
       {played > 0 && (
-        <View style={{ backgroundColor: colors.surfaceAlt, borderRadius: radius.md, padding: spacing.md, marginBottom: spacing.md }}>
-          <Text style={type.label}>🔥 {played} game{played > 1 ? 's' : ''} played together. Keep it going!</Text>
+        <View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingHorizontal: 12, borderRadius: radius.pill, backgroundColor: colors.primary + '22', marginBottom: spacing.md }}>
+          <Text style={{ fontSize: 14 }}>🔥</Text>
+          <Text style={[type.small, { color: colors.primaryDark, fontFamily: fonts.bodyBold }]}>{played} game{played > 1 ? 's' : ''} played together</Text>
         </View>
       )}
       {GAMES.map((g, i) => (
         <Card key={g.route} index={i} onPress={() => router.push(g.route)}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-            <View style={{ width: 64, height: 64, borderRadius: radius.md, backgroundColor: g.color, alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ width: 64, height: 64, borderRadius: 20, borderCurve: 'continuous', backgroundColor: g.color, alignItems: 'center', justifyContent: 'center' }}>
               <Text style={{ fontSize: 34 }}>{g.emoji}</Text>
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={type.h2}>{g.title}</Text>
+              <Text style={type.label}>{g.title}</Text>
               <Text style={type.small}>{g.blurb}</Text>
             </View>
+            <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
           </View>
         </Card>
       ))}

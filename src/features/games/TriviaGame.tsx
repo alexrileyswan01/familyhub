@@ -1,10 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
-import { Button, Card, Chip, ChipRow, Screen } from '@/components/ui';
+import Animated, { FadeIn } from 'react-native-reanimated';
+import { Button, Card, Screen, Segmented } from '@/components/ui';
 import { haptics } from '@/services/haptics';
 import { useAppStore, useCurrentUser, useFamilyMembers } from '@/store/appStore';
-import { colors, radius, spacing, touch, type, tabular } from '@/theme';
+import { colors, fonts, radius, spacing, touch, type, tabular } from '@/theme';
 import { PlayerPicker, Scoreboard, TurnBanner } from './PlayerPicker';
 import { familyQuestions, TRIVIA, TriviaQ, WOULD_YOU_RATHER } from './prompts';
 
@@ -55,10 +55,7 @@ export default function TriviaGame() {
   if (!started) {
     return (
       <Screen edges={[]}>
-        <ChipRow>
-          <Chip label="🧠 Trivia" selected={mode === 'trivia'} onPress={() => setMode('trivia')} />
-          <Chip label="🤔 Would You Rather" selected={mode === 'wyr'} onPress={() => setMode('wyr')} />
-        </ChipRow>
+        <Segmented value={mode} onChange={setMode} options={[{ id: 'trivia', label: '🧠 Trivia' }, { id: 'wyr', label: '🤔 Would you rather' }]} />
         <PlayerPicker selected={playerIds} onChange={setPlayerIds} onStart={() => setStarted(true)}
           intro={mode === 'trivia' ? `${ROUNDS} quick questions, including a few about your own family. Players take turns.` : 'Pick one, then explain why! There are no wrong answers, just good stories.'} />
       </Screen>
@@ -86,13 +83,13 @@ export default function TriviaGame() {
             const bg = picked === null ? colors.surface : isAnswer ? colors.sage : picked === i ? colors.primary : colors.surface;
             return (
               <Pressable key={o} onPress={() => answer(i)} accessibilityRole="button" accessibilityLabel={o}
-                style={{ minHeight: touch + 8, backgroundColor: bg, borderRadius: radius.md, padding: spacing.md, marginBottom: spacing.sm, justifyContent: 'center', borderWidth: 1.5, borderColor: colors.border }}>
-                <Text style={{ fontSize: 18, fontWeight: '600', color: picked !== null && isAnswer ? colors.white : picked === i ? colors.onPrimary : colors.text }}>{o}</Text>
+                style={{ minHeight: touch + 8, backgroundColor: bg, borderRadius: radius.md, borderCurve: 'continuous', padding: spacing.md, marginBottom: spacing.sm, justifyContent: 'center', borderWidth: 1.5, borderColor: picked !== null && (isAnswer || picked === i) ? bg : colors.border }}>
+                <Text style={{ fontSize: 18, fontFamily: fonts.semibold, color: picked !== null && isAnswer ? colors.white : picked === i ? colors.onPrimary : colors.text }}>{o}</Text>
               </Pressable>
             );
           })}
           {picked !== null && (
-            <Animated.View entering={ZoomIn}>
+            <Animated.View entering={FadeIn.duration(180)}>
               <Text style={[type.h2, { textAlign: 'center', marginVertical: spacing.sm }]}>
                 {picked === questions[round].answer ? '🎉 Nice one!' : `So close! It’s ${questions[round].options[questions[round].answer]}.`}
               </Text>
@@ -106,7 +103,7 @@ export default function TriviaGame() {
           {wyr[round].map((o, i) => (
             <Pressable key={o} onPress={() => answer(i)} accessibilityRole="button"
               style={{ minHeight: 110, backgroundColor: picked === i ? colors.primary : i === 0 ? colors.sky : colors.sun, borderRadius: radius.lg, padding: spacing.lg, marginBottom: spacing.md, justifyContent: 'center', opacity: picked !== null && picked !== i ? 0.5 : 1 }}>
-              <Text style={{ fontSize: 22, fontWeight: '800', textAlign: 'center', color: picked === i ? colors.onPrimary : '#1F2A44' }}>{o}</Text>
+              <Text style={{ fontSize: 22, fontFamily: fonts.bodyBold, textAlign: 'center', color: picked === i ? colors.onPrimary : '#1F2A44' }}>{o}</Text>
             </Pressable>
           ))}
           {picked !== null && <Text style={[type.body, { textAlign: 'center' }]}>Great pick! Now tell everyone why. 🗣️</Text>}

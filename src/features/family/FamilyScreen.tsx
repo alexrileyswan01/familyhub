@@ -1,13 +1,13 @@
 import * as Clipboard from 'expo-clipboard';
 import React, { useState } from 'react';
 import { Alert, Share, Text, View } from 'react-native';
-import { Avatar, Button, Card, Chip, ChipRow, Field, Screen, SectionHeader, Sheet } from '@/components/ui';
+import { Avatar, AvatarStack, Button, Card, Chip, ChipRow, Field, Screen, SectionHeader, Segmented, Sheet } from '@/components/ui';
 import { toast } from '@/components/Toast';
 import { haptics } from '@/services/haptics';
 import { pickProfilePhoto } from '@/services/photoService';
 import { dispatchZap } from '@/services/zapierService';
 import { useAppStore, useCurrentUser, useFamilyMembers, useThemePreference } from '@/store/appStore';
-import { colors, spacing, ThemePreference, type } from '@/theme';
+import { colors, fonts, spacing, ThemePreference, type } from '@/theme';
 import type { FamilyRole, User } from '@/types/models';
 
 const EMOJIS = ['🌻', '🎸', '🎨', '🦖', '🌹', '🎣', '🐶', '🚀', '⚽', '📚', '🍪', '🦄'];
@@ -15,7 +15,7 @@ const ROLES: { id: FamilyRole; label: string }[] = [
   { id: 'admin', label: 'Admin / Parent' }, { id: 'member', label: 'Member' }, { id: 'kid', label: 'Kid-friendly' },
 ];
 const APPEARANCE: { id: ThemePreference; label: string }[] = [
-  { id: 'system', label: 'Match my phone' }, { id: 'light', label: 'Light' }, { id: 'dark', label: 'Dark' },
+  { id: 'system', label: 'Auto' }, { id: 'light', label: 'Light' }, { id: 'dark', label: 'Dark' },
 ];
 const inviteBase = process.env.EXPO_PUBLIC_INVITE_BASE_URL ?? 'familyhub://join';
 
@@ -67,8 +67,13 @@ export default function FamilyScreen() {
 
   return (
     <Screen edges={[]}>
-      <Text style={type.title}>{family.name}</Text>
-      <Text style={[type.small, { marginBottom: spacing.md }]}>{members.length} members</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginTop: spacing.sm, marginBottom: spacing.sm }}>
+        <View style={{ flex: 1 }}>
+          <Text style={type.title} numberOfLines={2}>{family.name}</Text>
+          <Text style={type.small}>{members.length} member{members.length === 1 ? '' : 's'}</Text>
+        </View>
+        <AvatarStack users={members} size={30} />
+      </View>
 
       <SectionHeader title="Members" action={isAdmin ? '+ Add' : undefined} onAction={() => openEditor({ avatarEmoji: '🙂', role: 'member' })} />
       {members.map((m, i) => (
@@ -86,7 +91,7 @@ export default function FamilyScreen() {
       <SectionHeader title="Invite family" />
       <Card>
         <Text style={type.small}>Family code</Text>
-        <Text selectable style={{ fontSize: 32, fontWeight: '800', letterSpacing: 6, color: colors.primaryDark, marginVertical: spacing.sm }}>{family.inviteCode}</Text>
+        <Text selectable style={{ fontSize: 32, fontFamily: fonts.bodyBold, letterSpacing: 6, color: colors.primaryDark, marginVertical: spacing.sm }}>{family.inviteCode}</Text>
         <View style={{ flexDirection: 'row', gap: spacing.sm }}>
           <Button small label="Copy code" icon="copy-outline" variant="secondary" style={{ flex: 1 }}
             onPress={async () => { await Clipboard.setStringAsync(family.inviteCode); toast('Code copied!', 'success'); }} />
@@ -100,16 +105,22 @@ export default function FamilyScreen() {
         <Button label="Send invite" icon="paper-plane-outline" onPress={sendInvite} loading={sending} disabled={!isAdmin} />
         {!isAdmin && <Text style={[type.small, { marginTop: 6 }]}>Only admins can send invites. Share the code instead!</Text>}
       </Card>
-      {invites.length > 0 && invites.slice(0, 5).map((inv) => (
-        <Text key={inv.id} style={[type.small, { marginBottom: 4 }]}>✉️ {inv.sentTo ?? inv.channel} · code {inv.code} · {inv.status}</Text>
-      ))}
+      {invites.length > 0 && (
+        <Card>
+          <Text style={[type.label, { marginBottom: spacing.xs }]}>Recent invites</Text>
+          {invites.slice(0, 5).map((inv, i) => (
+            <View key={inv.id} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: 8, borderTopWidth: i ? 1 : 0, borderTopColor: colors.border }}>
+              <Text style={[type.body, { flex: 1 }]} numberOfLines={1}>{inv.sentTo ?? inv.channel}</Text>
+              <Text style={[type.small, { textTransform: 'capitalize' }]}>{inv.status}</Text>
+            </View>
+          ))}
+        </Card>
+      )}
 
       <SectionHeader title="Appearance" />
       <Card tint="lavender">
-        <Text style={[type.small, { marginBottom: spacing.sm }]}>Just for you on this account. Everyone in the family picks their own.</Text>
-        <ChipRow>{APPEARANCE.map((a) => (
-          <Chip key={a.id} label={a.label} selected={themePref === a.id} onPress={() => me && setThemePreference(me.id, a.id)} />
-        ))}</ChipRow>
+        <Text style={[type.small, { marginBottom: spacing.sm }]}>Auto matches your phone. Just for you: everyone in the family picks their own.</Text>
+        <Segmented options={APPEARANCE} value={themePref} onChange={(id) => me && setThemePreference(me.id, id)} style={{ marginBottom: 0 }} />
       </Card>
 
       <SectionHeader title="Account" />

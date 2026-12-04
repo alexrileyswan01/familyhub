@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, Text, TextInput, View } from 'react-native';
-import Animated, { FadeIn, FadeInUp } from 'react-native-reanimated';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Chip, IconButton, useKeyboardHeight } from '@/components/ui';
 import { toast } from '@/components/Toast';
@@ -11,7 +11,7 @@ import { haptics } from '@/services/haptics';
 import { isMockLLM, llm } from '@/services/llmService';
 import { scheduleReminder } from '@/services/notificationService';
 import { useAppStore, useCurrentUser, useFamilyMembers } from '@/store/appStore';
-import { colors, radius, spacing, touch, type } from '@/theme';
+import { colors, fonts, radius, spacing, touch, type } from '@/theme';
 import type { AssistantAction, ChatMessage } from '@/types/models';
 
 const SUGGESTIONS = [
@@ -127,7 +127,7 @@ export default function AssistantScreen() {
           renderItem={({ item }) => {
             const mine = item.role === 'user';
             return (
-              <Animated.View entering={FadeInUp.duration(220)} style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '86%', marginBottom: spacing.md }}>
+              <Animated.View entering={FadeIn.duration(200)} style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '86%', marginBottom: spacing.md }}>
                 <View style={{ backgroundColor: mine ? colors.primary : colors.surface, padding: spacing.md, borderRadius: radius.md,
                   borderBottomRightRadius: mine ? 4 : radius.md, borderBottomLeftRadius: mine ? radius.md : 4 }}>
                   <Text style={{ color: mine ? colors.onPrimary : colors.text, fontSize: 16, lineHeight: 22 }}>
@@ -141,7 +141,7 @@ export default function AssistantScreen() {
                       style={({ pressed }) => ({ marginTop: spacing.sm, minHeight: touch - 4, justifyContent: 'center', paddingHorizontal: spacing.md,
                         borderRadius: radius.pill, borderWidth: 1.5, borderColor: isDone ? colors.sage : colors.primary,
                         backgroundColor: isDone ? colors.sage : pressed ? colors.surfaceAlt : colors.surface })}>
-                      <Text style={{ color: isDone ? colors.white : colors.primaryDark, fontWeight: '700' }}>{isDone ? '✓ Done' : actionLabel(a)}</Text>
+                      <Text style={{ color: isDone ? colors.white : colors.primaryDark, fontFamily: fonts.bodyBold }}>{isDone ? '✓ Done' : actionLabel(a)}</Text>
                     </Pressable>
                   );
                 })}
