@@ -9,7 +9,7 @@ import { colors, spacing, type } from '@/theme';
 const validEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.trim());
 
 /**
- * Passwordless sign-in: we email a 6-digit code. New emails get an account automatically,
+ * Passwordless sign-in: we email a one-time code (6–10 digits, set in Supabase). New emails get an account automatically,
  * so there's no separate "sign up" and nothing to forget.
  */
 export default function SignInScreen() {
@@ -54,7 +54,7 @@ export default function SignInScreen() {
         {!sentTo ? (
           <>
             <Text style={type.h2}>Sign in or join</Text>
-            <Text style={[type.small, { marginTop: 4, marginBottom: spacing.md }]}>No password needed. We’ll email you a 6-digit code.</Text>
+            <Text style={[type.small, { marginTop: 4, marginBottom: spacing.md }]}>No password needed. We’ll email you a sign-in code.</Text>
             <Field label="Email" value={email} onChangeText={setEmail} placeholder="you@example.com" keyboardType="email-address"
               autoCapitalize="none" autoComplete="email" textContentType="emailAddress" onSubmitEditing={sendCode} returnKeyType="send" />
             {error ? <Text style={{ color: colors.danger, marginBottom: spacing.md }}>{error}</Text> : null}
@@ -63,12 +63,12 @@ export default function SignInScreen() {
         ) : (
           <>
             <Text style={type.h2}>Check your email</Text>
-            <Text style={[type.small, { marginTop: 4, marginBottom: spacing.md }]}>We sent a 6-digit code to {sentTo}. It can take a minute; check spam too.</Text>
-            <Field label="Code" value={code} onChangeText={(t) => setCode(t.replace(/\D/g, '').slice(0, 6))} placeholder="123456"
-              keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode" maxLength={6} autoFocus
-              style={{ fontSize: 24, letterSpacing: 8, textAlign: 'center' }} onSubmitEditing={verify} />
+            <Text style={[type.small, { marginTop: 4, marginBottom: spacing.md }]}>We sent a code to {sentTo}. Type in the newest one; it can take a minute, so check spam too.</Text>
+            <Field label="Code" value={code} onChangeText={(t) => setCode(t.replace(/\D/g, '').slice(0, 10))} placeholder="Code from the email"
+              keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode" maxLength={10} autoFocus
+              style={{ fontSize: 22, letterSpacing: 4, textAlign: 'center' }} onSubmitEditing={verify} />
             {error ? <Text style={{ color: colors.danger, marginBottom: spacing.md }}>{error}</Text> : null}
-            <Button label="Sign in" onPress={verify} loading={busy} disabled={code.length !== 6} />
+            <Button label="Sign in" onPress={verify} loading={busy} disabled={code.length < 6} />
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: spacing.sm }}>
               <Button small variant="ghost" label="Use another email" onPress={() => { setSentTo(null); setError(undefined); }} />
               <Button small variant="ghost" label="Send a new code" onPress={async () => {
