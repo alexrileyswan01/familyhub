@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { Button, Card, Screen, Segmented } from '@/components/ui';
@@ -24,8 +24,16 @@ export default function TriviaGame() {
   const [picked, setPicked] = useState<number | null>(null);
   const [startedAt] = useState(new Date().toISOString());
 
-  const questions = useMemo<TriviaQ[]>(() => shuffle([...familyQuestions(members), ...shuffle(TRIVIA)]).slice(0, ROUNDS), [members, started]);
-  const wyr = useMemo(() => shuffle(WOULD_YOU_RATHER).slice(0, ROUNDS), [started]);
+  // Shuffled once when a game starts. (Re-shuffling on every render made the question change the
+  // moment you tapped an answer.)
+  const [questions, setQuestions] = useState<TriviaQ[]>([]);
+  const [wyr, setWyr] = useState<string[][]>([]);
+  const begin = () => {
+    setQuestions(shuffle([...familyQuestions(members), ...shuffle(TRIVIA)]).slice(0, ROUNDS));
+    setWyr(shuffle(WOULD_YOU_RATHER).slice(0, ROUNDS) as string[][]);
+    setRound(0); setScores({}); setPicked(null);
+    setStarted(true);
+  };
   const players = playerIds.map((id) => members.find((m) => m.id === id)!).filter(Boolean);
   const current = players[round % Math.max(players.length, 1)];
   const finished = round >= ROUNDS;
@@ -56,7 +64,7 @@ export default function TriviaGame() {
     return (
       <Screen edges={[]}>
         <Segmented value={mode} onChange={setMode} options={[{ id: 'trivia', label: '🧠 Trivia' }, { id: 'wyr', label: '🤔 Would you rather' }]} />
-        <PlayerPicker selected={playerIds} onChange={setPlayerIds} onStart={() => setStarted(true)}
+        <PlayerPicker selected={playerIds} onChange={setPlayerIds} onStart={begin}
           intro={mode === 'trivia' ? `${ROUNDS} quick questions, including a few about your own family. Players take turns.` : 'Pick one, then explain why! There are no wrong answers, just good stories.'} />
       </Screen>
     );
