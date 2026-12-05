@@ -2,7 +2,8 @@ import React, { ReactNode, useEffect, useRef } from 'react';
 import { ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useKeyboardHeight } from '@/components/ui';
-import { HeroArt, hero, HouseMark } from '@/features/home/HomeHero';
+import { OrbitMark } from '@/components/MerrilyLogo';
+import { HeroArt, hero } from '@/features/home/HomeHero';
 import { colors, fonts, spacing } from '@/theme';
 
 /**
@@ -12,7 +13,7 @@ import { colors, fonts, spacing } from '@/theme';
 export function AuthLayout({ title, sub, children, heroExtra }: { title: string; sub: string; children: ReactNode; heroExtra?: ReactNode }) {
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
-  // While typing, the sky folds down to just the FamilyHub row so the field stays above the keyboard.
+  // While typing, the sky folds down to just the Merrily row so the field stays above the keyboard.
   const keyboard = useKeyboardHeight();
   const typing = keyboard > 0;
   const scroll = useRef<ScrollView>(null);
@@ -26,8 +27,8 @@ export function AuthLayout({ title, sub, children, heroExtra }: { title: string;
         <View style={{ minHeight: typing ? undefined : Math.max(380, height * 0.52), justifyContent: 'space-between', paddingTop: insets.top + spacing.lg, paddingHorizontal: 24, paddingBottom: typing ? 48 : 64, backgroundColor: hero.sky[0], overflow: 'hidden' }}>
           <HeroArt />
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <HouseMark size={36} />
-            <Text textBreakStrategy="simple" style={{ fontFamily: fonts.displayMedium, fontSize: 18, color: hero.text }}>FamilyHub</Text>
+            <OrbitMark size={40} spin />
+            <Text textBreakStrategy="simple" style={{ fontFamily: 'Nunito_800ExtraBold', fontSize: 22, letterSpacing: -0.4, color: hero.text }}>Merrily</Text>
           </View>
           {!typing && <View style={{ marginTop: 40 }}>
             <Text textBreakStrategy="simple" accessibilityRole="header"

@@ -5,6 +5,7 @@ import Animated, {
   Easing, cancelAnimation, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming,
 } from 'react-native-reanimated';
 import Svg, { Circle, Defs, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
+import { OrbitMark } from '@/components/MerrilyLogo';
 import { colors } from '@/theme';
 
 /**
@@ -111,12 +112,8 @@ export function HeroIconButton({ icon, label, onPress, children, onHero }: {
   );
 }
 
-/** The little house-with-a-heart mark from the design board. */
+/** The app mark in headers: the Merrily orbit (kept under its old name so every screen picks it up). */
 export function HouseMark({ size = 34 }: { size?: number }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 34 34" accessibilityLabel="FamilyHub">
-      <Path d="M17 4 4 14v15a1 1 0 0 0 1 1h24a1 1 0 0 0 1-1V14z" fill={colors.accent} />
-      <Path d="M17 26s-6-3.6-6-7.6a3.2 3.2 0 0 1 6-1.6 3.2 3.2 0 0 1 6 1.6c0 4-6 7.6-6 7.6z" fill={colors.primary} />
-    </Svg>
-  );
+  // The Merrily orbit, a touch larger than the old house so it reads the same weight in the header.
+  return <OrbitMark size={Math.round(size * 1.2)} />;
 }

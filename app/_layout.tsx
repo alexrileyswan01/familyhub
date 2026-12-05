@@ -1,14 +1,15 @@
 import { Fredoka_600SemiBold, Fredoka_700Bold } from '@expo-google-fonts/fredoka';
-import { Nunito_300Light, Nunito_400Regular, Nunito_600SemiBold, Nunito_700Bold } from '@expo-google-fonts/nunito';
+import { Nunito_300Light, Nunito_400Regular, Nunito_600SemiBold, Nunito_700Bold, Nunito_800ExtraBold } from '@expo-google-fonts/nunito';
 import { useFonts } from 'expo-font';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Platform, useColorScheme, View } from 'react-native';
+import Animated, { FadeOut } from 'react-native-reanimated';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ToastHost } from '@/components/Toast';
-import { SkeletonScreen } from '@/components/ui';
+import { MerrilyIntro } from '@/components/MerrilyLogo';
 import { useCloudSync } from '@/services/cloud/useCloudSync';
 import { initNotifications } from '@/services/notificationService';
 import { useAppStore, useThemePreference } from '@/store/appStore';
@@ -36,11 +37,20 @@ function useAuthGate() {
 export default function RootLayout() {
   const ready = useAuthGate();
   useCloudSync();
-  const [fontsLoaded] = useFonts({ Fredoka_600SemiBold, Fredoka_700Bold, Nunito_300Light, Nunito_400Regular, Nunito_600SemiBold, Nunito_700Bold });
+  const [fontsLoaded] = useFonts({ Fredoka_600SemiBold, Fredoka_700Bold, Nunito_300Light, Nunito_400Regular, Nunito_600SemiBold, Nunito_700Bold, Nunito_800ExtraBold });
   const pref = useThemePreference();
   const scheme = resolveScheme(pref, useColorScheme());
   applyTheme(scheme); // swap the live palette before any child renders
   useEffect(() => { initNotifications(); }, []);
+
+  // The Merrily intro stays up while the app loads, and for at least 1.4 seconds so it never just flickers.
+  const openedAt = useRef(Date.now());
+  const [introDone, setIntroDone] = useState(false);
+  useEffect(() => {
+    if (!ready || !fontsLoaded) return;
+    const t = setTimeout(() => setIntroDone(true), Math.max(0, 1400 - (Date.now() - openedAt.current)));
+    return () => clearTimeout(t);
+  }, [ready, fontsLoaded]);
 
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -70,10 +80,10 @@ export default function RootLayout() {
             <Stack.Screen name="join/[code]" options={{ title: 'Join a family' }} />
           </Stack>
         </View>
-        {(!ready || !fontsLoaded) && (
-          <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
-            <SkeletonScreen />
-          </View>
+        {!introDone && (
+          <Animated.View exiting={FadeOut.duration(350)} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
+            <MerrilyIntro dark={scheme === 'dark'} showWord={fontsLoaded} />
+          </Animated.View>
         )}
         <ToastHost />
       </SafeAreaProvider>
