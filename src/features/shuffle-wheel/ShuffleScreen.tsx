@@ -4,7 +4,7 @@ import { Alert, Modal, Pressable, ScrollView, Switch, Text, View } from 'react-n
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeIn } from 'react-native-reanimated';
-import { Avatar, Button, Card, Chip, ChipRow, EmptyState, Field, Screen, SectionHeader, Sheet } from '@/components/ui';
+import { Avatar, Button, Card, Chip, ChipRow, EmptyState, Field, Screen, SectionHeader, Sheet, useKeepFieldVisible, useKeyboardHeight } from '@/components/ui';
 import { toast } from '@/components/Toast';
 import { drawExchange, setGiftBought } from '@/services/cloud';
 import { haptics } from '@/services/haptics';
@@ -40,6 +40,9 @@ export default function ShuffleScreen() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [holding, setHolding] = useState(false); // press-and-hold on the big button shows your match
   const insets = useSafeAreaInsets();
+  // Room for the keyboard, and scroll the secret-question box up above it while typing.
+  const keyboard = useKeyboardHeight();
+  const keepVisible = useKeepFieldVisible();
   const repeatNote = useRef(false); // a ref, because the wheel calls onSpinEnd from its own animation
   const meId = me?.id;
   const amGiver = Boolean(group && meId && allAssignments.some((a) => a.groupId === group.id && a.giverId === meId));
@@ -156,7 +159,7 @@ export default function ShuffleScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top, backgroundColor: swapHero.sky[0], zIndex: 2 }} />
-      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 48 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets showsVerticalScrollIndicator={false}>
+      <ScrollView {...keepVisible} contentContainerStyle={{ paddingBottom: (keyboard > 0 ? keyboard : insets.bottom) + 48 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets showsVerticalScrollIndicator={false}>
         {/* ---------- Sunset hero ---------- */}
         <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 22, paddingBottom: 60, backgroundColor: swapHero.sky[1], overflow: 'hidden' }}>
           <SwapSky />
