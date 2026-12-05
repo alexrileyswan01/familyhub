@@ -29,7 +29,7 @@ class MockAuthProvider implements AuthProvider {
   async sendMagicLink(email: string) {
     await delay(500);
     if (!validEmail(email)) return { ok: false, error: 'That email doesn’t look quite right.' };
-    return { ok: true, message: `Demo mode: no email sent. In production, ${email} gets a sign-in link.` };
+    return { ok: true, message: `Demo mode: no email sent. In production, ${email} gets a sign-in code.` };
   }
   async signInWithOAuth(provider: 'apple' | 'google') {
     await delay(400);

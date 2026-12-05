@@ -17,7 +17,7 @@ import type { AssistantAction, ChatMessage } from '@/types/models';
 const SUGGESTIONS = [
   'Gift ideas for Grandma under $40',
   'Remind me to wrap presents Friday at 8pm',
-  'How do I start a gift shuffle?',
+  'How do I start a gift swap?',
   'What’s coming up?',
   'Set up a holiday gift swap',
 ];
@@ -80,7 +80,7 @@ export default function AssistantScreen() {
         const g = addGroup({ name: a.name, occasion: a.occasion, emoji: a.occasion === 'exchange' ? '🎁' : a.occasion === 'birthday' ? '🎂' : '🎄',
           memberIds: members.map((m) => m.id), recipientIds: [],
           exchange: a.occasion === 'exchange' ? { participantIds: members.map((m) => m.id), exclusionPairs: [] } : undefined });
-        router.push(`/gifting/${g.id}`); break;
+        router.push(a.occasion === 'exchange' ? `/shuffle/${g.id}` : `/gifting/${g.id}`); break;
       }
       case 'add_gift_idea': addIdea({ title: a.title, forMemberId: a.forMemberId ?? me?.id ?? '', priceMax: a.priceMax, priority: 'medium', purchased: false }); toast('Saved to their wishlist 💝', 'success'); break;
       case 'navigate': router.push(a.route as never); return; // navigation can be repeated

@@ -61,7 +61,7 @@ export default function RootLayout() {
             <Stack.Screen name="(auth)" options={{ headerShown: false }} />
             <Stack.Screen name="family" options={{ title: 'Family & settings' }} />
             <Stack.Screen name="reminders" options={{ title: 'Reminders' }} />
-            <Stack.Screen name="connected-accounts" options={{ title: 'Connected Stores' }} />
+            <Stack.Screen name="connected-accounts" options={{ title: 'Connected stores' }} />
             <Stack.Screen name="gifting/[groupId]" options={{ title: '' }} />
             <Stack.Screen name="shuffle/[groupId]" options={{ headerShown: false }} />
             <Stack.Screen name="games/trivia" options={{ title: 'Family Trivia' }} />

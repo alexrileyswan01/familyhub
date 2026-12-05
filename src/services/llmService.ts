@@ -117,18 +117,18 @@ export function mockReply(input: string, ctx: AssistantContext): LLMReply {
 
   // How-to questions first, so "how do I set a reminder" doesn't create one.
   if (/how (do|can) i|where (do|can) i|help me find/.test(t)) {
-    if (/shuffle|secret santa|draw names|exchange/.test(t))
-      return { text: 'Open **Gifting**, pick (or create) an exchange group, then tap **Gift Exchange Shuffle**. Choose who’s playing, add pairs who shouldn’t draw each other, set a budget, and spin! Each person then taps their own name and holds to peek privately. 🎡',
+    if (/shuffle|swap|secret santa|draw names|exchange/.test(t))
+      return { text: 'Tap **+** and pick **Gift swap** (or open **Gifting** and tap **+ New group**). Choose who’s playing, add pairs who shouldn’t draw each other, set a spending limit, then tap **Draw names**. Everyone presses and holds the eye button on their own phone to see who they got. 🎁',
         actions: [{ type: 'navigate', route: '/(tabs)/gifting', label: 'Go to Gifting' }] };
     if (/remind/.test(t))
-      return { text: 'Tap **Reminders** on the Home screen (or just tell me, like “remind me to order flowers Friday at 5pm”). You can set a time, repeat it, and assign it to anyone in the family. 🔔',
+      return { text: 'Tap **+** and pick **Reminder**, or tap the bell on Home (or just tell me, like “remind me to order flowers Friday at 5pm”). You can set a time, repeat it, and assign it to anyone in the family. 🔔',
         actions: [{ type: 'navigate', route: '/reminders', label: 'Open Reminders' }] };
     if (/invite|join|add (a )?(family|member)/.test(t))
-      return { text: 'Head to **Family** from the Home screen. Share your invite link or 6-letter code, or send an email/text invite. New members can pick their own avatar once they join. 💌',
+      return { text: 'Tap the settings button at the top of Home to open **Family & settings**. Share your invite link or 6-character code, or send an email or text invite. New members can add their own photo once they join. 💌',
         actions: [{ type: 'navigate', route: '/family', label: 'Open Family' }] };
     if (/calendar|event|birthday/.test(t))
-      return { text: 'Go to **Calendar** and tap **+** to add an event. Birthdays from family profiles show up automatically, and you can copy any event to your phone’s calendar. 📅',
-        actions: [{ type: 'navigate', route: '/(tabs)/calendar', label: 'Open Calendar' }] };
+      return { text: 'Open **Today** and tap **+ Add event** (or tap **+** and pick **Event**). Birthdays from family profiles show up automatically, and you can copy any event to your phone’s calendar. 📅',
+        actions: [{ type: 'navigate', route: '/(tabs)/calendar', label: 'Open Today' }] };
   }
 
   if (/remind/.test(t)) {

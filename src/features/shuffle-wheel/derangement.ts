@@ -26,7 +26,7 @@ function shuffle<T>(arr: T[], rand: () => number): T[] {
  */
 export function drawNames({ participantIds, exclusionPairs = [], random = Math.random }: DrawRules): DrawResult {
   const ids = [...new Set(participantIds)];
-  if (ids.length < 2) return { ok: false, reason: 'Add at least 2 people to the exchange.' };
+  if (ids.length < 2) return { ok: false, reason: 'Add at least 2 people to the swap.' };
   if (ids.length === 2 && exclusionPairs.some(([a, b]) => ids.includes(a) && ids.includes(b)))
     return { ok: false, reason: 'With only these two people and an exclusion between them, nobody can draw anyone.' };
 

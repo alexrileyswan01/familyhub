@@ -75,7 +75,7 @@ export default function SignInScreen() {
       <View style={{ marginTop: spacing.xl, paddingTop: spacing.lg, borderTopWidth: 1, borderTopColor: colors.border }}>
         <Text textBreakStrategy="simple" style={type.label}>Just looking around?</Text>
         <Text textBreakStrategy="simple" style={[type.small, { marginTop: 4, marginBottom: spacing.md }]}>
-          Try the Rivera family: six members, events, gift groups and a ready-to-spin gift swap. It stays on this phone only.
+          Try the Rivera family: six members, events, gift groups and a gift swap ready to draw. It stays on this phone only.
         </Text>
         <Button label="Explore the sample family" icon="sparkles-outline" variant="secondary" onPress={loadSample} />
       </View>

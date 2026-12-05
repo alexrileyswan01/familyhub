@@ -34,7 +34,7 @@ export function ShoppingProgress({ groupId, groupName, date, refreshKey, liveKey
     try {
       await Share.share({
         message: `Hi ${first}! 🎁 Friendly reminder for ${groupName}${when ? ` on ${when}` : ''}: got your gift yet? ` +
-          `When you do, tap “I got my gift” so we know.${link}`,
+          `When you do, tap “I got the gift” so we know.${link}`,
       });
     } catch {
       toast('Couldn’t open sharing. Try again.', 'warn');
