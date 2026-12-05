@@ -1,10 +1,11 @@
 {
   "expo": {
-    "name": "FamilyHub",
+    "name": "Merrily",
     "slug": "familyhub",
     "scheme": "familyhub",
     "version": "0.1.0",
     "orientation": "portrait",
+    "icon": "./icon.png",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "backgroundColor": "#FFF8F0",
@@ -19,7 +20,7 @@
     },
     "android": {
       "package": "com.familyhub.app",
-      "adaptiveIcon": { "backgroundColor": "#FFF8F0" },
+      "adaptiveIcon": { "foregroundImage": "./adaptive-icon.png", "monochromeImage": "./adaptive-icon-mono.png", "backgroundColor": "#1C2233" },
       "permissions": ["READ_CALENDAR", "WRITE_CALENDAR", "POST_NOTIFICATIONS", "SCHEDULE_EXACT_ALARM"]
     },
     "plugins": [
