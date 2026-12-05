@@ -321,6 +321,10 @@ export function EmptyState({ emoji, title, body, actionLabel, onAction }: {
 /** How tall the on-screen keyboard is right now (0 when hidden). */
 export function useKeyboardHeight() {
   const [height, setHeight] = useState(0);
+  // Edge-to-edge Android reports the keyboard minus the navigation bar under it, so the real
+  // overlap is that number plus the bar (the bottom safe-area inset). iPhone reports it whole.
+  const insets = useSafeAreaInsets();
+  const navBar = Platform.OS === 'android' ? insets.bottom : 0;
   useEffect(() => {
     // iOS announces the keyboard before it animates in; Android only after.
     const showEvt = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
@@ -329,7 +333,7 @@ export function useKeyboardHeight() {
     const hide = Keyboard.addListener(hideEvt, () => setHeight(0));
     return () => { show.remove(); hide.remove(); };
   }, []);
-  return height;
+  return height > 0 ? height + navBar : 0;
 }
 
 // Moving from one field to the next while the keyboard is already open fires no keyboard event,
@@ -343,7 +347,7 @@ const announceFieldFocus = () => fieldFocusListeners.forEach((fn) => fn());
  * (and the iPhone-only automaticallyAdjustKeyboardInsets does nothing there). This measures the focused
  * field and scrolls just enough to leave a gap above the keyboard, or brings it down from under the header.
  */
-export function useKeepFieldVisible(gap = 28) {
+export function useKeepFieldVisible(gap = 32) {
   const ref = useRef<ScrollView>(null);
   const offset = useRef(0);
   const keyboardTop = useRef<number | null>(null);
@@ -368,14 +372,16 @@ export function useKeepFieldVisible(gap = 28) {
     const later = () => setTimeout(reveal, ios ? 280 : 120);
     const show = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', (e) => {
       const { screenY, height } = e.endCoordinates;
-      keyboardTop.current = screenY > 0 ? screenY : Dimensions.get('window').height - height;
+      const top = screenY > 0 ? screenY : Dimensions.get('window').height - height;
+      // Same Android quirk as useKeyboardHeight: the reported top sits a navigation bar too low.
+      keyboardTop.current = ios ? top : top - insets.bottom;
       later();
     });
     const hide = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () => { keyboardTop.current = null; });
     const onFocus = () => { if (keyboardTop.current != null) later(); };
     fieldFocusListeners.add(onFocus);
     return () => { show.remove(); hide.remove(); fieldFocusListeners.delete(onFocus); };
-  }, [reveal]);
+  }, [reveal, insets.bottom]);
 
   const onScroll = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => { offset.current = e.nativeEvent.contentOffset.y; }, []);
   return { ref, onScroll, scrollEventThrottle: 16 };
