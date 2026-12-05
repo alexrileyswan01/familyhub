@@ -27,8 +27,8 @@ export function AuthLayout({ title, sub, children, heroExtra }: { title: string;
         <View style={{ minHeight: typing ? undefined : Math.max(380, height * 0.52), justifyContent: 'space-between', paddingTop: insets.top + spacing.lg, paddingHorizontal: 24, paddingBottom: typing ? 48 : 64, backgroundColor: hero.sky[0], overflow: 'hidden' }}>
           <HeroArt />
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <OrbitMark size={40} spin />
-            <Text textBreakStrategy="simple" style={{ fontFamily: 'Nunito_800ExtraBold', fontSize: 22, letterSpacing: -0.4, color: hero.text }}>Merrily</Text>
+            <OrbitMark size={46} spin monogram={hero.text} />
+            <Text textBreakStrategy="simple" style={{ fontFamily: 'Nunito_800ExtraBold', fontSize: 22, paddingRight: 4, color: hero.text }}>Merrily</Text>
           </View>
           {!typing && <View style={{ marginTop: 40 }}>
             <Text textBreakStrategy="simple" accessibilityRole="header"

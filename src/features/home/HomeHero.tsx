@@ -115,5 +115,5 @@ export function HeroIconButton({ icon, label, onPress, children, onHero }: {
 /** The app mark in headers: the Merrily orbit (kept under its old name so every screen picks it up). */
 export function HouseMark({ size = 34 }: { size?: number }) {
   // The Merrily orbit, a touch larger than the old house so it reads the same weight in the header.
-  return <OrbitMark size={Math.round(size * 1.2)} />;
+  return <OrbitMark size={Math.round(size * 1.3)} monogram={colors.text} />;
 }

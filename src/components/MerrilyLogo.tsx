@@ -82,7 +82,9 @@ export function OrbitMark({ size = 40, spin = false, period = 48000, monogram }:
         </Svg>
       </Animated.View>
       {monogram ? (
-        <Text textBreakStrategy="simple" style={{ fontFamily: 'Nunito_800ExtraBold', fontSize: size * 0.36, color: monogram, includeFontPadding: false }}>m</Text>
+        // The "m" stays upright while the orbit turns around it.
+        <Text textBreakStrategy="simple" allowFontScaling={false}
+          style={{ fontFamily: 'Nunito_800ExtraBold', fontSize: Math.round(size * 0.34), lineHeight: Math.round(size * 0.4), paddingHorizontal: 2, color: monogram, includeFontPadding: false, textAlign: 'center' }}>m</Text>
       ) : null}
     </View>
   );
@@ -94,7 +96,7 @@ export function MerrilyLockup({ width = 280, spin = true, ink = merrily.ink }: {
   return (
     <View style={{ width, height: width * 0.78, alignItems: 'center', justifyContent: 'center' }} accessibilityRole="image" accessibilityLabel="Merrily">
       <View style={{ position: 'absolute' }}><OrbitMark size={mark} spin={spin} /></View>
-      <Text textBreakStrategy="simple" style={{ fontFamily: 'Nunito_800ExtraBold', fontSize: width * 0.165, letterSpacing: -1, color: ink, includeFontPadding: false }}>Merrily</Text>
+      <Text textBreakStrategy="simple" style={{ fontFamily: 'Nunito_800ExtraBold', fontSize: width * 0.165, paddingHorizontal: 4, color: ink, includeFontPadding: false }}>Merrily</Text>
     </View>
   );
 }
@@ -112,7 +114,7 @@ export function MerrilyIntro({ dark, showWord }: { dark: boolean; showWord: bool
           <View style={{ position: 'absolute' }}><OrbitMark size={204} spin period={9000} /></View>
           {showWord && (
             <Animated.Text entering={FadeIn.duration(400)} textBreakStrategy="simple"
-              style={{ fontFamily: 'Nunito_800ExtraBold', fontSize: 50, letterSpacing: -1, color: ink, includeFontPadding: false }}>
+              style={{ fontFamily: 'Nunito_800ExtraBold', fontSize: 50, paddingHorizontal: 6, color: ink, includeFontPadding: false }}>
               Merrily
             </Animated.Text>
           )}
