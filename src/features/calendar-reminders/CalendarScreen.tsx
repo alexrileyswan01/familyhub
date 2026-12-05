@@ -174,7 +174,7 @@ function EventEditor({ initial, onClose }: { initial: Partial<FamilyEvent>; onCl
     if (syncDevice) {
       const r = await syncEventToDevice(saved);
       if (r.ok) updateEvent(saved.id, { deviceCalendarEventId: r.deviceEventId });
-      else toast(r.reason === 'denied' ? 'Saved in FamilyHub. Allow calendar access in Settings to copy it to your phone.' : 'Saved in FamilyHub (phone calendar isn’t available here).', 'info');
+      else toast(r.reason === 'denied' ? 'Saved in Merrily. Allow calendar access in Settings to copy it to your phone.' : 'Saved in Merrily (phone calendar isn’t available here).', 'info');
     } else if (initial.deviceCalendarEventId) {
       await removeEventFromDevice(initial.deviceCalendarEventId);
       updateEvent(saved.id, { deviceCalendarEventId: undefined });
