@@ -10,11 +10,15 @@ import Animated, {
   cancelAnimation, FadeIn, runOnJS, useAnimatedStyle, useSharedValue, withRepeat, withTiming,
 } from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { haptics } from '@/services/haptics';
 import { colors, fonts, glassTint, GlassTint, inkOf, pastelOf, radius, scheme, shadow, spacing, touch, type } from '@/theme';
 import type { User } from '@/types/models';
 
 type IconName = keyof typeof Ionicons.glyphMap;
+
+/** Without blur behind it, see-through glass looks washed out: raise the tint to at least 88% opacity. */
+const solidTint = (rgba: string) => rgba.replace(/rgba\(([^)]+),\s*([\d.]+)\)/, (_, rgb, a) => `rgba(${rgb},${Math.max(Number(a), 0.88)})`);
 
 /** Headings wrap evenly on iPhone, so a title never ends with one lonely word on its own line.
  *  Android uses the 'simple' line breaker: Samsung phones mis-measure text with the fancier ones
@@ -35,21 +39,36 @@ const st = () => ({
 });
 
 // ---------- Soft pastel glows behind every screen (what the glass frosts over) ----------
+// Drawn once as soft radial gradients. (A live full-screen blur did the same job but made
+// scrolling stutter on Android, where it re-blurs on every frame.)
 export function GlowBackground() {
   const g = colors.glows;
-  const blob = (c: string, pos: ViewStyle) => (
-    <View style={[{ position: 'absolute', width: 340, height: 340, borderRadius: 170, backgroundColor: c, opacity: scheme === 'dark' ? 0.9 : 0.85 }, pos]} />
+  const o = scheme === 'dark' ? 0.9 : 0.85;
+  const glow = (id: string, c: string, cx: string, cy: string) => (
+    <RadialGradient id={id} cx={cx} cy={cy} r="0.55" gradientUnits="objectBoundingBox">
+      <Stop offset="0" stopColor={c} stopOpacity={o} /><Stop offset="1" stopColor={c} stopOpacity={0} />
+    </RadialGradient>
   );
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      {blob(g[0], { top: -120, right: -120 })}
-      {blob(g[1], { top: 220, left: -170 })}
-      {blob(g[2], { bottom: 60, right: -150 })}
-      {blob(g[3], { bottom: -170, left: -60 })}
-      <BlurView tint={scheme === 'dark' ? 'dark' : 'light'} intensity={90} experimentalBlurMethod="dimezisBlurView" style={StyleSheet.absoluteFill} />
+      <Svg width="100%" height="100%" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice">
+        <Defs>
+          {glow('g0', g[0], '0.95', '0.05')}
+          {glow('g1', g[1], '0', '0.42')}
+          {glow('g2', g[2], '1', '0.8')}
+          {glow('g3', g[3], '0.25', '1')}
+        </Defs>
+        <Rect x="-60" y="-260" width="560" height="560" fill="url(#g0)" />
+        <Rect x="-330" y="90" width="560" height="560" fill="url(#g1)" />
+        <Rect x="110" y="390" width="560" height="560" fill="url(#g2)" />
+        <Rect x="-180" y="560" width="560" height="560" fill="url(#g3)" />
+      </Svg>
     </View>
   );
 }
+
+/** Real blur is smooth on iPhone; on Android it costs too much while scrolling, so the tint carries the look there. */
+export const useBlur = Platform.OS === 'ios';
 
 // ---------- Screen ----------
 export function Screen({ title, subtitle, right, children, scroll = true, edges = ['top'] }: {
@@ -89,8 +108,8 @@ export function Glass({ children, style, tint = 'clear', rounded = radius.md }: 
 }) {
   return (
     <View style={[{ borderRadius: rounded, borderCurve: 'continuous', overflow: 'hidden', borderWidth: 1, borderColor: colors.glassEdge }, style]}>
-      <BlurView tint={scheme === 'dark' ? 'dark' : 'light'} intensity={40} experimentalBlurMethod="dimezisBlurView" style={StyleSheet.absoluteFill} />
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: glassTint(tint) }]} />
+      {useBlur && <BlurView tint={scheme === 'dark' ? 'dark' : 'light'} intensity={40} style={StyleSheet.absoluteFill} />}
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: useBlur ? glassTint(tint) : solidTint(glassTint(tint)) }]} />
       {/* top highlight: the "liquid" edge */}
       <View style={{ position: 'absolute', top: 0, left: 16, right: 16, height: 1, backgroundColor: scheme === 'dark' ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.95)' }} />
       {children}

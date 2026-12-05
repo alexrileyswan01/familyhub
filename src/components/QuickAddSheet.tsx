@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import React from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useBlur } from '@/components/ui';
 import { haptics } from '@/services/haptics';
 import { colors, fonts, radius, scheme, spacing } from '@/theme';
 
@@ -30,7 +31,7 @@ export function QuickAddSheet({ visible, onClose }: { visible: boolean; onClose:
         onPress={onClose} accessibilityLabel="Close" />
       <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, borderTopLeftRadius: 34, borderTopRightRadius: 34, overflow: 'hidden' }}
         accessibilityViewIsModal>
-        <BlurView tint={scheme === 'dark' ? 'dark' : 'light'} intensity={70} experimentalBlurMethod="dimezisBlurView" style={StyleSheet.absoluteFill} />
+        {useBlur && <BlurView tint={scheme === 'dark' ? 'dark' : 'light'} intensity={70} style={StyleSheet.absoluteFill} />}
         <View style={[StyleSheet.absoluteFill, { backgroundColor: scheme === 'dark' ? 'rgba(30,26,46,0.92)' : 'rgba(251,248,255,0.90)' }]} />
         <View style={{ padding: spacing.xl, paddingTop: spacing.md, paddingBottom: insets.bottom + spacing.xl }}>
           <View style={{ alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: colors.border, marginBottom: spacing.md }} />

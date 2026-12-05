@@ -5,6 +5,7 @@ import React, { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { QuickAddSheet } from '@/components/QuickAddSheet';
+import { useBlur } from '@/components/ui';
 import { haptics } from '@/services/haptics';
 import { colors, fonts, scheme } from '@/theme';
 
@@ -20,8 +21,7 @@ const tab = (icon: keyof typeof Ionicons.glyphMap, iconActive: keyof typeof Ioni
 function GlassBar() {
   return (
     <View style={[StyleSheet.absoluteFill, { borderRadius: 28, borderCurve: 'continuous', overflow: 'hidden', borderWidth: 1, borderColor: colors.glassEdge }]}>
-      <BlurView tint={scheme === 'dark' ? 'dark' : 'light'} intensity={60}
-        experimentalBlurMethod="dimezisBlurView" style={StyleSheet.absoluteFill} />
+      {useBlur && <BlurView tint={scheme === 'dark' ? 'dark' : 'light'} intensity={60} style={StyleSheet.absoluteFill} />}
       {/* Mostly opaque: Android blur is weak, and labels must stay readable over busy cards. */}
       <View style={[StyleSheet.absoluteFill, { backgroundColor: scheme === 'dark' ? 'rgba(30,26,46,0.94)' : 'rgba(255,255,255,0.95)' }]} />
     </View>
