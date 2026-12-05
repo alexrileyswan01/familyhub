@@ -16,7 +16,7 @@ export type CloudResult<T = undefined> = { ok: true; data: T } | { ok: false; er
 const friendly = (e: unknown): string => {
   const msg = (e as { message?: string })?.message ?? String(e);
   if (/network|fetch|Failed to fetch|timed out/i.test(msg)) return 'You seem to be offline. We’ll catch up when you’re back.';
-  if (/not.?authorized|email_address_not_authorized/i.test(msg)) return 'FamilyHub can’t email that address yet. Until family email is switched on, only the app owner’s email works.';
+  if (/not.?authorized|email_address_not_authorized/i.test(msg)) return 'Merrily can’t email that address yet. Until family email is switched on, only the app owner’s email works.';
   const wait = msg.match(/after (\d+) seconds/);
   if (wait) return `Please wait ${wait[1]} seconds, then ask for a new code.`;
   if (/rate limit|too many/i.test(msg)) return 'Too many codes sent recently. Wait a bit, then try again.';

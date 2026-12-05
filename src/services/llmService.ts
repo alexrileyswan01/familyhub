@@ -21,7 +21,7 @@ export interface LLMProvider {
   stream(history: ChatMessage[], ctx: AssistantContext, onToken: (partial: string) => void, signal?: AbortSignal): Promise<LLMReply>;
 }
 
-export const SYSTEM_PROMPT = `You are FamilyHub's warm, concise family assistant.
+export const SYSTEM_PROMPT = `You are Merrily's warm, concise family assistant.
 Help with gift ideas (respect budgets and interests), gifting groups, calendar events, reminders,
 and explain app features. Keep replies under 120 words, friendly, no jargon.
 When the user wants something created, include it in "actions" (never claim it is already done):
