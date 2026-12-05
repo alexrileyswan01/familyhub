@@ -1,7 +1,7 @@
-import React, { ReactNode, useEffect, useRef } from 'react';
+import React, { ReactNode } from 'react';
 import { ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useKeyboardHeight } from '@/components/ui';
+import { useKeepFieldVisible, useKeyboardHeight } from '@/components/ui';
 import { OrbitMark } from '@/components/MerrilyLogo';
 import { HeroArt, hero } from '@/features/home/HomeHero';
 import { colors, fonts, spacing } from '@/theme';
@@ -16,12 +16,12 @@ export function AuthLayout({ title, sub, children, heroExtra }: { title: string;
   // While typing, the sky folds down to just the Merrily row so the field stays above the keyboard.
   const keyboard = useKeyboardHeight();
   const typing = keyboard > 0;
-  const scroll = useRef<ScrollView>(null);
-  useEffect(() => { if (typing) scroll.current?.scrollTo({ y: 0, animated: false }); }, [typing]);
+  // Scrolls the field you tapped (the code box, the family name) just above the keyboard.
+  const keepVisible = useKeepFieldVisible();
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <ScrollView ref={scroll} contentContainerStyle={{ flexGrow: 1, paddingBottom: (typing ? keyboard : insets.bottom) + spacing.xl }} keyboardShouldPersistTaps="handled"
+      <ScrollView {...keepVisible} contentContainerStyle={{ flexGrow: 1, paddingBottom: (typing ? keyboard : insets.bottom) + spacing.xl }} keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets showsVerticalScrollIndicator={false}>
         {/* The sky runs up behind the clock, and is tall enough that the form sits in the lower half, near your thumb. */}
         <View style={{ minHeight: typing ? undefined : Math.max(380, height * 0.52), justifyContent: 'space-between', paddingTop: insets.top + spacing.lg, paddingHorizontal: 24, paddingBottom: typing ? 48 : 64, backgroundColor: hero.sky[0], overflow: 'hidden' }}>

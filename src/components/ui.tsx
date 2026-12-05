@@ -1,9 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
-import React, { ReactNode, useEffect, useRef, useState } from 'react';
+import React, { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Image, Keyboard, Modal, Platform, Pressable, ScrollView, StyleProp, StyleSheet,
-  Text, TextInput, TextInputProps, useWindowDimensions, View, ViewStyle,
+  ActivityIndicator, Dimensions, Image, Keyboard, Modal, Platform, Pressable, ScrollView, StyleProp, StyleSheet,
+  NativeScrollEvent, NativeSyntheticEvent, Text, TextInput, TextInputProps, useWindowDimensions, View, ViewStyle,
 } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, {
@@ -77,6 +77,7 @@ export function Screen({ title, subtitle, right, children, scroll = true, edges 
 }) {
   const s = st();
   const keyboard = useKeyboardHeight(); // extra room so fields low on the page can scroll above the keyboard
+  const keepVisible = useKeepFieldVisible();
   const header = title ? (
     <View style={s.header}>
       <View style={{ flex: 1 }}>
@@ -90,7 +91,7 @@ export function Screen({ title, subtitle, right, children, scroll = true, edges 
     <SafeAreaView style={s.screen} edges={edges}>
       <GlowBackground />
       {scroll ? (
-        <ScrollView contentContainerStyle={[s.scroll, keyboard > 0 && { paddingBottom: keyboard + spacing.xl }]}
+        <ScrollView {...keepVisible} contentContainerStyle={[s.scroll, keyboard > 0 && { paddingBottom: keyboard + spacing.xl }]}
           keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
           {header}
           {children}
@@ -209,6 +210,7 @@ export function Field({ label, error, ...props }: TextInputProps & { label: stri
         accessibilityLabel={label}
         keyboardAppearance={scheme}
         {...props}
+        onFocus={(e) => { announceFieldFocus(); props.onFocus?.(e); }}
         style={[s.input, props.multiline && { minHeight: 88, textAlignVertical: 'top' }, error && { borderColor: colors.danger }, props.style]}
       />
       {error ? <Text style={[type.small, { color: colors.danger, marginTop: 4 }]}>{error}</Text> : null}
@@ -330,10 +332,60 @@ export function useKeyboardHeight() {
   return height;
 }
 
+// Moving from one field to the next while the keyboard is already open fires no keyboard event,
+// so Field tells any listening scroll view that focus moved.
+const fieldFocusListeners = new Set<() => void>();
+const announceFieldFocus = () => fieldFocusListeners.forEach((fn) => fn());
+
+/**
+ * Keeps the field you're typing in visible above the keyboard. Spread the result onto a ScrollView.
+ * Android apps now draw edge to edge, so the phone no longer pushes the page up for the keyboard
+ * (and the iPhone-only automaticallyAdjustKeyboardInsets does nothing there). This measures the focused
+ * field and scrolls just enough to leave a gap above the keyboard, or brings it down from under the header.
+ */
+export function useKeepFieldVisible(gap = 28) {
+  const ref = useRef<ScrollView>(null);
+  const offset = useRef(0);
+  const keyboardTop = useRef<number | null>(null);
+  const insets = useSafeAreaInsets();
+
+  const reveal = useCallback(() => {
+    const top = keyboardTop.current;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const input = (TextInput as any).State?.currentlyFocusedInput?.();
+    if (top == null || !input?.measureInWindow || !ref.current) return;
+    input.measureInWindow((_x: number, y: number, _w: number, h: number) => {
+      const below = y + h + gap - top; // how far the field's bottom sits under the keyboard line
+      const above = insets.top + 12 - y; // or hidden under the top of the screen
+      if (below > 0) ref.current?.scrollTo({ y: offset.current + below, animated: true });
+      else if (above > 0) ref.current?.scrollTo({ y: Math.max(0, offset.current - above), animated: true });
+    });
+  }, [gap, insets.top]);
+
+  useEffect(() => {
+    const ios = Platform.OS === 'ios';
+    // Wait for the keyboard (iOS) or the extra bottom room (Android) to land before measuring.
+    const later = () => setTimeout(reveal, ios ? 280 : 120);
+    const show = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', (e) => {
+      const { screenY, height } = e.endCoordinates;
+      keyboardTop.current = screenY > 0 ? screenY : Dimensions.get('window').height - height;
+      later();
+    });
+    const hide = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () => { keyboardTop.current = null; });
+    const onFocus = () => { if (keyboardTop.current != null) later(); };
+    fieldFocusListeners.add(onFocus);
+    return () => { show.remove(); hide.remove(); fieldFocusListeners.delete(onFocus); };
+  }, [reveal]);
+
+  const onScroll = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => { offset.current = e.nativeEvent.contentOffset.y; }, []);
+  return { ref, onScroll, scrollEventThrottle: 16 };
+}
+
 export function Sheet({ visible, onClose, title, children }: { visible: boolean; onClose: () => void; title: string; children: ReactNode }) {
   const insets = useSafeAreaInsets();
   const { height: screenH } = useWindowDimensions();
   const keyboard = useKeyboardHeight();
+  const keepVisible = useKeepFieldVisible(20);
   const s = st();
   // Lift the sheet above the keyboard ourselves (KeyboardAvoidingView doesn't work inside Android modals),
   // and shrink the scroll area so the field being typed in always stays on screen.
@@ -377,7 +429,7 @@ export function Sheet({ visible, onClose, title, children }: { visible: boolean;
                 </View>
               </View>
             </GestureDetector>
-            <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: maxScroll }}>{children}</ScrollView>
+            <ScrollView {...keepVisible} keyboardShouldPersistTaps="handled" style={{ maxHeight: maxScroll }}>{children}</ScrollView>
           </Animated.View>
         </View>
       </GestureHandlerRootView>
