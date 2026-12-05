@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { Text } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { Button, Card, Field, Screen } from '@/components/ui';
@@ -24,7 +24,8 @@ export default function EmojiGuess() {
   const [scores, setScores] = useState<Record<string, number>>({});
   const [startedAt, setStartedAt] = useState('');
 
-  const puzzles = useMemo(() => [...EMOJI_PUZZLES].sort(() => Math.random() - 0.5).slice(0, ROUNDS), [started]);
+  // Picked once per game when it starts, so nothing reshuffles mid-round.
+  const [puzzles, setPuzzles] = useState(() => [...EMOJI_PUZZLES].sort(() => Math.random() - 0.5).slice(0, ROUNDS));
   const players = playerIds.map((id) => members.find((m) => m.id === id)!).filter(Boolean);
   const current = players[round % Math.max(players.length, 1)];
   const p = puzzles[round];
@@ -49,7 +50,7 @@ export default function EmojiGuess() {
   if (!started) {
     return (
       <Screen edges={[]}>
-        <PlayerPicker selected={playerIds} onChange={setPlayerIds} onStart={() => { setStarted(true); setRound(0); setScores({}); setStartedAt(new Date().toISOString()); }}
+        <PlayerPicker selected={playerIds} onChange={setPlayerIds} onStart={() => { setPuzzles([...EMOJI_PUZZLES].sort(() => Math.random() - 0.5).slice(0, ROUNDS)); setStarted(true); setRound(0); setScores({}); setStartedAt(new Date().toISOString()); }}
           intro="Guess the word or phrase from the emojis. 2 stars without a hint, 1 star with one." />
       </Screen>
     );

@@ -22,7 +22,7 @@ export default function TriviaGame() {
   const [round, setRound] = useState(0);
   const [scores, setScores] = useState<Record<string, number>>({});
   const [picked, setPicked] = useState<number | null>(null);
-  const [startedAt] = useState(new Date().toISOString());
+  const [startedAt, setStartedAt] = useState(new Date().toISOString());
 
   // Shuffled once when a game starts. (Re-shuffling on every render made the question change the
   // moment you tapped an answer.)
@@ -31,7 +31,7 @@ export default function TriviaGame() {
   const begin = () => {
     setQuestions(shuffle([...familyQuestions(members), ...shuffle(TRIVIA)]).slice(0, ROUNDS));
     setWyr(shuffle(WOULD_YOU_RATHER).slice(0, ROUNDS) as string[][]);
-    setRound(0); setScores({}); setPicked(null);
+    setRound(0); setScores({}); setPicked(null); setStartedAt(new Date().toISOString());
     setStarted(true);
   };
   const players = playerIds.map((id) => members.find((m) => m.id === id)!).filter(Boolean);

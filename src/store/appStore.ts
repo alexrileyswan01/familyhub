@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
@@ -416,6 +417,7 @@ export const useThemePreference = (): ThemePreference =>
   useAppStore((s) => (s.currentUserId ? s.themeByUser[s.currentUserId] : undefined) ?? 'system');
 export const useFamilyMembers = () => {
   const users = useAppStore((s) => s.users);
-  const family = useAppStore((s) => s.family);
-  return (family?.memberIds ?? []).map((id) => users[id]).filter(Boolean);
+  const memberIds = useAppStore((s) => s.family?.memberIds);
+  // Same array until someone actually changes, so screens don't redo their work on every tap.
+  return useMemo(() => (memberIds ?? []).map((id) => users[id]).filter(Boolean), [users, memberIds]);
 };

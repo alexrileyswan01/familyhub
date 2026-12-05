@@ -1,4 +1,4 @@
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Button, EmptyState, Screen, Segmented, SectionHeader } from '@/components/ui';
 import { useAppStore, useCurrentUser } from '@/store/appStore';
@@ -14,7 +14,10 @@ export default function RemindersScreen() {
   const [filter, setFilter] = useState<Filter>('all');
   const [editing, setEditing] = useState<Partial<ReminderItem> | null>(null);
   const { new: openNew } = useLocalSearchParams<{ new?: string }>();
-  useEffect(() => { if (openNew) setEditing({}); }, [openNew]); // from the + drawer
+  const router = useRouter();
+  // From the + drawer. Clear the flag after opening, so the editor doesn't pop up again on the next visit,
+  // and tapping + > Reminder a second time opens it again.
+  useEffect(() => { if (openNew) { setEditing({}); router.setParams({ new: undefined }); } }, [openNew]);
 
   const visible = useMemo(() => reminders
     .filter((r) => r.shared || r.createdBy === me?.id)
