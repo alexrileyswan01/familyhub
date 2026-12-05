@@ -25,7 +25,7 @@
     },
     "plugins": [
       "expo-router",
-      ["expo-calendar", { "calendarPermission": "FamilyHub adds birthdays and family events to your calendar." }],
+      ["expo-calendar", { "calendarPermission": "Merrily adds birthdays and family events to your calendar." }],
       ["expo-notifications", { "color": "#E07A5F" }]
     ],
     "experiments": { "typedRoutes": true }
