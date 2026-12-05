@@ -5,21 +5,32 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { haptics } from '@/services/haptics';
 import { useAppStore, useCurrentUser, useFamilyMembers } from '@/store/appStore';
-import { colors, fonts } from '@/theme';
+import { colors, fonts, scheme } from '@/theme';
 import { buildAgenda, relativeDay } from './agenda';
 
 /**
- * Today · Golden hour (from the design board): "What's the family up to today?" with big
- * illustrated cards for the next birthday, the gift swap and a game night, plus open to-dos.
- * Colors are the board's Golden hour palette.
+ * Today · Sunset pastel: "What's the family up to today?" with big illustrated cards for the next
+ * birthday, the gift swap and a game night, plus open to-dos. Peach, lavender and mint like the
+ * Home hills; a plum dusk version for dark mode.
  */
-const C = {
-  birthday: { from: '#DD5368', to: '#AB233B', glow: '#F3AAB1', hill: '#941F35', cake: '#FAD9DD', icing: '#DD5368', candle: '#FDEEF0', flame: '#E97063', text: '#FFFFFF', sub: 'rgba(255,255,255,0.8)' },
-  swap: { from: '#FBDCA8', to: '#EFBA6A', hill: '#E3A54E', box: '#FEF7EB', lid: '#FEEBCC', ribbon: '#CD7F1C', text: '#583408', sub: 'rgba(88,52,8,0.72)' },
-  game: { from: '#85A9C2', to: '#547690', moon: '#D0E1F3', moonCut: '#7395AF', hill: '#436179', die: '#EEF5FB', pip: '#547690', text: '#FFFFFF', sub: 'rgba(255,255,255,0.8)' },
-  todo: { from: '#5575BD', to: '#284171', hill: '#2D487E', paper: '#F0F3FB', line: '#A4B4DF', check: '#D28517', text: '#FFFFFF', sub: 'rgba(255,255,255,0.8)' },
+const INK = '#2B2350';
+const INK_SUB = 'rgba(43,35,80,0.72)';
+const LIGHT = {
+  birthday: { from: '#FFE2D2', to: '#F6B29A', glow: '#FFFFFF', hill: '#E8907A', cake: '#FFFFFF', icing: '#E0705A', candle: '#FFF6EE', flame: '#C63F22', text: INK, sub: INK_SUB },
+  swap: { from: '#EDE8FF', to: '#C9BDF6', hill: '#A99BEA', box: '#FFFFFF', lid: '#FFE2D2', ribbon: '#C63F22', text: INK, sub: INK_SUB },
+  game: { from: '#E0F5EA', to: '#BFE6D2', moon: '#FFFFFF', moonCut: '#CBEBDB', hill: '#94CDB3', die: '#FFFFFF', pip: '#2E8F69', text: '#1D4636', sub: 'rgba(29,70,54,0.75)' },
+  todo: { from: '#FFE2D2', to: '#E3DBFF', hill: '#C9BDF6', paper: '#FFFFFF', line: '#C9BDF6', check: '#C63F22', text: INK, sub: INK_SUB },
 };
-type Kind = keyof typeof C;
+const W = '#FFFFFF';
+const W_SUB = 'rgba(255,255,255,0.78)';
+const DARK: typeof LIGHT = {
+  birthday: { from: '#5B2F3E', to: '#3A1E2A', glow: '#F47A3C', hill: '#4A2433', cake: '#FFE2D2', icing: '#E0705A', candle: '#FFF6EE', flame: '#F47A3C', text: W, sub: W_SUB },
+  swap: { from: '#3A2350', to: '#2A1E44', hill: '#4E3363', box: '#F3EFFF', lid: '#FFD9CC', ribbon: '#D9482A', text: W, sub: W_SUB },
+  game: { from: '#2B4A40', to: '#1D3B33', moon: '#CFF2E1', moonCut: '#264438', hill: '#1A332B', die: '#E0F5EA', pip: '#2E8F69', text: W, sub: W_SUB },
+  todo: { from: '#3A2350', to: '#1E1838', hill: '#4E3363', paper: '#F3EFFF', line: '#9B8BE8', check: '#F47A3C', text: W, sub: W_SUB },
+};
+const pal = () => (scheme === 'dark' ? DARK : LIGHT);
+type Kind = keyof typeof LIGHT;
 const CHIPS: { label: string; kinds: Kind[] }[] = [
   { label: 'All', kinds: ['birthday', 'swap', 'game'] },
   { label: 'Birthdays', kinds: ['birthday'] },
@@ -30,7 +41,7 @@ const CHIPS: { label: string; kinds: Kind[] }[] = [
 
 function Art({ kind }: { kind: Kind }) {
   const id = `today-${kind}`;
-  const c = C[kind] as Record<string, string>;
+  const c = pal()[kind] as Record<string, string>;
   return (
     <Svg style={StyleSheet.absoluteFill} viewBox="0 0 350 150" preserveAspectRatio="xMaxYMid slice">
       <Defs><LinearGradient id={id} x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor={c.from} /><Stop offset="1" stopColor={c.to} /></LinearGradient></Defs>
@@ -78,17 +89,17 @@ function Art({ kind }: { kind: Kind }) {
 }
 
 function TodayCard({ kind, title, sub, icon, label, onPress }: { kind: Kind; title: string; sub: string; icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void }) {
-  const c = C[kind];
+  const c = pal()[kind];
   return (
     <Pressable onPress={() => { haptics.tap(); onPress(); }} accessibilityRole="button" accessibilityLabel={`${title.replace('\n', ' ')}. ${sub}. ${label}`}
       style={({ pressed }) => ({ height: 150, borderRadius: 26, borderCurve: 'continuous', overflow: 'hidden', marginTop: 12, opacity: pressed ? 0.92 : 1 })}>
       <Art kind={kind} />
       <View style={{ paddingVertical: 18, paddingHorizontal: 20, maxWidth: '62%' }}>
-        <Text textBreakStrategy="simple" style={{ fontFamily: fonts.body, fontSize: 21, lineHeight: 24, color: c.text }}>{title}</Text>
+        <Text textBreakStrategy="simple" style={{ fontFamily: fonts.displayMedium, fontSize: 20, lineHeight: 24, color: c.text }}>{title}</Text>
         <Text textBreakStrategy="simple" style={{ marginTop: 6, fontFamily: fonts.body, fontSize: 13, color: c.sub }}>{sub}</Text>
       </View>
       <View style={{ position: 'absolute', right: 16, bottom: 16, width: 38, height: 38, borderRadius: 19, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
-        <Ionicons name={icon} size={16} color="#16191F" />
+        <Ionicons name={icon} size={16} color={INK} />
       </View>
     </Pressable>
   );
@@ -140,7 +151,7 @@ export function TodayCards() {
 
   return (
     <View style={{ marginBottom: 20 }}>
-      <Text accessibilityRole="header" style={{ fontFamily: fonts.light, fontSize: 32, lineHeight: 36, letterSpacing: -0.6, color: colors.text }}>
+      <Text accessibilityRole="header" style={{ fontFamily: fonts.displayMedium, fontSize: 30, lineHeight: 35, letterSpacing: -0.5, color: colors.text }}>
         What’s the{'\n'}<Text style={{ color: colors.primaryDark }}>family</Text> up to today?
       </Text>
       {/* Segmented control: all five filters fit the width, no sideways scrolling. */}
@@ -151,9 +162,9 @@ export function TodayCards() {
           return (
             <Pressable key={c.label} onPress={() => { haptics.select(); setChip(c); }} accessibilityRole="tab" accessibilityState={{ selected: on }}
               style={{ flex: 1, height: 36, borderRadius: 18, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2,
-                backgroundColor: on ? colors.primary : 'transparent' }}>
+                backgroundColor: on ? colors.accent : 'transparent' }}>
               <Text textBreakStrategy="simple" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}
-                style={{ fontFamily: on ? fonts.bodyBold : fonts.semibold, fontSize: 13, color: on ? colors.onPrimary : colors.textMuted }}>{c.label}</Text>
+                style={{ fontFamily: on ? fonts.bodyBold : fonts.semibold, fontSize: 13, color: on ? colors.onAccent : colors.textMuted }}>{c.label}</Text>
             </Pressable>
           );
         })}

@@ -2,30 +2,34 @@ import { Ionicons } from '@expo/vector-icons';
 import React, { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
-import { fonts, radius } from '@/theme';
+import { colors, fonts, radius } from '@/theme';
 
 /**
- * Gift swap · Golden hour (from the design board): a navy evening sky with a softly lit gift as the
- * "portrait", a frosted top bar, and room for the title, stats and the big round action below.
- * Colors are the board's Golden hour palette, computed from the Warm Hearth originals.
+ * Gift swap · Sunset pastel: the same peach-to-lavender sky and coral / lavender / mint hills as
+ * Home, with a softly lit gift as the "portrait". Read from the live theme so dark mode turns it
+ * into a plum dusk.
  */
+const S = () => colors.sunset;
+const isDark = () => colors.bg === '#14121F';
 export const swapHero = {
-  sky: ['#5575BD', '#4162A2', '#284171'],
-  glow: ['#C6CEEE', '#7F96DA', '#6988D3'],
-  hill: '#2D487E',
-  shadow: '#213760',
-  box: ['#F0F3FB', '#C6D0EE'],
-  side: ['#A4B4DF', '#869BCC'],
-  lid: '#FFFAF1',
-  ribbon: '#BB2E47',
-  spark: '#D1D7F2',
-  text: '#FFFFFF',
-  muted: 'rgba(255,255,255,0.80)',
-  faint: 'rgba(255,255,255,0.72)',
-  glass: 'rgba(255,255,255,0.16)',
-  tile: 'rgba(255,255,255,0.14)',
-  track: 'rgba(255,255,255,0.25)',
-  ink: '#355499', // icon on the big white button
+  get sky() { return [S().sky1, S().sky1, S().sky2]; },
+  get glow() { return [S().sun, S().sun, S().sun]; },
+  get hill() { return S().hill2; },
+  get hill1() { return S().hill1; },
+  get hill3() { return S().hill3; },
+  get shadow() { return isDark() ? '#000000' : '#6E50AA'; },
+  get box() { return isDark() ? ['#F3EFFF', '#CDB4FF'] : ['#FFFFFF', '#E6E0FF']; },
+  get side() { return isDark() ? ['#9B8BE8', '#7C6BD6'] : ['#C9BDF6', '#A99BEA']; },
+  lid: '#FFF6EE',
+  ribbon: '#C63F22',
+  get spark() { return isDark() ? '#FFD9CC' : '#FFFFFF'; },
+  get text() { return S().ink; },
+  get muted() { return S().muted; },
+  get faint() { return S().muted; },
+  get glass() { return S().glass; },
+  get tile() { return S().glass; },
+  get track() { return S().track; },
+  get ink() { return colors.accent === '#CDB4FF' ? '#2B2350' : colors.accent; }, // icon on the big white button
 };
 
 /** The sky, glow, hill and sparkles behind everything. Fills its parent. */
@@ -44,7 +48,9 @@ export function SwapSky() {
       </Defs>
       <Rect width="390" height="640" fill="url(#sw-bg)" />
       <Rect width="390" height="640" fill="url(#sw-glow)" />
-      <Path d="M0 330 C90 290 170 330 250 305 C320 283 360 270 390 274 L390 640 L0 640 Z" fill={swapHero.hill} opacity={0.45} />
+      <Path d="M0 330 C90 290 170 330 250 305 C320 283 360 270 390 274 L390 640 L0 640 Z" fill={swapHero.hill1} opacity={0.55} />
+      <Path d="M0 420 C90 395 170 425 260 405 C320 392 360 388 390 390 L390 640 L0 640 Z" fill={swapHero.hill} opacity={0.5} />
+      <Path d="M0 520 C90 505 170 530 260 512 C320 502 360 500 390 502 L390 640 L0 640 Z" fill={swapHero.hill3} opacity={0.45} />
       <Circle cx="70" cy="110" r="3" fill={swapHero.spark} opacity={0.8} />
       <Circle cx="320" cy="90" r="2.2" fill={swapHero.spark} opacity={0.7} />
       <Circle cx="338" cy="190" r="3.4" fill={swapHero.spark} opacity={0.6} />
@@ -93,12 +99,12 @@ export function CountdownBar({ swapDate, buyByLabel }: { swapDate: Date; buyByLa
   return (
     <View style={{ marginTop: 20 }} accessible accessibilityLabel={`${daysLeft} days until the swap`}>
       <View style={{ height: 4, borderRadius: 2, backgroundColor: swapHero.track }}>
-        <View style={{ width: `${pct * 100}%`, height: 4, borderRadius: 2, backgroundColor: '#FFFFFF' }} />
-        <View style={{ position: 'absolute', left: `${pct * 100}%`, top: -5, width: 14, height: 14, marginLeft: -7, borderRadius: 7, backgroundColor: '#FFFFFF' }} />
+        <View style={{ width: `${pct * 100}%`, height: 4, borderRadius: 2, backgroundColor: swapHero.text }} />
+        <View style={{ position: 'absolute', left: `${pct * 100}%`, top: -5, width: 14, height: 14, marginLeft: -7, borderRadius: 7, backgroundColor: swapHero.text }} />
       </View>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 }}>
-        <Text textBreakStrategy="simple" style={st.small}>Today, {now.toLocaleDateString([], { month: 'short', day: 'numeric' })}</Text>
-        <Text textBreakStrategy="simple" style={st.small}>{buyByLabel}</Text>
+        <Text textBreakStrategy="simple" style={[st.small, { color: swapHero.muted }]}>Today, {now.toLocaleDateString([], { month: 'short', day: 'numeric' })}</Text>
+        <Text textBreakStrategy="simple" style={[st.small, { color: swapHero.muted }]}>{buyByLabel}</Text>
       </View>
     </View>
   );
@@ -107,16 +113,16 @@ export function CountdownBar({ swapDate, buyByLabel }: { swapDate: Date; buyByLa
 export function StatTile({ label, value }: { label: string; value: string }) {
   return (
     <View style={{ flex: 1, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 18, borderCurve: 'continuous', backgroundColor: swapHero.tile }}>
-      <Text textBreakStrategy="simple" style={[st.small, { color: 'rgba(255,255,255,0.75)', marginTop: 0 }]}>{label}</Text>
-      <Text textBreakStrategy="simple" numberOfLines={1} style={{ marginTop: 2, fontFamily: fonts.body, fontSize: 20, color: swapHero.text }}>{value}</Text>
+      <Text textBreakStrategy="simple" style={[st.small, { color: swapHero.muted, marginTop: 0 }]}>{label}</Text>
+      <Text textBreakStrategy="simple" numberOfLines={1} style={{ marginTop: 2, fontFamily: fonts.displayMedium, fontSize: 20, color: swapHero.text }}>{value}</Text>
     </View>
   );
 }
 
 export function TagPill({ children }: { children: ReactNode }) {
   return (
-    <View style={{ alignSelf: 'flex-start', paddingHorizontal: 11, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: 'rgba(255,255,255,0.18)' }}>
-      <Text textBreakStrategy="simple" style={{ fontFamily: fonts.semibold, fontSize: 11, letterSpacing: 0.3, color: swapHero.text }}>{children}</Text>
+    <View style={{ alignSelf: 'flex-start', paddingHorizontal: 11, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: colors.sunset.pill }}>
+      <Text textBreakStrategy="simple" style={{ fontFamily: fonts.bodyBold, fontSize: 11, letterSpacing: 0.3, color: swapHero.text }}>{children}</Text>
     </View>
   );
 }

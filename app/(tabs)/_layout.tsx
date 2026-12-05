@@ -8,7 +8,7 @@ import { QuickAddSheet } from '@/components/QuickAddSheet';
 import { haptics } from '@/services/haptics';
 import { colors, fonts, scheme } from '@/theme';
 
-// The selected tab sits on a soft cream pill (Golden hour design board).
+// The selected tab sits on a soft lavender pill (Sunset pastel design board).
 const tab = (icon: keyof typeof Ionicons.glyphMap, iconActive: keyof typeof Ionicons.glyphMap) =>
   ({ color, focused }: { color: string; focused: boolean }) => (
     <View style={{ width: 46, height: 30, borderRadius: 12, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center', backgroundColor: focused ? colors.tabPill : 'transparent' }}>
@@ -23,19 +23,19 @@ function GlassBar() {
       <BlurView tint={scheme === 'dark' ? 'dark' : 'light'} intensity={60}
         experimentalBlurMethod="dimezisBlurView" style={StyleSheet.absoluteFill} />
       {/* Mostly opaque: Android blur is weak, and labels must stay readable over busy cards. */}
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: scheme === 'dark' ? 'rgba(20,30,56,0.94)' : 'rgba(255,255,255,0.95)' }]} />
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: scheme === 'dark' ? 'rgba(30,26,46,0.94)' : 'rgba(255,255,255,0.95)' }]} />
     </View>
   );
 }
 
-/** The gold rounded-square + in the middle of the bar: opens the thumb-first "Add something" drawer. */
+/** The round coral + in the middle of the bar: opens the thumb-first "Add something" drawer. */
 function PlusButton({ open, onPress }: { open: boolean; onPress: () => void }) {
   return (
     <View style={{ flex: 1, alignItems: 'center' }}>
       <Pressable onPress={() => { haptics.tap(); onPress(); }} accessibilityRole="button" accessibilityLabel="Add something"
         accessibilityState={{ expanded: open }}
         style={({ pressed }) => ({
-          width: 54, height: 54, marginTop: 7, borderRadius: 18, borderCurve: 'continuous', backgroundColor: colors.primary,
+          width: 54, height: 54, marginTop: 7, borderRadius: 27, backgroundColor: colors.primary,
           alignItems: 'center', justifyContent: 'center', transform: [{ rotate: open ? '45deg' : '0deg' }, { scale: pressed ? 0.94 : 1 }],
           shadowColor: colors.primary, shadowOpacity: 0.4, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 5,
         })}>
