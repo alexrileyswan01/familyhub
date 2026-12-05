@@ -13,9 +13,9 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.familyhub.app",
       "infoPlist": {
-        "NSCalendarsUsageDescription": "FamilyHub adds birthdays and family events to your calendar.",
-        "NSCalendarsFullAccessUsageDescription": "FamilyHub adds birthdays and family events to your calendar.",
-        "NSRemindersUsageDescription": "FamilyHub can save family reminders to your Reminders app."
+        "NSCalendarsUsageDescription": "Merrily adds birthdays and family events to your calendar.",
+        "NSCalendarsFullAccessUsageDescription": "Merrily adds birthdays and family events to your calendar.",
+        "NSRemindersUsageDescription": "Merrily can save family reminders to your Reminders app."
       }
     },
     "android": {
