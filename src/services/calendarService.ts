@@ -5,7 +5,7 @@ import type { FamilyEvent } from '@/types/models';
 /**
  * Device calendar sync via expo-calendar.
  * - iOS: writes to the user's default calendar (needs full-access calendar permission on iOS 17+).
- * - Android: uses the primary writable calendar, or creates a local "FamilyHub" calendar.
+ * - Android: uses the primary writable calendar, or creates a local "Merrily" calendar (keeps an older "FamilyHub" one).
  * - Web or permission denied: returns { ok: false } and the event stays in-app only.
  */
 
@@ -24,16 +24,16 @@ async function getWritableCalendarId(): Promise<string> {
     return def.id;
   }
   const calendars = await Calendar.getCalendarsAsync(Calendar.EntityTypes.EVENT);
-  const existing = calendars.find((c) => c.title === 'FamilyHub') ?? calendars.find((c) => c.isPrimary && c.allowsModifications);
+  const existing = calendars.find((c) => c.title === 'Merrily' || c.title === 'FamilyHub') ?? calendars.find((c) => c.isPrimary && c.allowsModifications);
   if (existing) return existing.id;
   return Calendar.createCalendarAsync({
-    title: 'FamilyHub',
+    title: 'Merrily',
     color: '#D28517',
     entityType: Calendar.EntityTypes.EVENT,
     name: 'familyhub',
-    ownerAccount: 'FamilyHub',
+    ownerAccount: 'Merrily',
     accessLevel: Calendar.CalendarAccessLevel.OWNER,
-    source: { isLocalAccount: true, name: 'FamilyHub', type: 'LOCAL' },
+    source: { isLocalAccount: true, name: 'Merrily', type: 'LOCAL' },
   });
 }
 

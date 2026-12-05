@@ -44,7 +44,7 @@ export default function ConnectedAccountsScreen() {
   return (
     <Screen edges={[]}>
       <Text style={[type.body, { marginBottom: spacing.md }]}>
-        Link a store to bring wishlist items into FamilyHub. You can also paste any product link when adding a gift idea.
+        Link a store to bring wishlist items into Merrily. You can also paste any product link when adding a gift idea.
       </Text>
       <SectionHeader title="Stores" />
       {retailerList.map((r, i) => {

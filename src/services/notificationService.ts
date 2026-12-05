@@ -67,7 +67,7 @@ export async function scheduleReminder(reminder: Pick<ReminderItem, 'title' | 'd
   try {
     await initNotifications();
     const id = await Notifications.scheduleNotificationAsync({
-      content: { title: '🏡 FamilyHub reminder', body: reminder.title, sound: true },
+      content: { title: 'Merrily reminder', body: reminder.title, sound: true },
       trigger: buildTrigger(date, reminder.recurrence),
     });
     return { ok: true, id };
