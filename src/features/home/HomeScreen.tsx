@@ -1,16 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useFocusEffect, useRouter } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
-import React, { useCallback, useMemo, useState } from 'react';
+import { useRouter } from 'expo-router';
+import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NotificationBadge } from '@/components/NotificationBadge';
-import { Avatar, balanced, Card, Glass } from '@/components/ui';
+import { Avatar, balanced, Card, Glass, GlowBackground } from '@/components/ui';
 import { AgendaItem, buildAgenda, kindStyle, relativeDay } from '@/features/calendar-reminders/agenda';
 import { haptics } from '@/services/haptics';
 import { pickProfilePhoto } from '@/services/photoService';
 import { useAppStore, useCurrentUser, useFamilyMembers } from '@/store/appStore';
-import { colors, fonts, radius, spacing, type } from '@/theme';
+import { colors, fonts, radius, scheme, shadow, spacing, type } from '@/theme';
 import type { EventKind } from '@/types/models';
 import { HeroArt, HeroIconButton, HouseMark, hero } from './HomeHero';
 
@@ -46,12 +45,6 @@ export default function HomeScreen() {
   const family = useAppStore((s) => s.family);
   const setMemberPhoto = useAppStore((s) => s.setMemberPhoto);
   const [filter, setFilter] = useState(FILTERS[0]);
-  const [scrolled, setScrolled] = useState(false); // the clock's backdrop only shows once the page moves
-
-  // White status bar text over the navy hero. Rendered only while Home is on screen: the newest
-  // <StatusBar> wins, and when this one goes away the app's normal one takes over again.
-  const [focused, setFocused] = useState(false);
-  useFocusEffect(useCallback(() => { setFocused(true); return () => setFocused(false); }, []));
 
   // Events, birthdays and open to-dos in one list, soonest first (overdue to-dos stay at the top).
   const items = useMemo<HomeItem[]>(() => {
@@ -111,144 +104,158 @@ export default function HomeScreen() {
   };
   const isTodos = filter.kinds?.[0] === 'todo';
 
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+  const tileTint: Record<Kind, string> = { todo: colors.sky, birthday: colors.sun, event: colors.sky, holiday: colors.sun, 'gift-deadline': colors.sun };
+
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      {focused && <StatusBar style="light" />}
-      {/* keeps the clock readable once the page scrolls under it; at the top the sky shows through */}
-      {scrolled && <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top, backgroundColor: hero.sky[0], zIndex: 2 }} />}
-      <ScrollView contentContainerStyle={{ paddingBottom: 140 }} showsVerticalScrollIndicator={false} scrollEventThrottle={32}
-        onScroll={(ev) => { const y = ev.nativeEvent.contentOffset.y > 8; if (y !== scrolled) setScrolled(y); }}>
-        {/* ---------- Golden hour hero ---------- */}
-        <View style={{ paddingTop: insets.top + spacing.md, paddingHorizontal: 24, paddingBottom: 52, backgroundColor: hero.sky[1], overflow: 'hidden' }}>
-          <HeroArt />
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <HouseMark />
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <HeroIconButton icon={dueNow > 0 ? 'notifications' : 'notifications-outline'}
-                label={dueNow > 0 ? `Reminders, ${dueNow} due today` : 'Reminders'} onPress={() => router.push('/reminders')}>
-                <NotificationBadge count={dueNow} />
-              </HeroIconButton>
-              <HeroIconButton icon="options-outline" label="Settings and sign out" onPress={() => router.push('/family')} />
-              {me && <Avatar user={me} size={44} onEditPhoto={() => editPhoto(me.id, Boolean(me.photoUri))} />}
-            </View>
-          </View>
-
-          <Text textBreakStrategy="simple" style={{ marginTop: 22, fontFamily: fonts.light, fontSize: 34, letterSpacing: -0.5, color: hero.text }} accessibilityRole="header">
-            Hi, {me?.name?.split(' ')[0] ?? 'friend'}!
-          </Text>
-          <Text textBreakStrategy="simple" style={{ marginTop: 2, fontFamily: fonts.light, fontSize: 15, color: hero.muted }}>
-            {weekCount === 0 ? `A quiet week for ${familyLabel}` : `${weekCount} thing${weekCount === 1 ? '' : 's'} this week for ${familyLabel}`}
-          </Text>
-
-          <View style={{ height: Math.min(48, screenH * 0.05) }} />
-
-          {/* Up next */}
-          <View style={{ alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 5, borderRadius: radius.pill, backgroundColor: 'rgba(255,255,255,0.18)' }}>
-            <Text textBreakStrategy="simple" style={{ fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 0.3, color: hero.text }}>
-              {next ? `${next.kind === 'todo' ? 'To-do' : 'Up next'} · ${dayLabel(next.start)}` : filter.kinds ? `No ${filter.label.toLowerCase()} coming up` : 'Nothing planned yet'}
+      <GlowBackground />
+      <ScrollView contentContainerStyle={{ paddingTop: insets.top + spacing.md, paddingHorizontal: 20, paddingBottom: 140 }} showsVerticalScrollIndicator={false}>
+        {/* ---------- Header: mark, greeting, bell, settings, me ---------- */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <HouseMark size={30} />
+          <View style={{ flex: 1 }}>
+            <Text textBreakStrategy="simple" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} accessibilityRole="header"
+              style={{ fontFamily: fonts.displayMedium, fontSize: 23, letterSpacing: -0.3, color: colors.text }}>
+              {greeting}, {me?.name?.split(' ')[0] ?? 'friend'}
+            </Text>
+            <Text textBreakStrategy="simple" numberOfLines={1} style={{ fontFamily: fonts.body, fontSize: 13, color: colors.textMuted }}>
+              {weekCount === 0 ? `A quiet week for ${familyLabel}` : `${weekCount} thing${weekCount === 1 ? '' : 's'} this week for ${familyLabel}`}
             </Text>
           </View>
-          <Text {...balanced} numberOfLines={3} style={{ marginTop: 12, fontFamily: fonts.light, fontSize: 38, lineHeight: 42, letterSpacing: -1, color: hero.text }}>
-            {next ? next.title.replace(/\s*🎂$/, '') : isTodos ? 'All caught up' : 'Plan something together'}
-          </Text>
-          <Text textBreakStrategy="simple" numberOfLines={2} style={{ marginTop: 10, maxWidth: 300, fontFamily: fonts.light, fontSize: 15, lineHeight: 21, color: hero.muted }}>
-            {next ? [timeOf(next), next.notes].filter(Boolean).join(' · ') : isTodos ? 'No open to-dos. Enjoy the quiet.' : 'Add a dinner, a game night or a birthday, and everyone will see it here.'}
-          </Text>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 20 }}>
-            <Pressable onPress={() => { haptics.tap(); act(next); }} accessibilityRole="button"
-              style={({ pressed }) => ({ height: 48, paddingLeft: 18, paddingRight: 22, borderRadius: 24, backgroundColor: '#FFFFFF', flexDirection: 'row', alignItems: 'center', gap: 8, opacity: pressed ? 0.85 : 1 })}>
-              <Ionicons name={next ? action[next.kind].icon : 'add'} size={17} color={hero.play} />
-              <Text textBreakStrategy="simple" style={{ fontFamily: fonts.semibold, fontSize: 15, color: hero.ink }}>{next ? action[next.kind].label : isTodos ? 'Add a to-do' : 'Add an event'}</Text>
-            </Pressable>
-            {people.length > 0 && (
-              <View style={{ flexDirection: 'row' }} accessibilityLabel={`${people.length} people`}>
-                {people.slice(0, 5).map((m, i) => (
-                  <View key={m.id} style={{ marginLeft: i ? -8 : 0, borderRadius: 17, borderWidth: 2, borderColor: hero.ring }}>
-                    <Avatar user={m} size={30} />
-                  </View>
-                ))}
-              </View>
-            )}
-          </View>
+          <HeroIconButton icon={dueNow > 0 ? 'notifications' : 'notifications-outline'}
+            label={dueNow > 0 ? `Reminders, ${dueNow} due today` : 'Reminders'} onPress={() => router.push('/reminders')}>
+            <NotificationBadge count={dueNow} />
+          </HeroIconButton>
+          <HeroIconButton icon="options-outline" label="Settings and sign out" onPress={() => router.push('/family')} />
+          {me && <Avatar user={me} size={42} onEditPhoto={() => editPhoto(me.id, Boolean(me.photoUri))} />}
+        </View>
 
-          {/* Filters for "Up next" and "Coming up" */}
-          <View accessibilityRole="tablist" style={{ flexDirection: 'row', marginTop: 28, padding: 4, gap: 2, borderRadius: 22, borderCurve: 'continuous', backgroundColor: 'rgba(255,255,255,0.14)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' }}>
-            {FILTERS.map((f) => {
-              const on = f.label === filter.label;
-              return (
-                <Pressable key={f.label} onPress={() => { haptics.select(); setFilter(f); }} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={f.label}
-                  style={{ flex: f.label === 'All' ? 0.7 : 1, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2, backgroundColor: on ? '#FFFFFF' : 'transparent' }}>
-                  <Text textBreakStrategy="simple" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}
-                    style={{ fontFamily: on ? fonts.bodyBold : fonts.semibold, fontSize: 12, color: on ? hero.play : hero.text }}>{f.label}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-
-          {/* Coming up (events, birthdays and to-dos), on frosted glass inside the hero */}
-          {comingUp.length > 0 && (
-            <View style={{ marginTop: 16, borderRadius: 22, borderCurve: 'continuous', backgroundColor: 'rgba(255,255,255,0.12)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)', paddingHorizontal: 14, paddingVertical: 6 }}>
-              {comingUp.map((e, i) => (
-                <Pressable key={e.id} onPress={() => { haptics.tap(); view(e); }} accessibilityRole="button"
-                  style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, opacity: pressed ? 0.7 : 1,
-                    borderTopWidth: i ? 1 : 0, borderTopColor: 'rgba(255,255,255,0.14)' })}>
-                  <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' }}>
-                    <Text style={{ fontSize: 17 }}>{e.emoji ?? EMOJI[e.kind]}</Text>
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text textBreakStrategy="simple" numberOfLines={1} style={{ fontFamily: fonts.semibold, fontSize: 15, color: hero.text }}>{e.title}</Text>
-                    <Text textBreakStrategy="simple" numberOfLines={1} style={{ fontFamily: fonts.light, fontSize: 13, color: hero.muted }}>
-                      {relativeDay(e.start)}{e.allDay ? '' : ` · ${timeOf(e)}`}{e.kind === 'todo' ? ' · to-do' : e.href ? ' · gift swap' : ''}
-                    </Text>
-                  </View>
-                  <Ionicons name="chevron-forward" size={16} color={hero.muted} />
-                </Pressable>
-              ))}
-              <Pressable onPress={() => router.push(isTodos ? '/reminders' : '/(tabs)/calendar')} hitSlop={6} accessibilityRole="button"
-                style={{ paddingVertical: 10, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.14)' }}>
-                <Text textBreakStrategy="simple" style={{ fontFamily: fonts.semibold, fontSize: 13, color: hero.text, textAlign: 'center' }}>
-                  {isTodos ? 'See all to-dos' : filter.kinds?.[0] === 'holiday' ? 'See all holidays' : 'See all'}
+        {/* ---------- Hero card: the sunset scene + the next thing ---------- */}
+        <View style={{ marginTop: 18, minHeight: Math.min(300, Math.max(270, screenH * 0.34)), borderRadius: 30, borderCurve: 'continuous', overflow: 'hidden',
+          backgroundColor: hero.sky[0], ...shadow }}>
+          <HeroArt />
+          <View style={{ padding: 22, flex: 1, justifyContent: 'space-between' }}>
+            <View>
+              <View style={{ alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 5, borderRadius: radius.pill, backgroundColor: hero.pill }}>
+                <Text textBreakStrategy="simple" style={{ fontFamily: fonts.bodyBold, fontSize: 12, color: hero.text }}>
+                  {next ? `${next.kind === 'todo' ? 'To-do' : 'Up next'} · ${dayLabel(next.start)}${next.allDay ? '' : `, ${timeOf(next)}`}` : filter.kinds ? `No ${filter.label.toLowerCase()} coming up` : 'Nothing planned yet'}
                 </Text>
-              </Pressable>
+              </View>
+              <Text {...balanced} numberOfLines={3} style={{ marginTop: 14, maxWidth: '78%', fontFamily: fonts.displayMedium, fontSize: 34, lineHeight: 38, letterSpacing: -0.6, color: hero.text }}>
+                {next ? next.title.replace(/\s*🎂$/, '') : isTodos ? 'All caught up' : 'Plan something together'}
+              </Text>
+              <Text textBreakStrategy="simple" numberOfLines={2} style={{ marginTop: 8, maxWidth: '80%', fontFamily: fonts.body, fontSize: 14, lineHeight: 20, color: hero.muted }}>
+                {next ? ([next.notes, next.kind === 'todo' ? 'To-do · shared with the family' : next.allDay ? 'All day' : ''].find(Boolean) ?? '') : isTodos ? 'No open to-dos. Enjoy the quiet.' : 'Add a dinner, a game night or a birthday, and everyone will see it here.'}
+              </Text>
             </View>
-          )}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 22 }}>
+              <Pressable onPress={() => { haptics.tap(); act(next); }} accessibilityRole="button"
+                style={({ pressed }) => ({ height: 44, paddingLeft: 14, paddingRight: 18, borderRadius: 22, backgroundColor: hero.cta, flexDirection: 'row', alignItems: 'center', gap: 6, opacity: pressed ? 0.85 : 1 })}>
+                <Ionicons name={next ? action[next.kind].icon : 'add'} size={16} color={hero.ink} />
+                <Text textBreakStrategy="simple" style={{ fontFamily: fonts.bodyBold, fontSize: 14, color: hero.ink }}>{next ? action[next.kind].label : isTodos ? 'Add a to-do' : 'Add an event'}</Text>
+              </Pressable>
+              {people.length > 0 && (
+                <View style={{ flexDirection: 'row' }} accessibilityLabel={`${people.length} people`}>
+                  {people.slice(0, 5).map((m, i) => (
+                    <View key={m.id} style={{ marginLeft: i ? -8 : 0, borderRadius: 17, borderWidth: 2, borderColor: hero.pill }}>
+                      <Avatar user={m} size={30} />
+                    </View>
+                  ))}
+                </View>
+              )}
+            </View>
+          </View>
         </View>
 
-        {/* ---------- Everything else, on a paper sheet that overlaps the hero ---------- */}
-        <View style={{ marginTop: -28, borderTopLeftRadius: 32, borderTopRightRadius: 32, borderCurve: 'continuous', backgroundColor: colors.bg, paddingHorizontal: spacing.lg, paddingTop: spacing.lg }}>
-          {exchange && (
-            <Card onPress={() => router.push(`/shuffle/${exchange.id}`)} style={{ backgroundColor: colors.primary }}>
-              <Text textBreakStrategy="simple" style={[type.h2, { color: colors.onPrimary }]}>🎡 {exchange.name} is ready to spin!</Text>
-              <Text textBreakStrategy="simple" style={{ color: colors.onPrimary, marginTop: 4 }}>{exchange.exchange!.participantIds.length} people · tap to draw names</Text>
-            </Card>
-          )}
-
-          <Glass tint="lavender" rounded={radius.lg} style={{ paddingVertical: spacing.md, paddingHorizontal: spacing.sm }}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: spacing.sm, marginBottom: spacing.sm }}>
-              <Text textBreakStrategy="simple" style={{ fontFamily: fonts.semibold, fontSize: 17, color: colors.text }}>Family</Text>
-              <Pressable onPress={() => router.push('/family')} hitSlop={10} accessibilityRole="button">
-                <Text textBreakStrategy="simple" style={{ fontFamily: fonts.bodyBold, fontSize: 13, color: colors.primaryDark }}>{needPhotos ? 'Add photos' : 'See all'}</Text>
+        {/* ---------- Filters for "Up next" and the list below ---------- */}
+        <View accessibilityRole="tablist" style={{ flexDirection: 'row', marginTop: 16, padding: 4, gap: 2, borderRadius: 22, borderCurve: 'continuous', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.glassEdge }}>
+          {FILTERS.map((f) => {
+            const on = f.label === filter.label;
+            return (
+              <Pressable key={f.label} onPress={() => { haptics.select(); setFilter(f); }} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={f.label}
+                style={{ flex: f.label === 'All' ? 0.7 : 1, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2, backgroundColor: on ? colors.accent : 'transparent' }}>
+                <Text textBreakStrategy="simple" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}
+                  style={{ fontFamily: fonts.bodyBold, fontSize: 12, color: on ? colors.onAccent : colors.text }}>{f.label}</Text>
               </Pressable>
-            </View>
-            {/* faces in a row from the left, then a dashed "+ Invite" circle (scrolls sideways once the family grows) */}
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 14, paddingHorizontal: spacing.sm }}>
-              {members.filter((m) => m.id !== me?.id).map((m) => (
-                <View key={m.id} style={{ alignItems: 'center', gap: 4, width: 60 }}>
-                  <Avatar user={m} size={52} onEditPhoto={() => editPhoto(m.id, Boolean(m.photoUri))} />
-                  <Text textBreakStrategy="simple" numberOfLines={1} style={{ fontFamily: fonts.bodyBold, fontSize: 12, color: colors.text }}>{m.name.replace(/^(Grandma|Grandpa)\s+/, '')}</Text>
-                </View>
-              ))}
-              <Pressable onPress={() => router.push('/family')} accessibilityRole="button" accessibilityLabel="Invite family"
-                style={({ pressed }) => ({ alignItems: 'center', gap: 4, width: 60, opacity: pressed ? 0.7 : 1 })}>
-                <View style={{ width: 52, height: 52, borderRadius: 26, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.primaryDark,
-                  alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary + '14' }}>
-                  <Ionicons name="add" size={24} color={colors.primaryDark} />
-                </View>
-                <Text textBreakStrategy="simple" numberOfLines={1} style={{ fontFamily: fonts.bodyBold, fontSize: 12, color: colors.primaryDark }}>Invite</Text>
-              </Pressable>
-            </ScrollView>
-          </Glass>
+            );
+          })}
         </View>
+
+        {/* ---------- Coming up (events, birthdays, swaps and to-dos) ---------- */}
+        <Glass rounded={24} style={{ marginTop: 14, paddingHorizontal: 16, paddingVertical: 4 }}>
+          {comingUp.map((e, i) => (
+            <Pressable key={e.id} onPress={() => { haptics.tap(); view(e); }} accessibilityRole="button"
+              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, opacity: pressed ? 0.7 : 1,
+                borderTopWidth: i ? 1 : 0, borderTopColor: colors.border })}>
+              <View style={{ width: 40, height: 40, borderRadius: 13, borderCurve: 'continuous', backgroundColor: tileTint[e.kind] + (scheme === 'dark' ? '30' : 'AA'), alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ fontSize: 18 }}>{e.emoji ?? EMOJI[e.kind]}</Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text textBreakStrategy="simple" numberOfLines={1} style={{ fontFamily: fonts.bodyBold, fontSize: 15, color: colors.text }}>{e.title}</Text>
+                <Text textBreakStrategy="simple" numberOfLines={1} style={{ fontFamily: fonts.body, fontSize: 13, color: colors.textMuted }}>
+                  {relativeDay(e.start)}{e.allDay ? '' : ` · ${timeOf(e)}`}{e.kind === 'todo' ? ' · to-do' : e.href ? ' · gift swap' : ''}
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+            </Pressable>
+          ))}
+          {comingUp.length === 0 ? (
+            <Pressable onPress={() => router.push(isTodos ? '/reminders?new=1' : '/(tabs)/calendar?new=1')} accessibilityRole="button"
+              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, opacity: pressed ? 0.7 : 1 })}>
+              <View style={{ width: 40, height: 40, borderRadius: 13, borderCurve: 'continuous', backgroundColor: colors.sky + (scheme === 'dark' ? '30' : 'AA'), alignItems: 'center', justifyContent: 'center' }}>
+                <Ionicons name="gift-outline" size={20} color={colors.plum} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text textBreakStrategy="simple" style={{ fontFamily: fonts.bodyBold, fontSize: 15, color: colors.text }}>Nothing else coming up</Text>
+                <Text textBreakStrategy="simple" style={{ fontFamily: fonts.body, fontSize: 13, color: colors.textMuted }}>{isTodos ? 'Add a to-do for the family.' : 'Add a birthday so no one’s forgotten.'}</Text>
+              </View>
+              <Text textBreakStrategy="simple" style={{ fontFamily: fonts.bodyBold, fontSize: 13, color: colors.primaryDark }}>Add</Text>
+            </Pressable>
+          ) : (
+            <Pressable onPress={() => router.push(isTodos ? '/reminders' : '/(tabs)/calendar')} hitSlop={6} accessibilityRole="button"
+              style={{ paddingVertical: 11, borderTopWidth: 1, borderTopColor: colors.border }}>
+              <Text textBreakStrategy="simple" style={{ fontFamily: fonts.bodyBold, fontSize: 13, color: colors.primaryDark, textAlign: 'center' }}>
+                {isTodos ? 'See all to-dos' : filter.kinds?.[0] === 'holiday' ? 'See all holidays' : 'See all'}
+              </Text>
+            </Pressable>
+          )}
+        </Glass>
+
+        {exchange && (
+          <Card onPress={() => router.push(`/shuffle/${exchange.id}`)} style={{ backgroundColor: colors.primary, marginTop: 12, marginBottom: 0 }}>
+            <Text textBreakStrategy="simple" style={[type.h2, { color: colors.onPrimary }]}>🎁 {exchange.name} is ready to draw!</Text>
+            <Text textBreakStrategy="simple" style={{ fontFamily: fonts.body, color: colors.onPrimary, marginTop: 4 }}>{exchange.exchange!.participantIds.length} people · tap to draw names</Text>
+          </Card>
+        )}
+
+        {/* ---------- Family ---------- */}
+        <Glass tint="mint" rounded={24} style={{ marginTop: 12, paddingVertical: 14, paddingHorizontal: 8 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: spacing.sm, marginBottom: 10 }}>
+            <Text textBreakStrategy="simple" style={{ fontFamily: fonts.displayMedium, fontSize: 17, color: colors.text }}>Family</Text>
+            <Pressable onPress={() => router.push('/family')} hitSlop={10} accessibilityRole="button">
+              <Text textBreakStrategy="simple" style={{ fontFamily: fonts.bodyBold, fontSize: 13, color: colors.primaryDark }}>{needPhotos ? 'Add photos' : family?.inviteCode ? `Code ${family.inviteCode}` : 'See all'}</Text>
+            </Pressable>
+          </View>
+          {/* faces in a row from the left, then a dashed "+ Invite" circle (scrolls sideways once the family grows) */}
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 14, paddingHorizontal: spacing.sm }}>
+            {members.filter((m) => m.id !== me?.id).map((m) => (
+              <View key={m.id} style={{ alignItems: 'center', gap: 4, width: 60 }}>
+                <Avatar user={m} size={50} onEditPhoto={() => editPhoto(m.id, Boolean(m.photoUri))} />
+                <Text textBreakStrategy="simple" numberOfLines={1} style={{ fontFamily: fonts.bodyBold, fontSize: 12, color: colors.text }}>{m.name.replace(/^(Grandma|Grandpa)\s+/, '')}</Text>
+              </View>
+            ))}
+            <Pressable onPress={() => router.push('/family')} accessibilityRole="button" accessibilityLabel="Invite family"
+              style={({ pressed }) => ({ alignItems: 'center', gap: 4, width: 60, opacity: pressed ? 0.7 : 1 })}>
+              <View style={{ width: 50, height: 50, borderRadius: 25, borderWidth: 2, borderStyle: 'dashed', borderColor: colors.textMuted + '88',
+                alignItems: 'center', justifyContent: 'center' }}>
+                <Ionicons name="add" size={22} color={colors.textMuted} />
+              </View>
+              <Text textBreakStrategy="simple" numberOfLines={1} style={{ fontFamily: fonts.body, fontSize: 12, color: colors.textMuted }}>Invite</Text>
+            </Pressable>
+          </ScrollView>
+        </Glass>
       </ScrollView>
     </View>
   );

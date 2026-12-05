@@ -4,27 +4,26 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, {
   Easing, cancelAnimation, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming,
 } from 'react-native-reanimated';
-import Svg, { Defs, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Circle, Defs, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
+import { colors } from '@/theme';
 
 /**
- * Golden hour hero art for Home: a navy evening sky with a soft glow and flowing bands,
- * taken from the "Home · Golden hour" design board. The bands drift very slowly so the
- * screen feels alive without anything bouncing. Turned off when the phone asks for reduced motion.
+ * Sunset pastel hero art (the "New Home" board): a peach-to-lavender sky, a soft sun, and three
+ * rolling hills in coral, lavender and mint. The hills drift very slowly so the scene feels alive
+ * without anything bouncing; off when the phone asks for reduced motion. In dark mode it turns
+ * into a plum dusk. Every value is read from the live theme, so Light/Dark switches apply.
  */
 export const hero = {
-  sky: ['#5B7BC6', '#4161A8', '#284171'],
-  glow: ['#BCC5EB', '#7F96DA', '#6988D3'],
-  band1: ['#8299DB', '#4B6AB6'],
-  band2: ['#6481CB', '#345392'],
-  band3: ['#4162A2', '#233963'],
-  band4: '#213760',
-  line: '#BCC5EB',
-  ring: '#4766AE', // border around the little family faces
-  text: '#FFFFFF',
-  muted: 'rgba(255,255,255,0.80)',
-  glass: 'rgba(255,255,255,0.16)',
-  ink: '#16191F', // text on the white "See the plan" button
-  play: '#4161A8',
+  get sky() { return [colors.sunset.sky1, colors.sunset.sky2]; },
+  get text() { return colors.sunset.ink; },
+  get muted() { return colors.sunset.muted; },
+  get glass() { return colors.sunset.glass; },
+  get pill() { return colors.sunset.pill; },
+  get ring() { return colors.bg; }, // border around the little family faces
+  get ink() { return colors.sunset.ctaInk; }, // text on the main hero button
+  get cta() { return colors.sunset.cta; },
+  get play() { return colors.sunset.ctaInk; },
+  get shadow() { return colors.sunset.shadow; },
 };
 
 // One slow, endless back-and-forth drift.
@@ -53,65 +52,59 @@ function useBreathe(ms: number) {
 /** The moving backdrop. Fills its parent; content goes on top. */
 export function HeroArt() {
   const glow = useBreathe(6000);
-  const near = useDrift(26, 14, 11000); // the bands on the right
-  const far = useDrift(-30, 10, 15000); // the low hills, drifting the other way
-  const box = { viewBox: '0 0 390 640', preserveAspectRatio: 'xMidYMid slice' as const, width: '100%', height: '100%' };
+  const near = useDrift(18, 6, 12000); // the far hill
+  const far = useDrift(-22, 4, 16000); // the near hills, drifting the other way
+  const sun = colors.sunset;
+  const box = { viewBox: '0 0 350 286', preserveAspectRatio: 'none' as const, width: '100%', height: '100%' };
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       <Svg {...box} style={StyleSheet.absoluteFill}>
         <Defs>
-          <LinearGradient id="sky" x1="0" y1="0" x2="0.4" y2="1">
-            <Stop offset="0" stopColor={hero.sky[0]} /><Stop offset="0.55" stopColor={hero.sky[1]} /><Stop offset="1" stopColor={hero.sky[2]} />
+          <LinearGradient id="sky" x1="0" y1="0" x2="0.3" y2="1">
+            <Stop offset="0" stopColor={sun.sky1} /><Stop offset="1" stopColor={sun.sky2} />
           </LinearGradient>
         </Defs>
-        <Rect width="390" height="640" fill="url(#sky)" />
+        <Rect width="350" height="286" fill="url(#sky)" />
       </Svg>
       <Animated.View style={[StyleSheet.absoluteFill, glow]}>
         <Svg {...box}>
           <Defs>
-            <RadialGradient id="glow" cx="0.78" cy="0.2" r="0.5">
-              <Stop offset="0" stopColor={hero.glow[0]} stopOpacity="0.95" />
-              <Stop offset="0.45" stopColor={hero.glow[1]} stopOpacity="0.45" />
-              <Stop offset="1" stopColor={hero.glow[2]} stopOpacity="0" />
+            <RadialGradient id="glow" cx="0.78" cy="0.3" r="0.4">
+              <Stop offset="0" stopColor={sun.sun} stopOpacity="0.95" />
+              <Stop offset="1" stopColor={sun.sun} stopOpacity="0" />
             </RadialGradient>
           </Defs>
-          <Rect width="390" height="640" fill="url(#glow)" />
+          <Rect width="350" height="286" fill="url(#glow)" />
         </Svg>
       </Animated.View>
-      <Animated.View style={[StyleSheet.absoluteFill, near]}>
+      <Svg viewBox="0 0 350 286" preserveAspectRatio="xMaxYMin slice" style={StyleSheet.absoluteFill}>
+        <Circle cx="272" cy="86" r="26" fill={sun.sunDisc} />
+      </Svg>
+      <Animated.View style={[{ position: 'absolute', left: -24, right: -24, top: 0, bottom: 0 }, near]}>
         <Svg {...box}>
-          <Defs>
-            <LinearGradient id="b1" x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor={hero.band1[0]} /><Stop offset="1" stopColor={hero.band1[1]} /></LinearGradient>
-            <LinearGradient id="b2" x1="1" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={hero.band2[0]} /><Stop offset="1" stopColor={hero.band2[1]} /></LinearGradient>
-          </Defs>
-          <Path d="M420 110 C300 170 330 260 250 300 C180 335 210 420 300 450 C340 463 380 470 420 468 Z" fill="url(#b1)" opacity={0.85} />
-          <Path d="M420 220 C330 260 345 330 290 360 C240 388 262 455 330 480 C355 490 385 494 420 494 Z" fill="url(#b2)" opacity={0.9} />
-          <Path d="M250 300 C200 330 215 400 285 432" stroke={hero.line} strokeOpacity={0.35} strokeWidth={1.5} fill="none" />
-          <Path d="M300 250 C260 280 270 340 320 365" stroke={hero.line} strokeOpacity={0.25} strokeWidth={1.2} fill="none" />
+          <Path d="M0 180 C70 150 130 175 190 160 C250 145 300 120 350 128 L350 286 L0 286 Z" fill={sun.hill1} />
         </Svg>
       </Animated.View>
-      <Animated.View style={[StyleSheet.absoluteFill, far]}>
+      <Animated.View style={[{ position: 'absolute', left: -24, right: -24, top: 0, bottom: 0 }, far]}>
         <Svg {...box}>
-          <Defs>
-            <LinearGradient id="b3" x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor={hero.band3[0]} /><Stop offset="1" stopColor={hero.band3[1]} /></LinearGradient>
-          </Defs>
-          <Path d="M-40 520 C80 470 160 520 230 500 C300 480 340 430 430 440 L430 700 L-40 700 Z" fill="url(#b3)" opacity={0.75} />
-          <Path d="M-40 590 C90 555 170 605 250 580 C320 558 360 535 430 540 L430 700 L-40 700 Z" fill={hero.band4} opacity={0.55} />
+          <Path d="M0 214 C80 190 150 220 230 200 C290 186 320 178 350 182 L350 286 L0 286 Z" fill={sun.hill2} />
+          <Path d="M0 246 C90 230 170 256 260 238 C300 230 330 228 350 230 L350 286 L0 286 Z" fill={sun.hill3} />
         </Svg>
       </Animated.View>
     </View>
   );
 }
 
-/** Small frosted round button for the hero's top row (bell, settings). */
-export function HeroIconButton({ icon, label, onPress, children }: {
-  icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void; children?: ReactNode;
+/** Small round glass button for the header row (bell, settings). onHero: sitting on the sunset art. */
+export function HeroIconButton({ icon, label, onPress, children, onHero }: {
+  icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void; children?: ReactNode; onHero?: boolean;
 }) {
   return (
     <View>
       <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={8}
-        style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, backgroundColor: hero.glass, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>
-        <Ionicons name={icon} size={21} color={hero.text} />
+        style={({ pressed }) => ({ width: 42, height: 42, borderRadius: 21, backgroundColor: onHero ? hero.glass : colors.surface, borderWidth: 1, borderColor: onHero ? 'transparent' : colors.glassEdge,
+          alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>
+        <Ionicons name={icon} size={20} color={onHero ? hero.text : colors.text} />
       </Pressable>
       {children}
     </View>
@@ -122,8 +115,8 @@ export function HeroIconButton({ icon, label, onPress, children }: {
 export function HouseMark({ size = 34 }: { size?: number }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 34 34" accessibilityLabel="FamilyHub">
-      <Path d="M17 4 4 14v15a1 1 0 0 0 1 1h24a1 1 0 0 0 1-1V14z" fill="#FFFFFF" fillOpacity={0.92} />
-      <Path d="M17 26s-6-3.6-6-7.6a3.2 3.2 0 0 1 6-1.6 3.2 3.2 0 0 1 6 1.6c0 4-6 7.6-6 7.6z" fill={hero.play} />
+      <Path d="M17 4 4 14v15a1 1 0 0 0 1 1h24a1 1 0 0 0 1-1V14z" fill={colors.accent} />
+      <Path d="M17 26s-6-3.6-6-7.6a3.2 3.2 0 0 1 6-1.6 3.2 3.2 0 0 1 6 1.6c0 4-6 7.6-6 7.6z" fill={colors.primary} />
     </Svg>
   );
 }

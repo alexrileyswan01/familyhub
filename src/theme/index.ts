@@ -1,7 +1,7 @@
 import { Platform } from 'react-native';
 
 /**
- * Golden hour theme (Liquid Glass surfaces), light + dark.
+ * Sunset pastel theme (Liquid Glass surfaces), light + dark.
  *
  * `colors` and `type` are live objects: applyTheme() swaps their values in place, and the root
  * layout remounts the app when the scheme changes, so every screen picks up the new palette
@@ -12,68 +12,81 @@ export type Scheme = 'light' | 'dark';
 export type ThemePreference = 'system' | Scheme;
 export type GlassTint = 'peach' | 'mint' | 'lavender' | 'butter' | 'clear';
 
-// "Golden hour": deep navy, gold, rose and amber (picked on the design board, Dec 2026).
+// "Sunset pastel": peach sky, lavender and mint hills, deep violet ink and a coral + button
+// (the "New Home" boards on the design canvas, Dec 2026).
 const light = {
-  bg: '#F9F9FC', // paper
-  surface: 'rgba(255,255,255,0.80)',
-  surfaceAlt: 'rgba(232,237,247,0.85)',
-  primary: '#D28517', // gold: buttons and the + (dark text on it; white on gold is too faint)
-  onPrimary: '#16191F',
-  primaryDark: '#8A5208', // links and ghost buttons: a deep gold that reads on paper
+  bg: '#FBF8FF', // lavender-white paper
+  surface: 'rgba(255,255,255,0.82)',
+  surfaceAlt: 'rgba(236,231,250,0.92)',
+  primary: '#C63F22', // coral: main buttons and the + (white text on it)
+  onPrimary: '#FFFFFF',
+  primaryDark: '#A8341B', // links and ghost buttons
   sage: '#2E8F69',
-  sun: '#EFBA6A', // amber
-  sky: '#B9C9E6',
-  plum: '#C2304A', // rose, deep enough for white text
-  text: '#1F2A44',
-  textMuted: '#5E6475',
-  border: '#E2E6EF',
+  sun: '#FFD9CC', // peach (dark text on it)
+  sky: '#DCD3FF', // lavender (dark text on it)
+  plum: '#7C6BD6', // violet, for tags and second picks
+  text: '#2B2350', // deep violet ink
+  textMuted: '#6B6489',
+  border: '#E6DFF5',
   danger: '#B3261E',
   white: '#FFFFFF',
-  accent: '#284171', // deep navy: selected tab, chips, chat
+  accent: '#3B2F7A', // selected chips, filter bars, chat
   onAccent: '#FFFFFF',
-  hero: '#284171', // navy hero cards
+  hero: '#3B2F7A',
   heroText: '#FFFFFF',
-  heroMuted: '#C9D4EC',
-  glassEdge: 'rgba(255,255,255,0.85)',
-  shadowColor: '#284171',
-  glows: ['#FAEAD2', '#EAEFFA', '#F8E6EA', '#FCF4E8'], // amber, navy mist, rose, cream, kept soft so cards stand out
-  tabActive: '#8A5208', // selected tab icon + label
-  tabPill: '#FFEFD3', // soft cream pill behind the selected tab
+  heroMuted: '#DCD3FF',
+  glassEdge: 'rgba(255,255,255,0.9)',
+  shadowColor: '#6E50AA',
+  glows: ['#FFD9CC', '#DCD3FF', '#CFF2E1', '#FFE2D2'], // peach, lavender, mint, apricot
+  tabActive: '#3B2F7A',
+  tabPill: '#ECE7FF',
+  // the sunset scene on Home, the gift swap and sign-in
+  sunset: {
+    sky1: '#FFE2D2', sky2: '#E3DBFF', sun: '#FFB38A', sunDisc: 'rgba(255,255,255,0.85)',
+    hill1: '#F6B29A', hill2: '#C9BDF6', hill3: '#BFE6D2',
+    ink: '#2B2350', muted: '#4A3F96', pill: 'rgba(255,255,255,0.7)', glass: 'rgba(255,255,255,0.6)',
+    cta: '#2B2350', ctaInk: '#FFFFFF', track: 'rgba(43,35,80,0.15)', shadow: 'rgba(110,80,170,0.20)',
+  },
 };
 
 const dark: typeof light = {
-  bg: '#0F1830', // deep navy night
-  surface: '#1B2846',
-  surfaceAlt: '#24345A',
-  primary: '#E09A2E',
-  onPrimary: '#16191F',
-  primaryDark: '#F2C27A',
+  bg: '#14121F', // deep plum night
+  surface: '#241F36',
+  surfaceAlt: '#2E2846',
+  primary: '#D9482A',
+  onPrimary: '#FFFFFF',
+  primaryDark: '#FFA48C',
   sage: '#5BC99A',
-  sun: '#EFBA6A',
-  sky: '#9FB4D9',
-  plum: '#C2304A',
-  text: '#F3F5FA',
-  textMuted: '#AEB8CF',
-  border: 'rgba(255,255,255,0.16)',
+  sun: '#FFB38A',
+  sky: '#CDB4FF',
+  plum: '#9B8BE8',
+  text: '#F3EFFF',
+  textMuted: '#B8B0D6',
+  border: 'rgba(255,255,255,0.14)',
   danger: '#FF8A80',
   white: '#FFFFFF',
-  accent: '#EFBA6A', // amber glows on navy
-  onAccent: '#16191F',
-  hero: '#2B4377',
+  accent: '#CDB4FF', // soft violet on plum
+  onAccent: '#1E1838',
+  hero: '#3A2350',
   heroText: '#FFFFFF',
-  heroMuted: '#C9D4EC',
-  glassEdge: 'rgba(255,255,255,0.12)',
+  heroMuted: '#B8B0D6',
+  glassEdge: 'rgba(255,255,255,0.14)',
   shadowColor: '#000000',
-  glows: ['#3A2A14', '#1E2C52', '#3A1E2A', '#2A2416'],
-  tabActive: '#EFBA6A',
-  tabPill: 'rgba(239,186,106,0.16)',
+  glows: ['#4A2C36', '#2F2860', '#1D3B33', '#3A2350'],
+  tabActive: '#CDB4FF',
+  tabPill: 'rgba(205,180,255,0.16)',
+  sunset: {
+    sky1: '#3A2350', sky2: '#1E1838', sun: '#F47A3C', sunDisc: 'rgba(255,180,140,0.85)',
+    hill1: '#4E3363', hill2: '#5B2F3E', hill3: '#2B4A40',
+    ink: '#FFFFFF', muted: 'rgba(255,255,255,0.78)', pill: 'rgba(255,255,255,0.16)', glass: 'rgba(255,255,255,0.14)',
+    cta: '#FFFFFF', ctaInk: '#2B2350', track: 'rgba(255,255,255,0.22)', shadow: 'rgba(0,0,0,0.45)',
+  },
 };
 
 const tints: Record<Scheme, Record<GlassTint, string>> = {
-  // names kept from the old palette; peach = rose, mint = slate, lavender = navy mist, butter = amber
-  light: { peach: 'rgba(251,220,226,0.62)', mint: 'rgba(220,229,240,0.66)', lavender: 'rgba(220,229,247,0.66)', butter: 'rgba(255,239,211,0.70)', clear: 'rgba(255,255,255,0.60)' },
+  light: { peach: 'rgba(255,226,216,0.72)', mint: 'rgba(214,242,228,0.72)', lavender: 'rgba(230,224,255,0.72)', butter: 'rgba(255,240,214,0.72)', clear: 'rgba(255,255,255,0.72)' },
   // Dark glass is mostly solid: the see-through version let background blobs muddy the cards.
-  dark: { peach: 'rgba(64,34,44,0.92)', mint: 'rgba(30,44,62,0.92)', lavender: 'rgba(32,44,78,0.92)', butter: 'rgba(62,48,26,0.92)', clear: 'rgba(27,40,70,0.92)' },
+  dark: { peach: 'rgba(74,44,54,0.92)', mint: 'rgba(30,58,50,0.92)', lavender: 'rgba(47,40,96,0.92)', butter: 'rgba(70,52,36,0.92)', clear: 'rgba(36,32,54,0.92)' },
 };
 
 export const palettes = { light, dark };
@@ -90,7 +103,7 @@ export const fonts = {
   semibold: 'Nunito_600SemiBold',
 };
 
-export const avatarPalette = ['#DD5368', '#4161A8', '#D28517', '#547690', '#B5838D', '#E0905A'];
+export const avatarPalette = ['#E0705A', '#7C6BD6', '#2E8F69', '#D97A9A', '#5B8FD6', '#E09A3C'];
 
 export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 };
 export const radius = { sm: 12, md: 22, lg: 30, pill: 999 };
@@ -99,9 +112,9 @@ export const radius = { sm: 12, md: 22, lg: 30, pill: 999 };
 export const touch = 48;
 
 export const type = {
-  // Golden hour: headings in Nunito like Home (Fredoka stays for playful bits like games).
-  title: { fontSize: 28, fontFamily: fonts.semibold, letterSpacing: -0.4, color: colors.text },
-  h2: { fontSize: 20, fontFamily: fonts.semibold, letterSpacing: -0.2, color: colors.text },
+  // Sunset pastel: rounded Fredoka headings, Nunito for everything else.
+  title: { fontSize: 28, fontFamily: fonts.displayMedium, letterSpacing: -0.3, color: colors.text },
+  h2: { fontSize: 20, fontFamily: fonts.displayMedium, letterSpacing: -0.2, color: colors.text },
   body: { fontSize: 16, fontFamily: fonts.body, color: colors.text, lineHeight: 22 },
   small: { fontSize: 13, fontFamily: fonts.body, color: colors.textMuted },
   label: { fontSize: 14, fontFamily: fonts.bodyBold, color: colors.text },
@@ -111,7 +124,7 @@ export const type = {
 export const tabular = { fontVariant: ['tabular-nums'] } as { fontVariant: ['tabular-nums'] };
 
 export const shadow = Platform.select({
-  ios: { shadowColor: '#284171', shadowOpacity: 0.14, shadowRadius: 18, shadowOffset: { width: 0, height: 8 } },
+  ios: { shadowColor: '#6E50AA', shadowOpacity: 0.14, shadowRadius: 18, shadowOffset: { width: 0, height: 8 } },
   android: { elevation: 2 },
   default: {},
 }) as object;
