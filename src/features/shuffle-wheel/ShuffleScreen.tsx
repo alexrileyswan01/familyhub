@@ -1,6 +1,5 @@
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
-import React, { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import React, { ReactNode, useEffect, useRef, useState } from 'react';
 import { Alert, Modal, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -41,9 +40,6 @@ export default function ShuffleScreen() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [holding, setHolding] = useState(false); // press-and-hold on the big button shows your match
   const insets = useSafeAreaInsets();
-  // White status bar over the navy hero, only while this screen is showing.
-  const [focused, setFocused] = useState(false);
-  useFocusEffect(useCallback(() => { setFocused(true); return () => setFocused(false); }, []));
   const repeatNote = useRef(false); // a ref, because the wheel calls onSpinEnd from its own animation
   const meId = me?.id;
   const amGiver = Boolean(group && meId && allAssignments.some((a) => a.groupId === group.id && a.giverId === meId));
@@ -159,15 +155,14 @@ export default function ShuffleScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      {focused && <StatusBar style="light" />}
       <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top, backgroundColor: swapHero.sky[0], zIndex: 2 }} />
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 48 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets showsVerticalScrollIndicator={false}>
-        {/* ---------- Golden hour hero ---------- */}
+        {/* ---------- Sunset hero ---------- */}
         <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 22, paddingBottom: 60, backgroundColor: swapHero.sky[1], overflow: 'hidden' }}>
           <SwapSky />
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <GlassButton icon="chevron-back" label="Back" onPress={() => router.back()} />
-            <Text textBreakStrategy="simple" numberOfLines={1} style={{ flex: 1, textAlign: 'center', marginHorizontal: 10, fontFamily: fonts.semibold, fontSize: 15, color: swapHero.text }}>
+            <Text textBreakStrategy="simple" numberOfLines={1} style={{ flex: 1, textAlign: 'center', marginHorizontal: 10, fontFamily: fonts.displayMedium, fontSize: 16, color: swapHero.text }}>
               {group.emoji} {group.name}
             </Text>
             {isOrganizer ? <GlassButton icon="ellipsis-horizontal" label="More options" onPress={() => setMenuOpen(true)} /> : <View style={{ width: 40 }} />}
@@ -184,8 +179,8 @@ export default function ShuffleScreen() {
           </View>
 
           <TagPill>{tag}</TagPill>
-          <Text textBreakStrategy="simple" accessibilityLiveRegion="polite" style={{ marginTop: 10, fontFamily: fonts.light, fontSize: 32, lineHeight: 36, letterSpacing: -0.5, color: swapHero.text }}>{title}</Text>
-          <Text textBreakStrategy="simple" style={{ marginTop: 6, fontFamily: fonts.light, fontSize: 15, lineHeight: 21, color: swapHero.muted }}>{sub}</Text>
+          <Text textBreakStrategy="simple" accessibilityLiveRegion="polite" style={{ marginTop: 10, fontFamily: fonts.displayMedium, fontSize: 32, lineHeight: 36, letterSpacing: -0.5, color: swapHero.text }}>{title}</Text>
+          <Text textBreakStrategy="simple" style={{ marginTop: 6, fontFamily: fonts.body, fontSize: 15, lineHeight: 21, color: swapHero.muted }}>{sub}</Text>
 
           {group.date && <CountdownBar swapDate={isoToDay(group.date)} buyByLabel={`Swap ${swapDayLabel(group.date)}`} />}
 
@@ -203,15 +198,15 @@ export default function ShuffleScreen() {
             {!drawn ? (
               <Pressable onPress={spin} disabled={spinning || participants.length < 2 || !isOrganizer}
                 accessibilityRole="button" accessibilityLabel={isOrganizer ? 'Draw names' : 'Only the organizer can draw names'}
-                style={({ pressed }) => ({ width: 76, height: 76, borderRadius: 38, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center',
+                style={({ pressed }) => ({ width: 76, height: 76, borderRadius: 38, backgroundColor: swapHero.text === '#FFFFFF' ? '#FFFFFF' : colors.accent, alignItems: 'center', justifyContent: 'center',
                   opacity: spinning || participants.length < 2 || !isOrganizer ? 0.5 : pressed ? 0.88 : 1 })}>
-                <Ionicons name="shuffle" size={30} color={swapHero.ink} />
+                <Ionicons name="shuffle" size={30} color={swapHero.text === '#FFFFFF' ? swapHero.ink : colors.onAccent} />
               </Pressable>
             ) : canPeek ? (
               <Pressable onPressIn={() => { haptics.select(); setHolding(true); }} onPressOut={() => { setHolding(false); if (mine) useAppStore.getState().revealAssignment(mine.id); }}
                 accessibilityRole="button" accessibilityLabel={holding && receiverFirst ? `You’re gifting ${receiverFirst}` : 'Press and hold to see who you got'}
-                style={{ width: 76, height: 76, borderRadius: 38, backgroundColor: holding ? colors.primary : '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
-                <Ionicons name={holding ? 'eye' : 'eye-outline'} size={30} color={holding ? colors.onPrimary : swapHero.ink} />
+                style={{ width: 76, height: 76, borderRadius: 38, backgroundColor: holding ? colors.primary : swapHero.text === '#FFFFFF' ? '#FFFFFF' : colors.accent, alignItems: 'center', justifyContent: 'center' }}>
+                <Ionicons name={holding ? 'eye' : 'eye-outline'} size={30} color={holding ? colors.onPrimary : swapHero.text === '#FFFFFF' ? swapHero.ink : colors.onAccent} />
               </Pressable>
             ) : (
               <View style={{ width: 76, height: 76, borderRadius: 38, backgroundColor: swapHero.glass, alignItems: 'center', justifyContent: 'center' }}>
