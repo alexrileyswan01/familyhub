@@ -36,7 +36,7 @@ export default function FamilyScreen() {
   if (!family) return null;
 
   const link = `${inviteBase}/${family.inviteCode}`;
-  const shareLink = () => Share.share({ message: `Join ${family.name} on FamilyHub 🏡\n${link}\nOr enter code: ${family.inviteCode}` });
+  const shareLink = () => Share.share({ message: `Join ${family.name} on Merrily 🏡\n${link}\nOr enter code: ${family.inviteCode}` });
 
   const sendInvite = async () => {
     const isEmail = inviteTo.includes('@');
