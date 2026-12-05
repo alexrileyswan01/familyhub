@@ -92,8 +92,8 @@ export default function CalendarScreen() {
                 accessibilityRole="button" accessibilityLabel={`${d.toDateString()}, ${evts.length} events`}
                 style={{ flex: 1, aspectRatio: 1, alignItems: 'center', justifyContent: 'center' }}>
                 <View style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center',
-                  backgroundColor: isSel ? colors.primary : isToday ? colors.surfaceAlt : 'transparent' }}>
-                  <Text style={[tabular, { fontFamily: isToday || isSel ? fonts.bodyBold : fonts.body, fontSize: 15, color: isSel ? colors.onPrimary : colors.text }]}>{d.getDate()}</Text>
+                  backgroundColor: isSel ? colors.accent : isToday ? colors.surfaceAlt : 'transparent' }}>
+                  <Text style={[tabular, { fontFamily: isToday || isSel ? fonts.bodyBold : fonts.body, fontSize: 15, color: isSel ? colors.onAccent : colors.text }]}>{d.getDate()}</Text>
                 </View>
                 <View style={{ flexDirection: 'row', gap: 2, height: 6 }}>
                   {evts.slice(0, 3).map((e) => <View key={e.id} style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: kindStyle[e.kind].color }} />)}

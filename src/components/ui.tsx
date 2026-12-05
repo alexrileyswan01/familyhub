@@ -429,9 +429,9 @@ export function Segmented<T extends string>({ options, value, onChange, style }:
         const on = o.id === value;
         return (
           <Pressable key={o.id} onPress={() => { haptics.select(); onChange(o.id); }} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={o.label}
-            style={{ flex: 1, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2, backgroundColor: on ? colors.primary : 'transparent' }}>
+            style={{ flex: 1, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2, backgroundColor: on ? colors.accent : 'transparent' }}>
             <Text {...safeLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}
-              style={{ fontFamily: on ? fonts.bodyBold : fonts.semibold, fontSize: 13, color: on ? colors.onPrimary : colors.textMuted }}>{o.label}</Text>
+              style={{ fontFamily: on ? fonts.bodyBold : fonts.semibold, fontSize: 13, color: on ? colors.onAccent : colors.textMuted }}>{o.label}</Text>
           </Pressable>
         );
       })}
