@@ -1,4 +1,5 @@
 import * as Clipboard from 'expo-clipboard';
+import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { Alert, Share, Text, View } from 'react-native';
 import { Avatar, AvatarStack, Button, Card, Chip, ChipRow, Field, Screen, SectionHeader, Segmented, Sheet } from '@/components/ui';
@@ -20,6 +21,7 @@ const APPEARANCE: { id: ThemePreference; label: string }[] = [
 const inviteBase = process.env.EXPO_PUBLIC_INVITE_BASE_URL ?? 'familyhub://join';
 
 export default function FamilyScreen() {
+  const router = useRouter();
   const me = useCurrentUser();
   const members = useFamilyMembers();
   const { family, invites, createInvite, addMember, updateMember, setMemberPhoto, signOut, loadSampleFamily, resetAll } = useAppStore();
@@ -130,6 +132,7 @@ export default function FamilyScreen() {
         : 'The sample family stays on this phone. Sign back in any time.', [
         { text: 'Cancel', style: 'cancel' }, { text: 'Sign out', style: 'destructive', onPress: signOut },
       ])} />
+      {isCloud && <Button label="Delete my account" variant="ghost" icon="trash-outline" onPress={() => router.push('/delete-account')} />}
       {!isCloud && <Button label="Reload sample family" variant="ghost" onPress={() => Alert.alert('Reload sample family?', 'This replaces everything on this device with the Rivera family demo.', [
         { text: 'Cancel', style: 'cancel' }, { text: 'Reload', onPress: loadSampleFamily },
       ])} />}
