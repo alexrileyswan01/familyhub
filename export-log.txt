@@ -1,16 +1,5 @@
 Starting Metro Bundler
-Android node_modules/expo-router/entry.js ▓▓▓░░░░░░░░░░░░░ 21.0% ( 16/131)
-Android node_modules/expo-router/entry.js ▓▓▓░░░░░░░░░░░░░ 21.0% (183/440)
-Android node_modules/expo-router/entry.js ▓▓▓▓▓░░░░░░░░░░░ 32.5% (375/737)
-Android node_modules/expo-router/entry.js ▓▓▓▓▓▓░░░░░░░░░░ 37.6% (527/860)
-Android node_modules/expo-router/entry.js ▓▓▓▓▓▓▓░░░░░░░░░ 47.6% ( 692/1014)
-Android node_modules/expo-router/entry.js ▓▓▓▓▓▓▓▓░░░░░░░░ 55.6% ( 841/1128)
-Android node_modules/expo-router/entry.js ▓▓▓▓▓▓▓▓▓░░░░░░░ 60.5% ( 939/1216)
-Android node_modules/expo-router/entry.js ▓▓▓▓▓▓▓▓▓▓▓░░░░░ 72.6% (1168/1373)
-Android node_modules/expo-router/entry.js ▓▓▓▓▓▓▓▓▓▓▓▓░░░░ 79.9% (1282/1480)
-Android node_modules/expo-router/entry.js ▓▓▓▓▓▓▓▓▓▓▓▓▓░░░ 83.7% (1455/1612)
-Android node_modules/expo-router/entry.js ▓▓▓▓▓▓▓▓▓▓▓▓▓░░░ 87.0% (1704/1828)
-Android Bundling failed 39470ms node_modules/expo-router/entry.js (1857 modules)
+Android Bundling failed 1666ms node_modules/expo-router/entry.js (1857 modules)
 Error: Unable to resolve module expo-blur from /workspaces/familyhub/app/(tabs)/_layout.tsx: expo-blur could not be found within the project or in these directories:
   node_modules
 [0m [90m 1 |[39m [36mimport[39m { [33mIonicons[39m } [36mfrom[39m [32m'@expo/vector-icons'[39m[33m;[39m
