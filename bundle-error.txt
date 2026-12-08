@@ -1,0 +1,13 @@
+SyntaxError: node_modules/expo-router/entry.js: Cannot find module 'babel-preset-expo'
+Require stack:
+- /workspaces/familyhub/node_modules/@babel/core/lib/config/files/plugins.js
+- /workspaces/familyhub/node_modules/@babel/core/lib/config/files/index.js
+- /workspaces/familyhub/node_modules/@babel/core/lib/index.js
+- /workspaces/familyhub/node_modules/expo/node_modules/@expo/metro-config/build/transform-worker/collect-dependencies.js
+- /workspaces/familyhub/node_modules/expo/node_modules/@expo/metro-config/build/serializer/reconcileTransformSerializerPlugin.js
+- /workspaces/familyhub/node_modules/expo/node_modules/@expo/metro-config/build/serializer/withExpoSerializers.js
+- /workspaces/familyhub/node_modules/expo/node_modules/@expo/metro-config/build/ExpoMetroConfig.js
+- /workspaces/familyhub/node_modules/expo/node_modules/@expo/cli/build/src/start/server/metro/instantiateMetro.js
+- /workspaces/familyhub/node_modules/expo/node_modules/@expo/cli/build/src/start/server/metro/MetroBundlerDevServer.js
+- /workspaces/familyhub/node_modules/expo/node_modules/@expo/cli/build/src/export/exportApp.js
+- /workspaces/familyhub/node_modules/expo/node_modules/@expo/cli/build/src/export/exportAsync.js

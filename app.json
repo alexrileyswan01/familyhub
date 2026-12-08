@@ -47,7 +47,8 @@
         {
           "color": "#E07A5F"
         }
-      ]
+      ],
+      "expo-font"
     ],
     "experiments": {
       "typedRoutes": true
