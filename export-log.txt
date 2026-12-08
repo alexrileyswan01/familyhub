@@ -1,0 +1,25 @@
+Starting Metro Bundler
+SyntaxError: node_modules/expo-router/entry.js: Cannot find module 'babel-preset-expo'
+Require stack:
+- /workspaces/familyhub/node_modules/@babel/core/lib/config/files/plugins.js
+- /workspaces/familyhub/node_modules/@babel/core/lib/config/files/index.js
+- /workspaces/familyhub/node_modules/@babel/core/lib/index.js
+- /workspaces/familyhub/node_modules/expo/node_modules/@expo/metro-config/build/transform-worker/collect-dependencies.js
+- /workspaces/familyhub/node_modules/expo/node_modules/@expo/metro-config/build/serializer/reconcileTransformSerializerPlugin.js
+- /workspaces/familyhub/node_modules/expo/node_modules/@expo/metro-config/build/serializer/withExpoSerializers.js
+- /workspaces/familyhub/node_modules/expo/node_modules/@expo/metro-config/build/ExpoMetroConfig.js
+- /workspaces/familyhub/node_modules/expo/node_modules/@expo/cli/build/src/start/server/metro/instantiateMetro.js
+- /workspaces/familyhub/node_modules/expo/node_modules/@expo/cli/build/src/start/server/metro/MetroBundlerDevServer.js
+- /workspaces/familyhub/node_modules/expo/node_modules/@expo/cli/build/src/export/exportApp.js
+- /workspaces/familyhub/node_modules/expo/node_modules/@expo/cli/build/src/export/exportAsync.js
+- /workspaces/familyhub/node_modules/expo/node_modules/@expo/cli/build/src/export/index.js
+- /workspaces/familyhub/node_modules/expo/node_modules/@expo/cli/build/bin/cli
+- /workspaces/familyhub/node_modules/expo/bin/cli
+
+Make sure that all the Babel plugins and presets you are using
+are defined as dependencies or devDependencies in your package.json
+file. It's possible that the missing plugin is loaded by a preset
+you are using that forgot to add the plugin to its dependencies: you
+can workaround this problem by explicitly adding the missing package
+to your top-level package.json.
+
