@@ -7,6 +7,7 @@ import { toast } from '@/components/Toast';
 import { haptics } from '@/services/haptics';
 import { pickProfilePhoto } from '@/services/photoService';
 import { dispatchZap } from '@/services/zapierService';
+import { sendInviteEmail } from '@/services/cloud';
 import { useAppStore, useCurrentUser, useFamilyMembers, useThemePreference } from '@/store/appStore';
 import { colors, fonts, spacing, ThemePreference, type } from '@/theme';
 import type { FamilyRole, User } from '@/types/models';
@@ -18,7 +19,9 @@ const ROLES: { id: FamilyRole; label: string }[] = [
 const APPEARANCE: { id: ThemePreference; label: string }[] = [
   { id: 'system', label: 'Auto' }, { id: 'light', label: 'Light' }, { id: 'dark', label: 'Dark' },
 ];
-const inviteBase = process.env.EXPO_PUBLIC_INVITE_BASE_URL ?? 'familyhub://join';
+// Web page that opens the app (or explains how to get it), hosted on GitHub Pages: docs/join.html.
+const JOIN_PAGE = process.env.EXPO_PUBLIC_INVITE_BASE_URL ?? 'https://alexrileyswan01.github.io/familyhub/join.html';
+const joinLink = (code: string, familyName: string) => `${JOIN_PAGE}?code=${code}&f=${encodeURIComponent(familyName)}`;
 
 export default function FamilyScreen() {
   const router = useRouter();
@@ -26,6 +29,7 @@ export default function FamilyScreen() {
   const members = useFamilyMembers();
   const { family, invites, createInvite, addMember, updateMember, setMemberPhoto, signOut, loadSampleFamily, resetAll } = useAppStore();
   const isCloud = useAppStore((s) => s.mode === 'cloud');
+  const refreshFromCloud = useAppStore((s) => s.refreshFromCloud);
   const [editing, setEditing] = useState<Partial<User> | null>(null);
   const [inviteTo, setInviteTo] = useState('');
   const [inviteRole, setInviteRole] = useState<FamilyRole>('member');
@@ -37,16 +41,35 @@ export default function FamilyScreen() {
   const isAdmin = me?.role === 'admin';
   if (!family) return null;
 
-  const link = `${inviteBase}/${family.inviteCode}`;
+  const link = joinLink(family.inviteCode, family.name);
   const shareLink = () => Share.share({ message: `Join ${family.name} on Merrily 🏡\n${link}\nOr enter code: ${family.inviteCode}` });
 
   const sendInvite = async () => {
-    const isEmail = inviteTo.includes('@');
-    const isPhone = /^[+\d][\d\s()-]{6,}$/.test(inviteTo.trim());
+    const to = inviteTo.trim();
+    const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(to);
+    const isPhone = /^[+\d][\d\s()-]{6,}$/.test(to);
     if (!isEmail && !isPhone) return toast('Enter an email address or phone number.', 'warn');
     setSending(true);
-    const invite = createInvite(isEmail ? 'email' : 'sms', inviteRole, inviteTo.trim());
-    const r = await dispatchZap({ type: 'invite.send', invite, familyName: family.name, inviterName: me?.name ?? 'Your family', inviteUrl: `${inviteBase}/${invite.code}` });
+
+    if (isEmail && isCloud) {
+      // The server saves the invite and emails it, so it isn't also saved from here.
+      const invite = createInvite('email', inviteRole, to, { cloudSave: false });
+      const r = await sendInviteEmail({ id: invite.id, code: invite.code, role: inviteRole, email: to });
+      setSending(false);
+      await refreshFromCloud(); // picks up the saved invite (and its final code)
+      if (!r.ok) return toast(r.error, 'warn');
+      setInviteTo('');
+      if (!r.data.sent) {
+        toast(r.data.note ?? 'Invite saved, but email isn’t on yet. Share the link instead.', 'warn');
+        return Share.share({ message: `Join ${family.name} on Merrily 🏡\n${joinLink(r.data.code, family.name)}\nOr enter code: ${r.data.code}` });
+      }
+      haptics.success();
+      return toast(`Invite emailed to ${to} 💌`, 'success');
+    }
+
+    // Texts (and the sample family) still go through the Zapier hook, or demo mode when none is set.
+    const invite = createInvite(isEmail ? 'email' : 'sms', inviteRole, to);
+    const r = await dispatchZap({ type: 'invite.send', invite, familyName: family.name, inviterName: me?.name ?? 'Your family', inviteUrl: joinLink(invite.code, family.name) });
     setSending(false);
     if (!r.ok) return toast(`Invite saved, but sending failed (${r.error}). You can share the link instead.`, 'warn');
     haptics.success();

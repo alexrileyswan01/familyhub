@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#284171">
+<title>You’re invited · Merrily</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root { --sky1:#5B7BC6; --sky2:#4161A8; --navy:#284171; --gold:#D28517; --ink:#16191F; --text:#1F2A44; --muted:#5E6475; --paper:#F9F9FC; --cream:#FFF4E2; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; min-height:100%; }
+  body { font-family: Nunito, system-ui, sans-serif; color: var(--text); background: var(--paper); -webkit-font-smoothing: antialiased; }
+  .hero { background: linear-gradient(180deg, var(--sky1), var(--sky2) 55%, var(--navy)); color:#fff; padding: calc(env(safe-area-inset-top) + 28px) 22px 74px; text-align:center; position:relative; overflow:hidden; }
+  .hero::after { content:""; position:absolute; left:50%; top:66%; width:440px; height:440px; transform:translate(-50%,-50%); background: radial-gradient(circle, rgba(239,186,106,.45), rgba(239,186,106,0) 62%); pointer-events:none; }
+  .hero > * { position:relative; z-index:1; }
+  .brand { font-weight:800; letter-spacing:.14em; font-size:13px; color:#EFBA6A; text-transform:uppercase; }
+  h1 { font-weight:300; font-size:30px; line-height:1.18; margin:18px 0 0; }
+  h1 b { font-weight:700; display:block; }
+  main { max-width:520px; margin:-48px auto 0; padding:0 16px calc(env(safe-area-inset-bottom) + 32px); position:relative; z-index:2; }
+  .card { background:#fff; border-radius:24px; padding:24px 22px; box-shadow: 0 10px 30px rgba(40,65,113,.12); margin-bottom:14px; }
+  .center { text-align:center; }
+  .label { font-size:12px; font-weight:800; color:var(--muted); text-transform:uppercase; letter-spacing:.08em; }
+  .code { display:inline-block; margin:12px 0 4px; background:var(--cream); color:var(--navy); border-radius:16px; padding:12px 20px 12px 28px; font:800 34px/1 ui-monospace, "SF Mono", Menlo, monospace; letter-spacing:.3em; }
+  .btn { display:flex; align-items:center; justify-content:center; width:100%; min-height:54px; border:0; border-radius:18px; font:700 17px Nunito, sans-serif; cursor:pointer; text-decoration:none; margin-top:12px; }
+  .btn:active { opacity:.85; }
+  .primary { background:var(--gold); color:var(--ink); }
+  .ghost { background:#EEF1F8; color:var(--navy); }
+  ol { margin:10px 0 0; padding-left:22px; line-height:1.6; }
+  li { margin-bottom:6px; }
+  .muted { color:var(--muted); font-size:14px; line-height:1.5; }
+  .missing { display:none; }
+  body.nocode .has { display:none; } body.nocode .missing { display:block; }
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="brand">Merrily</div>
+  <h1>You’re invited to join<b id="fam">the family</b></h1>
+</header>
+<main>
+  <section class="card center has">
+    <div class="label">Your invite code</div>
+    <div class="code" id="code">······</div>
+    <a class="btn primary" id="open" href="#">Open Merrily</a>
+    <button class="btn ghost" id="copy" type="button">Copy code</button>
+  </section>
+
+  <section class="card missing center">
+    <p>This invite link is missing its code. Ask whoever invited you to send it again, or ask them for the family code.</p>
+  </section>
+
+  <section class="card">
+    <div class="label">How to join</div>
+    <ol>
+      <li>Get the Merrily app on your phone.</li>
+      <li>Sign in with the email address this invite was sent to. We’ll email you a 6-digit sign-in code.</li>
+      <li>Tap <b>Join a family</b> and enter <b class="has" id="code2">your invite code</b><span class="missing">the code you were given</span>.</li>
+    </ol>
+    <p class="muted">Already have the app? <b>Open Merrily</b> takes you straight to the invite.</p>
+  </section>
+
+  <p class="muted center">Merrily is a shared space for family calendars, reminders and gift swaps.<br>Weren’t expecting this? You can close this page; nothing happens unless you join.</p>
+</main>
+<script>
+  (function () {
+    var q = new URLSearchParams(location.search);
+    var code = (q.get('code') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
+    var fam = (q.get('f') || '').slice(0, 60);
+    if (fam) { document.getElementById('fam').textContent = fam; document.title = 'Join ' + fam + ' · Merrily'; }
+    if (!code) { document.body.classList.add('nocode'); return; }
+    document.getElementById('code').textContent = code;
+    document.getElementById('code2').textContent = code;
+    document.getElementById('open').href = 'familyhub://join/' + code;
+    var copy = document.getElementById('copy');
+    copy.addEventListener('click', function () {
+      var done = function () { copy.textContent = 'Copied!'; setTimeout(function () { copy.textContent = 'Copy code'; }, 1800); };
+      if (navigator.clipboard) navigator.clipboard.writeText(code).then(done, done); else done();
+    });
+  })();
+</script>
+</body>
+</html>
