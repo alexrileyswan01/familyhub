@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import { Tabs } from 'expo-router';
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { QuickAddSheet } from '@/components/QuickAddSheet';
 import { useBlur } from '@/components/ui';
@@ -16,6 +16,15 @@ const tab = (icon: keyof typeof Ionicons.glyphMap, iconActive: keyof typeof Ioni
       <Ionicons name={focused ? iconActive : icon} size={22} color={color} />
     </View>
   );
+
+// Our own tab label: Android measured the default one too narrow ("Ho…", "Tod…"), especially with
+// the phone's larger text setting. A fixed-width, centered label with capped text scaling always fits.
+const tabLabel = (title: string) => ({ color }: { color: string }) => (
+  <Text numberOfLines={1} maxFontSizeMultiplier={1.2} adjustsFontSizeToFit minimumFontScale={0.85}
+    style={{ width: 68, textAlign: 'center', fontSize: 11, fontFamily: fonts.bodyBold, color, marginTop: 2 }}>
+    {title}
+  </Text>
+);
 
 /** Floating Liquid Glass tab bar: frosted, rounded, lifted off the bottom edge. */
 function GlassBar() {
@@ -60,7 +69,6 @@ export default function TabsLayout() {
           tabBarHideOnKeyboard: true, // get the floating bar out of the way while typing
           tabBarActiveTintColor: colors.tabActive,
           tabBarInactiveTintColor: colors.textMuted,
-          tabBarLabelStyle: { fontSize: 11, fontFamily: fonts.bodyBold },
           tabBarBackground: () => <GlassBar />,
           tabBarStyle: {
             position: 'absolute', marginHorizontal: 16, bottom: insets.bottom + 12,
@@ -70,11 +78,11 @@ export default function TabsLayout() {
           },
         }}
       >
-        <Tabs.Screen name="index" options={{ title: 'Home', tabBarIcon: tab('home-outline', 'home') }} />
-        <Tabs.Screen name="calendar" options={{ title: 'Today', tabBarIcon: tab('calendar-outline', 'calendar') }} />
+        <Tabs.Screen name="index" options={{ title: 'Home', tabBarLabel: tabLabel('Home'), tabBarIcon: tab('home-outline', 'home') }} />
+        <Tabs.Screen name="calendar" options={{ title: 'Today', tabBarLabel: tabLabel('Today'), tabBarIcon: tab('calendar-outline', 'calendar') }} />
         <Tabs.Screen name="add" options={{ title: 'Add', tabBarButton: () => <PlusButton open={sheetOpen} onPress={() => setSheetOpen(true)} /> }} />
-        <Tabs.Screen name="gifting" options={{ title: 'Gifting', tabBarIcon: tab('gift-outline', 'gift') }} />
-        <Tabs.Screen name="games" options={{ title: 'Games', tabBarIcon: tab('game-controller-outline', 'game-controller') }} />
+        <Tabs.Screen name="gifting" options={{ title: 'Gifting', tabBarLabel: tabLabel('Gifting'), tabBarIcon: tab('gift-outline', 'gift') }} />
+        <Tabs.Screen name="games" options={{ title: 'Games', tabBarLabel: tabLabel('Games'), tabBarIcon: tab('game-controller-outline', 'game-controller') }} />
         {/* Helper lives in the + drawer now; the screen stays reachable, just not as a tab. */}
         <Tabs.Screen name="assistant" options={{ title: 'Helper', href: null }} />
       </Tabs>
