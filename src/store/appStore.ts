@@ -65,7 +65,8 @@ interface AppState {
   joinFamily: (code: string) => boolean;
   addMember: (m: Omit<User, 'id' | 'avatarColor'> & { avatarColor?: string }) => ID;
   updateMember: (id: ID, patch: Partial<User>) => void;
-  createInvite: (channel: InviteChannel, role: FamilyRole, sentTo?: string) => FamilyInvite;
+  /** cloudSave: false when a server function saves it instead (email invites). */
+  createInvite: (channel: InviteChannel, role: FamilyRole, sentTo?: string, opts?: { cloudSave?: boolean }) => FamilyInvite;
 
   addEvent: (e: Draft<FamilyEvent>) => FamilyEvent;
   updateEvent: (id: ID, patch: Partial<FamilyEvent>) => void;
@@ -276,13 +277,13 @@ export const useAppStore = create<AppState>()(
           set((s) => ({ users: { ...s.users, [id]: { ...s.users[id], ...patch } } }));
           if (isCloud()) save(cloud.cloudWrite.update('members', id, memberToRow(patch)));
         },
-        createInvite: (channel, role, sentTo) => {
+        createInvite: (channel, role, sentTo, opts) => {
           const invite: FamilyInvite = {
             id: makeId('inv'), familyId: famId(), code: makeInviteCode(), channel, role, sentTo,
             createdAt: nowISO(), expiresAt: new Date(Date.now() + 7 * 864e5).toISOString(), status: 'pending',
           };
           set((s) => ({ invites: [invite, ...s.invites] }));
-          if (isCloud()) save(cloud.cloudWrite.insert('invites', inviteToRow(invite, me())));
+          if (isCloud() && opts?.cloudSave !== false) save(cloud.cloudWrite.insert('invites', inviteToRow(invite, me())));
           return invite;
         },
 

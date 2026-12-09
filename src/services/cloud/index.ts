@@ -85,6 +85,25 @@ export const deleteMyAccount = () => wrap(async () => {
   await supabase.auth.signOut({ scope: 'local' });
 });
 
+// ---------- invite emails ----------
+export interface InviteEmailResult { sent: boolean; code: string; note?: string }
+/**
+ * Saves an email invite and sends it (supabase/functions/send-invite, through Resend).
+ * Returns sent: false with a note when email isn't switched on yet; the invite is still saved.
+ */
+export const sendInviteEmail = (invite: { id: ID; code: string; role: string; email: string }) => wrap(async () => {
+  const { data, error } = await supabase.functions.invoke('send-invite', { body: invite });
+  if (error) {
+    let msg = error.message;
+    try {
+      const body = await (error as { context?: Response }).context?.json();
+      if (body?.error) msg = body.error;
+    } catch { /* keep the generic message */ }
+    throw new Error(msg);
+  }
+  return { sent: Boolean(data?.sent), code: String(data?.code ?? invite.code), note: data?.reason } as InviteEmailResult;
+});
+
 // ---------- family snapshot ----------
 export interface Snapshot {
   family: FamilySpace;
