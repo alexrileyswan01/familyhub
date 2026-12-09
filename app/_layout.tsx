@@ -1,7 +1,7 @@
 import { Fredoka_600SemiBold, Fredoka_700Bold } from '@expo-google-fonts/fredoka';
 import { Nunito_300Light, Nunito_400Regular, Nunito_600SemiBold, Nunito_700Bold, Nunito_800ExtraBold } from '@expo-google-fonts/nunito';
 import { useFonts } from 'expo-font';
-import { Stack, useRouter, useSegments } from 'expo-router';
+import { Stack, useRootNavigationState, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useRef, useState } from 'react';
 import { Platform, useColorScheme, View } from 'react-native';
@@ -15,29 +15,38 @@ import { initNotifications } from '@/services/notificationService';
 import { useAppStore, useThemePreference } from '@/store/appStore';
 import { applyTheme, colors, resolveScheme } from '@/theme';
 
-function useAuthGate() {
+function useAuthGate(layoutSettled: boolean) {
   const segments = useSegments();
   const router = useRouter();
+  // Don't redirect until the root navigator has mounted, or expo-router throws
+  // "Attempted to navigate before mounting the Root Layout component".
+  const navReady = Boolean(useRootNavigationState()?.key);
   const hydrated = useAppStore((s) => s.hydrated);
   const userId = useAppStore((s) => s.currentUserId);
   const hasFamily = useAppStore((s) => Boolean(s.family && userId && s.family.memberIds.includes(userId)));
 
   useEffect(() => {
-    if (!hydrated) return;
+    // Wait for saved data, the navigator, and the font remount below, then redirect on the next tick
+    // so the freshly mounted Stack is in place before we navigate.
+    if (!hydrated || !navReady || !layoutSettled) return;
     const inAuth = segments[0] === '(auth)';
     const inJoin = segments[0] === 'join';
-    if (!userId && !inAuth) router.replace('/(auth)/sign-in');
-    else if (userId && !hasFamily && !inJoin && segments[1] !== 'family-setup') router.replace('/(auth)/family-setup');
-    else if (userId && hasFamily && inAuth) router.replace('/(tabs)');
-  }, [hydrated, userId, hasFamily, segments, router]);
+    const inDelete = segments[0] === 'delete-account'; // reachable before joining a family too
+    const t = setTimeout(() => {
+      if (!userId && !inAuth) router.replace('/(auth)/sign-in');
+      else if (userId && !hasFamily && !inJoin && !inDelete && segments[1] !== 'family-setup') router.replace('/(auth)/family-setup');
+      else if (userId && hasFamily && inAuth) router.replace('/(tabs)');
+    }, 0);
+    return () => clearTimeout(t);
+  }, [hydrated, navReady, layoutSettled, userId, hasFamily, segments, router]);
 
   return hydrated;
 }
 
 export default function RootLayout() {
-  const ready = useAuthGate();
+  const [fontsLoaded, fontError] = useFonts({ Fredoka_600SemiBold, Fredoka_700Bold, Nunito_300Light, Nunito_400Regular, Nunito_600SemiBold, Nunito_700Bold, Nunito_800ExtraBold });
+  const ready = useAuthGate(fontsLoaded || Boolean(fontError));
   useCloudSync();
-  const [fontsLoaded] = useFonts({ Fredoka_600SemiBold, Fredoka_700Bold, Nunito_300Light, Nunito_400Regular, Nunito_600SemiBold, Nunito_700Bold, Nunito_800ExtraBold });
   const pref = useThemePreference();
   const scheme = resolveScheme(pref, useColorScheme());
   applyTheme(scheme); // swap the live palette before any child renders
@@ -70,6 +79,7 @@ export default function RootLayout() {
             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
             <Stack.Screen name="(auth)" options={{ headerShown: false }} />
             <Stack.Screen name="family" options={{ title: 'Family & settings' }} />
+            <Stack.Screen name="delete-account" options={{ title: 'Delete account' }} />
             <Stack.Screen name="reminders" options={{ title: 'Reminders' }} />
             <Stack.Screen name="connected-accounts" options={{ title: 'Connected stores' }} />
             <Stack.Screen name="gifting/[groupId]" options={{ title: '' }} />

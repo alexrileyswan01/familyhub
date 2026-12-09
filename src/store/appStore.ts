@@ -8,6 +8,7 @@ import * as cloud from '@/services/cloud';
 import {
   eventToRow, groupToRow, ideaToRow, inviteToRow, memberToRow, reminderToRow,
 } from '@/services/cloud/mappers';
+import { cancelAllReminders } from '@/services/notificationService';
 import type {
   ChatMessage, ConnectedRetailerAccount, FamilyEvent, FamilyInvite, FamilyRole, FamilySpace,
   GameSession, GiftAssignment, GiftIdea, GiftingGroup, ID, InviteChannel, ReminderItem, User,
@@ -55,6 +56,8 @@ interface AppState {
   joinFamilyCloud: (code: string, myName: string) => Promise<string | null>;
   setMemberPhoto: (memberId: ID, localUri: string | undefined) => Promise<void>;
   signOut: () => void;
+  /** Permanently deletes the signed-in account, then everything this phone kept for it. Returns an error message, or null. */
+  deleteAccount: () => Promise<string | null>;
   loadSampleFamily: () => void;
   resetAll: () => void;
 
@@ -215,6 +218,21 @@ export const useAppStore = create<AppState>()(
             cloud.cloudAuth.signOut();
             set({ ...empty }); // the family's data stays safe in Supabase; clear this phone's copy
           } else set({ currentUserId: null });
+        },
+        deleteAccount: async () => {
+          if (get().mode === 'cloud') {
+            const r = await cloud.deleteMyAccount();
+            if (!r.ok) return r.error;
+          }
+          // Forget everything this phone kept for them, including alerts and their appearance choice.
+          await cancelAllReminders();
+          const { currentUserId } = get();
+          set((s) => {
+            const themeByUser = { ...s.themeByUser };
+            if (currentUserId) delete themeByUser[currentUserId];
+            return { ...empty, themeByUser };
+          });
+          return null;
         },
 
         loadSampleFamily: () => {

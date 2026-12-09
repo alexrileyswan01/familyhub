@@ -28,7 +28,7 @@ export default function RemindersScreen() {
   return (
     <Screen edges={[]}>
       <Segmented value={filter} onChange={setFilter} style={{ marginTop: spacing.md }}
-        options={[{ id: 'all', label: 'To do' }, { id: 'mine', label: 'Mine' }, { id: 'done', label: 'Done' }]} />
+        options={[{ id: 'all', label: 'To do' }, { id: 'mine', label: 'Assigned to me' }, { id: 'done', label: 'Done' }]} />
       <Button label="New reminder" icon="add" onPress={() => setEditing({})} />
       <SectionHeader title={filter === 'done' ? 'Finished' : 'Up next'} />
       {visible.length === 0

@@ -20,14 +20,45 @@
     },
     "android": {
       "package": "com.familyhub.app",
-      "adaptiveIcon": { "foregroundImage": "./adaptive-icon.png", "monochromeImage": "./adaptive-icon-mono.png", "backgroundColor": "#1C2233" },
-      "permissions": ["READ_CALENDAR", "WRITE_CALENDAR", "POST_NOTIFICATIONS", "SCHEDULE_EXACT_ALARM"]
+      "adaptiveIcon": {
+        "foregroundImage": "./adaptive-icon.png",
+        "monochromeImage": "./adaptive-icon-mono.png",
+        "backgroundColor": "#1C2233"
+      },
+      "permissions": [
+        "READ_CALENDAR",
+        "WRITE_CALENDAR",
+        "POST_NOTIFICATIONS",
+        "SCHEDULE_EXACT_ALARM",
+        "android.permission.READ_CALENDAR",
+        "android.permission.WRITE_CALENDAR"
+      ]
     },
     "plugins": [
       "expo-router",
-      ["expo-calendar", { "calendarPermission": "Merrily adds birthdays and family events to your calendar." }],
-      ["expo-notifications", { "color": "#E07A5F" }]
+      [
+        "expo-calendar",
+        {
+          "calendarPermission": "Merrily adds birthdays and family events to your calendar."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#E07A5F"
+        }
+      ],
+      "expo-font"
     ],
-    "experiments": { "typedRoutes": true }
+    "experiments": {
+      "typedRoutes": true
+    },
+    "owner": "swanneys-team",
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "1b435da2-d86e-4a66-81df-7633c4d0b7d8"
+      }
+    }
   }
 }

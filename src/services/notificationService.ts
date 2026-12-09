@@ -82,6 +82,12 @@ export async function cancelReminder(notificationId?: string) {
   await Notifications.cancelScheduledNotificationAsync(notificationId).catch(() => undefined);
 }
 
+/** After an account is deleted: no more alerts for reminders that no longer exist. */
+export async function cancelAllReminders() {
+  if (Platform.OS === 'web') return;
+  await Notifications.cancelAllScheduledNotificationsAsync().catch(() => undefined);
+}
+
 export const describeScheduleFailure = (r: ScheduleResult): string | null => {
   if (r.ok) return null;
   return {

@@ -55,6 +55,36 @@ export const cloudAuth = {
   signOut: () => wrap(async () => { must(await supabase.auth.signOut()); }),
 };
 
+// ---------- deleting an account ----------
+export interface DeletePreview { familyName: string; familyDeleted: boolean; otherAccounts: number }
+
+/** For the confirm screen: per family, whether it will be deleted or carry on without you. */
+export const deleteAccountPreview = () => wrap(async () => {
+  const rows = must(await supabase.rpc('delete_account_preview')) as
+    { family_name: string; family_deleted: boolean; other_accounts: number }[] | null;
+  return (rows ?? []).map((r): DeletePreview => ({
+    familyName: r.family_name, familyDeleted: r.family_deleted, otherAccounts: Number(r.other_accounts),
+  }));
+});
+
+/**
+ * Permanently deletes the signed-in account (supabase/functions/delete-account): family data,
+ * photos and the sign-in itself. Then forgets the session on this phone.
+ */
+export const deleteMyAccount = () => wrap(async () => {
+  const { error } = await supabase.functions.invoke('delete-account', { body: { confirm: 'DELETE' } });
+  if (error) {
+    let msg = error.message;
+    try {
+      const body = await (error as { context?: Response }).context?.json();
+      if (body?.error) msg = body.error;
+    } catch { /* keep the generic message */ }
+    throw new Error(msg);
+  }
+  // The account no longer exists on the server, so only clear the session stored on this phone.
+  await supabase.auth.signOut({ scope: 'local' });
+});
+
 // ---------- family snapshot ----------
 export interface Snapshot {
   family: FamilySpace;

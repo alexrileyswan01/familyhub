@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { Button, Card, Field } from '@/components/ui';
@@ -7,8 +8,10 @@ import { useAppStore, useCurrentUser } from '@/store/appStore';
 import { colors, spacing, type } from '@/theme';
 
 export default function FamilySetupScreen() {
+  const router = useRouter();
   const user = useCurrentUser();
   const { createFamilyCloud, joinFamilyCloud, loadSampleFamily, signOut } = useAppStore();
+  const isCloud = useAppStore((s) => s.mode === 'cloud');
   const [myName, setMyName] = useState(user?.name ?? '');
   const [familyName, setFamilyName] = useState('');
   const [code, setCode] = useState('');
@@ -51,6 +54,7 @@ export default function FamilySetupScreen() {
           The sample family stays on this phone and never mixes with your real one.
         </Text>
         <Button label="Sign out" variant="ghost" onPress={signOut} />
+        {isCloud && <Button label="Delete my account" variant="ghost" onPress={() => router.push('/delete-account')} />}
       </View>
     </AuthLayout>
   );
