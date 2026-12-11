@@ -105,7 +105,8 @@ function TodayCard({ kind, title, sub, icon, label, onPress }: { kind: Kind; tit
   );
 }
 
-export function TodayCards() {
+/** heading={false}: the Today screen shows its own title, so just the filter and the cards. */
+export function TodayCards({ heading = true }: { heading?: boolean } = {}) {
   const router = useRouter();
   const me = useCurrentUser();
   const members = useFamilyMembers();
@@ -151,11 +152,11 @@ export function TodayCards() {
 
   return (
     <View style={{ marginBottom: 20 }}>
-      <Text accessibilityRole="header" style={{ fontFamily: fonts.displayMedium, fontSize: 30, lineHeight: 35, letterSpacing: -0.5, color: colors.text }}>
+      {heading && <Text accessibilityRole="header" style={{ fontFamily: fonts.displayMedium, fontSize: 30, lineHeight: 35, letterSpacing: -0.5, color: colors.text }}>
         What’s the{'\n'}<Text style={{ color: colors.primaryDark }}>family</Text> up to today?
-      </Text>
+      </Text>}
       {/* Segmented control: all five filters fit the width, no sideways scrolling. */}
-      <View accessibilityRole="tablist" style={{ flexDirection: 'row', marginTop: 18, padding: 4, gap: 4, borderRadius: 22, borderCurve: 'continuous',
+      <View accessibilityRole="tablist" style={{ flexDirection: 'row', marginTop: heading ? 18 : 0, padding: 4, gap: 4, borderRadius: 22, borderCurve: 'continuous',
         backgroundColor: colors.surfaceAlt }}>
         {CHIPS.map((c) => {
           const on = c.label === chip.label;
