@@ -21,6 +21,8 @@ const friendly = (e: unknown): string => {
   if (wait) return `Please wait ${wait[1]} seconds, then ask for a new code.`;
   if (/rate limit|too many/i.test(msg)) return 'Too many codes sent recently. Wait a bit, then try again.';
   if (/expired|invalid.*(otp|token)|token.*invalid/i.test(msg)) return 'That code didn’t work or has expired. Ask for a new one.';
+  if (/anonymous sign-?ins are disabled|anonymous_provider_disabled/i.test(msg)) return 'Joining with a family code isn’t switched on yet. Sign in with your email for now.';
+  if (/already (been )?registered|email_exists|already in use/i.test(msg)) return 'That email already has a Merrily account. Use a different email, or ask your family admin for help.';
   if (/match_links_for|reveal_match/.test(msg) && /could not find|does not exist/i.test(msg)) return 'Match links aren’t switched on yet. Ask the app owner to finish setting them up.';
   return msg;
 };
@@ -51,6 +53,29 @@ export const cloudAuth = {
     if (!data.user) throw new Error('That code didn’t work or has expired. Ask for a new one.');
     return { userId: data.user.id, email: data.user.email ?? email };
   }),
+  /**
+   * Family-code sign-in: a guest ("anonymous") Supabase account that lives on this phone.
+   * Reuses this phone's guest account if a wrong code was tried first, so retries don't pile up accounts.
+   */
+  guestSignIn: () => wrap(async () => {
+    const current = (await supabase.auth.getSession()).data.session?.user;
+    if (current?.is_anonymous) return { userId: current.id };
+    const data = must(await supabase.auth.signInAnonymously());
+    if (!data.user) throw new Error('Couldn’t sign in. Try again in a moment.');
+    return { userId: data.user.id as string };
+  }),
+  /** Guest accounts: emails a code to confirm an email address, so the account can be signed into again later. */
+  addEmail: (email: string) => wrap(async () => {
+    must(await supabase.auth.updateUser({ email: email.trim().toLowerCase() }));
+  }),
+  confirmEmail: (email: string, code: string) => wrap(async () => {
+    const data = must(await supabase.auth.verifyOtp({ email: email.trim().toLowerCase(), token: code.trim(), type: 'email_change' }));
+    const confirmed = data.user?.email;
+    if (!confirmed) throw new Error('That code didn’t work or has expired. Ask for a new one.');
+    return confirmed as string;
+  }),
+  /** True for family-code (guest) accounts that haven't added an email yet. */
+  isGuest: async () => Boolean((await supabase.auth.getSession()).data.session?.user?.is_anonymous),
   currentUser: async () => (await supabase.auth.getSession()).data.session?.user ?? null,
   signOut: () => wrap(async () => { must(await supabase.auth.signOut()); }),
 };
@@ -166,8 +191,21 @@ export const fetchSnapshot = () => wrap<Snapshot | null>(async () => {
 export const createFamily = (familyName: string, myName: string, emoji?: string) =>
   wrap(async () => must(await supabase.rpc('create_family', { family_name: familyName, my_name: myName, my_emoji: emoji ?? '🙂' })) as string);
 
-export const joinFamily = (code: string, myName: string) =>
-  wrap(async () => must(await supabase.rpc('join_family', { code: code.trim().toUpperCase(), my_name: myName })) as string);
+export const joinFamily = (code: string, myName: string) => wrap(async () => {
+  const fam = must(await supabase.rpc('join_family', { code: code.trim().toUpperCase(), my_name: myName })) as string | null;
+  if (!fam) throw new Error('We couldn’t find that code. Check it with whoever shared it.');
+  return fam;
+});
+
+/** Admins: replaces the family code. The old one stops working; everyone already in stays in. */
+export const newFamilyCode = (familyId: ID) =>
+  wrap(async () => must(await supabase.rpc('new_family_code', { fam: familyId })) as string);
+
+/** Admins: takes someone out of the family (their ideas, claims and draws go too) and deletes their photo. */
+export const removeMember = (memberId: ID) => wrap(async () => {
+  const photo = must(await supabase.rpc('remove_member', { member_id: memberId })) as string | null;
+  if (photo) await supabase.storage.from('avatars').remove([photo]); // best effort; the member is already gone
+});
 
 export const drawExchange = (groupId: ID) =>
   wrap(async () => must(await supabase.rpc('draw_exchange', { group_id: groupId })) as number);

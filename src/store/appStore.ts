@@ -27,6 +27,8 @@ interface AppState {
   hydrated: boolean;
   mode: DataMode | null;
   syncing: boolean;
+  /** Signed in with a family code only (a guest account on this phone, no email yet). */
+  isGuest: boolean;
   // family
   users: Record<ID, User>;
   family: FamilySpace | null;
@@ -48,7 +50,15 @@ interface AppState {
   // ---- actions ----
   signIn: (user: Pick<User, 'name' | 'email'>) => void;
   /** After the emailed code checks out: remember the account, then load (or set up) their family. */
-  startCloudSession: (account: { userId: string; email: string }) => Promise<void>;
+  startCloudSession: (account: { userId: string; email?: string; name?: string; guest?: boolean }) => Promise<void>;
+  /** Family-code sign-in: a guest account on this phone, joined straight into the family. Returns an error message, or null. */
+  joinWithFamilyCode: (code: string, myName: string) => Promise<string | null>;
+  /** After a guest confirms their email: they can now sign in with it on any phone. */
+  emailLinked: (email: string) => void;
+  /** Admins: replace the family code. Returns an error message, or null. */
+  newFamilyCode: () => Promise<string | null>;
+  /** Admins: take someone out of the family. Returns an error message, or null. */
+  removeMember: (id: ID) => Promise<string | null>;
   /** Pull the latest family data from Supabase. Safe to call any time; does nothing in demo mode. */
   refreshFromCloud: () => Promise<void>;
   applySnapshot: (snap: cloud.Snapshot) => void;
@@ -106,7 +116,7 @@ interface AppState {
 
 const empty = {
   currentUserId: null, users: {}, family: null, invites: [], events: [], reminders: [], groups: [],
-  ideas: [], assignments: [], accounts: [], messages: [], sessions: [], mode: null as DataMode | null,
+  ideas: [], assignments: [], accounts: [], messages: [], sessions: [], mode: null as DataMode | null, isGuest: false,
 };
 
 // Deletes still on their way to the server, so an Undo can wait for them before re-adding.
@@ -141,12 +151,12 @@ export const useAppStore = create<AppState>()(
         syncing: false,
         themeByUser: {},
 
-        startCloudSession: async ({ userId, email }) => {
+        startCloudSession: async ({ userId, email, name: givenName, guest = false }) => {
           // Until they make or join a family, the account stands in as a placeholder member.
           const placeholder = `auth:${userId}`;
-          const name = email.split('@')[0].replace(/[._-]+/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
+          const name = givenName ?? (email ?? '').split('@')[0].replace(/[._-]+/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
           set({
-            ...empty, mode: 'cloud', currentUserId: placeholder,
+            ...empty, mode: 'cloud', currentUserId: placeholder, isGuest: guest,
             users: { [placeholder]: { id: placeholder, name, email, avatarEmoji: '🙂', avatarColor: avatarPalette[0], role: 'admin' } },
           });
           await get().refreshFromCloud();
@@ -185,6 +195,45 @@ export const useAppStore = create<AppState>()(
           const r = await cloud.createFamily(familyName, myName);
           if (!r.ok) return r.error;
           await get().refreshFromCloud();
+          return null;
+        },
+        joinWithFamilyCode: async (code, myName) => {
+          const auth = await cloud.cloudAuth.guestSignIn();
+          if (!auth.ok) return auth.error;
+          const r = await cloud.joinFamily(code, myName);
+          if (!r.ok) return r.error; // the guest account stays on this phone, so a retry reuses it
+          await get().startCloudSession({ userId: auth.data.userId, name: myName, guest: true });
+          return null;
+        },
+        emailLinked: (email) => {
+          const meId = get().currentUserId;
+          set((s) => ({ isGuest: false, users: meId && s.users[meId] ? { ...s.users, [meId]: { ...s.users[meId], email } } : s.users }));
+          if (meId && isCloud()) save(cloud.cloudWrite.update('members', meId, { email }));
+        },
+        newFamilyCode: async () => {
+          const fam = get().family;
+          if (!fam) return 'No family yet';
+          if (!isCloud()) { // sample family: just make one up
+            set({ family: { ...fam, inviteCode: makeInviteCode(8) } });
+            return null;
+          }
+          const r = await cloud.newFamilyCode(fam.id);
+          if (!r.ok) return r.error;
+          set((s) => ({ family: s.family ? { ...s.family, inviteCode: r.data } : s.family }));
+          return null;
+        },
+        removeMember: async (id) => {
+          if (isCloud()) {
+            const r = await cloud.removeMember(id);
+            if (!r.ok) return r.error;
+            await get().refreshFromCloud();
+            return null;
+          }
+          set((s) => {
+            const users = { ...s.users };
+            delete users[id];
+            return { users, family: s.family ? { ...s.family, memberIds: s.family.memberIds.filter((m) => m !== id) } : s.family };
+          });
           return null;
         },
         joinFamilyCloud: async (code, myName) => {
