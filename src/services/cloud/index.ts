@@ -29,7 +29,7 @@ const wrap = async <T>(fn: () => Promise<T>): Promise<CloudResult<T>> => {
 };
 // The database isn't code-generated into types yet, so rows come back loosely typed; the mappers give them shape.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const must = (r: { data: any; error: unknown }): any => { if (r.error) throw r.error; return r.data; };
+const must = (r: { data?: any; error: unknown }): any => { if (r.error) throw r.error; return r.data; };
 
 // ---------- sign-in ----------
 export const cloudAuth = {
@@ -138,7 +138,7 @@ export const fetchSnapshot = () => wrap<Snapshot | null>(async () => {
     supabase.from('gift_claims').select('*').eq('family_id', fam), // the database hides claims on your own gifts
     supabase.from('gift_assignments').select('*').eq('family_id', fam), // only your own draw comes back
   ]);
-  const memberRows = must(members);
+  const memberRows: Row[] = must(members);
 
   // Profile photos are private; signed links let the family's phones show them for a week.
   const paths = memberRows.map((m) => m.photo_path).filter(Boolean) as string[];
@@ -149,7 +149,7 @@ export const fetchSnapshot = () => wrap<Snapshot | null>(async () => {
   }
 
   const users = Object.fromEntries(memberRows.map((m) => [m.id, memberFromRow(m, m.photo_path ? urls[m.photo_path] : undefined)]));
-  const claimByIdea = Object.fromEntries(must(claims).map((c) => [c.idea_id, c]));
+  const claimByIdea = Object.fromEntries((must(claims) as Row[]).map((c) => [c.idea_id, c]));
   return {
     family: familyFromRow(must(family), memberRows.map((m) => m.id)),
     meId: mine[0].id,
@@ -158,7 +158,7 @@ export const fetchSnapshot = () => wrap<Snapshot | null>(async () => {
     events: must(events).map(eventFromRow),
     reminders: must(reminders).map(reminderFromRow),
     groups: must(groups).map(groupFromRow),
-    ideas: must(ideas).map((i) => ideaFromRow(i, claimByIdea[i.id])),
+    ideas: (must(ideas) as Row[]).map((i) => ideaFromRow(i, claimByIdea[i.id])),
     assignments: must(assignments).map(assignmentFromRow),
   };
 });
