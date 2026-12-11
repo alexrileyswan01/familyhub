@@ -3,7 +3,7 @@ import { BlurView } from 'expo-blur';
 import React, { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator, Dimensions, Image, Keyboard, Modal, Platform, Pressable, ScrollView, StyleProp, StyleSheet,
-  NativeScrollEvent, NativeSyntheticEvent, Text, TextInput, TextInputProps, useWindowDimensions, View, ViewStyle,
+  NativeScrollEvent, NativeSyntheticEvent, Text, TextInput, TextInputProps, TextStyle, useWindowDimensions, View, ViewStyle,
 } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, {
@@ -33,7 +33,7 @@ const st = () => ({
   scroll: { padding: spacing.lg, paddingBottom: 140 } as ViewStyle,
   header: { flexDirection: 'row', alignItems: 'center', marginBottom: spacing.lg, gap: spacing.sm } as ViewStyle,
   btn: { minHeight: touch, borderRadius: radius.pill, borderCurve: 'continuous', paddingHorizontal: spacing.xl, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, borderWidth: 1.5 } as ViewStyle,
-  input: { minHeight: touch, borderWidth: 1.5, borderColor: colors.border, borderRadius: radius.sm, borderCurve: 'continuous', paddingHorizontal: spacing.md, paddingVertical: 12, fontSize: 16, fontFamily: fonts.body, color: colors.text, backgroundColor: colors.surface },
+  input: { minHeight: touch, borderWidth: 1.5, borderColor: colors.border, borderRadius: radius.sm, borderCurve: 'continuous', paddingHorizontal: spacing.md, paddingVertical: 12, fontSize: 16, fontFamily: fonts.body, color: colors.text, backgroundColor: colors.surface } as TextStyle,
   chip: { minHeight: 40, paddingHorizontal: spacing.lg, borderRadius: radius.pill, borderCurve: 'continuous', borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.surface, justifyContent: 'center' } as ViewStyle,
   section: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: spacing.lg, marginBottom: spacing.sm } as ViewStyle,
 });
