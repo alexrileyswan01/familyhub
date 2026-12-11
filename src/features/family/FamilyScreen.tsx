@@ -11,6 +11,7 @@ import { sendInviteEmail } from '@/services/cloud';
 import { useAppStore, useCurrentUser, useFamilyMembers, useThemePreference } from '@/store/appStore';
 import { colors, fonts, spacing, ThemePreference, type } from '@/theme';
 import type { FamilyRole, User } from '@/types/models';
+import { AddEmailCard } from './AddEmailCard';
 
 const EMOJIS = ['🌻', '🎸', '🎨', '🦖', '🌹', '🎣', '🐶', '🚀', '⚽', '📚', '🍪', '🦄'];
 const ROLES: { id: FamilyRole; label: string }[] = [
@@ -30,6 +31,10 @@ export default function FamilyScreen() {
   const { family, invites, createInvite, addMember, updateMember, setMemberPhoto, signOut, loadSampleFamily, resetAll } = useAppStore();
   const isCloud = useAppStore((s) => s.mode === 'cloud');
   const refreshFromCloud = useAppStore((s) => s.refreshFromCloud);
+  const isGuest = useAppStore((s) => s.mode === 'cloud' && s.isGuest);
+  const newFamilyCode = useAppStore((s) => s.newFamilyCode);
+  const removeMember = useAppStore((s) => s.removeMember);
+  const [newCodeBusy, setNewCodeBusy] = useState(false);
   const [editing, setEditing] = useState<Partial<User> | null>(null);
   const [inviteTo, setInviteTo] = useState('');
   const [inviteRole, setInviteRole] = useState<FamilyRole>('member');
@@ -77,6 +82,29 @@ export default function FamilyScreen() {
     toast(r.dryRun ? `Invite created (demo: no ${isEmail ? 'email' : 'text'} actually sent)` : 'Invite sent! 💌', 'success');
   };
 
+  const makeNewCode = () => Alert.alert('Make a new family code?',
+    'The current code stops working right away. Everyone already in the family stays in. Only share the new code with family.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Make new code', onPress: async () => {
+        setNewCodeBusy(true);
+        const err = await newFamilyCode();
+        setNewCodeBusy(false);
+        if (err) toast(err, 'warn'); else toast('New family code ready', 'success');
+      } },
+    ]);
+
+  const confirmRemove = (m: Partial<User>) => Alert.alert(`Remove ${m.name} from ${family.name}?`,
+    'They won’t see the family any more. Gift ideas they added, their claims and their gift-swap draws go too. ' +
+    'If they still have the family code, make a new code as well.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Remove', style: 'destructive', onPress: async () => {
+        const err = await removeMember(m.id!);
+        if (err) return toast(err, 'warn');
+        setEditing(null);
+        toast(`${m.name} was removed`, 'success');
+      } },
+    ]);
+
   const saveMember = () => {
     if (!editing?.name?.trim()) return toast('Every family member needs a name.', 'warn');
     if (editing.birthday && !/^\d{2}-\d{2}$/.test(editing.birthday)) return toast('Birthday format is MM-DD, like 04-17.', 'warn');
@@ -122,6 +150,8 @@ export default function FamilyScreen() {
             onPress={async () => { await Clipboard.setStringAsync(family.inviteCode); toast('Code copied!', 'success'); }} />
           <Button small label="Share link" icon="share-outline" style={{ flex: 1 }} onPress={shareLink} />
         </View>
+        <Text style={[type.small, { marginTop: spacing.sm }]}>Anyone with this code can join with just their name, so only share it with family.</Text>
+        {isAdmin && <Button small variant="ghost" label="Make a new code" icon="refresh-outline" loading={newCodeBusy} onPress={makeNewCode} style={{ marginTop: spacing.xs }} />}
       </Card>
       <Card>
         <Field label="Send an invite by email or text" value={inviteTo} onChangeText={setInviteTo} placeholder="grandpa@example.com or +1 555 123 4567" autoCapitalize="none" keyboardType="email-address" />
@@ -149,8 +179,13 @@ export default function FamilyScreen() {
       </Card>
 
       <SectionHeader title="Account" />
-      {isCloud && <Text style={[type.small, { marginBottom: spacing.sm }]}>Signed in as {me?.email ?? 'you'} · everything syncs with your family.</Text>}
-      <Button label="Sign out" variant="secondary" icon="log-out-outline" onPress={() => Alert.alert('Sign out?', isCloud
+      {isGuest && <AddEmailCard />}
+      {isCloud && <Text style={[type.small, { marginBottom: spacing.sm }]}>{isGuest
+        ? 'Signed in with the family code on this phone · everything syncs with your family.'
+        : `Signed in as ${me?.email ?? 'you'} · everything syncs with your family.`}</Text>}
+      <Button label="Sign out" variant="secondary" icon="log-out-outline" onPress={() => Alert.alert('Sign out?', isGuest
+        ? 'You haven’t added an email yet, so you can’t sign back in to this account. You’d join again with the family code as a new person, and your gift ideas and claims would stay with the old one. Add your email first to keep them.'
+        : isCloud
         ? 'Your family’s things stay saved. Sign back in with your email any time.'
         : 'The sample family stays on this phone. Sign back in any time.', [
         { text: 'Cancel', style: 'cancel' }, { text: 'Sign out', style: 'destructive', onPress: signOut },
@@ -194,6 +229,9 @@ export default function FamilyScreen() {
             <Field label="Interests (comma separated)" value={interestsText} onChangeText={setInterestsText} placeholder="baking, jazz, crosswords" />
             {isAdmin && <ChipRow>{ROLES.map((r) => <Chip key={r.id} label={r.label} selected={editing.role === r.id} onPress={() => setEditing({ ...editing, role: r.id })} />)}</ChipRow>}
             <Button label="Save" onPress={saveMember} />
+            {isAdmin && editing.id && editing.id !== me?.id && (
+              <Button label="Remove from family" variant="danger" icon="person-remove-outline" onPress={() => confirmRemove(editing)} style={{ marginTop: spacing.sm }} />
+            )}
           </>
         )}
       </Sheet>
