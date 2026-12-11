@@ -80,7 +80,6 @@ export default function HomeScreen() {
   const editPhoto = (id: string, hasPhoto: boolean) => pickProfilePhoto({
     hasPhoto, onPicked: (uri) => setMemberPhoto(id, uri), onRemove: () => setMemberPhoto(id, undefined),
   });
-  const familyLabel = family?.name ? (/^the\s/i.test(family.name) ? family.name : `the ${family.name}`) : 'your family';
   const dateOf = (e: HomeItem) => encodeURIComponent(e.start);
   /** Tapping a row: look at it. */
   const view = (e: HomeItem) => {
@@ -116,12 +115,13 @@ export default function HomeScreen() {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <HouseMark size={30} />
           <View style={{ flex: 1 }}>
-            <Text textBreakStrategy="simple" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} accessibilityRole="header"
-              style={{ fontFamily: fonts.displayMedium, fontSize: 23, letterSpacing: -0.3, color: colors.text }}>
+            {/* Merrily board: a smaller greeting that wraps to a second line instead of being cut off, and a short count line. */}
+            <Text textBreakStrategy="simple" numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.85} maxFontSizeMultiplier={1.3} accessibilityRole="header"
+              style={{ fontFamily: fonts.displayMedium, fontSize: 19, lineHeight: 24, letterSpacing: -0.2, color: colors.text }}>
               {greeting}, {me?.name?.split(' ')[0] ?? 'friend'}
             </Text>
-            <Text textBreakStrategy="simple" numberOfLines={1} style={{ fontFamily: fonts.body, fontSize: 13, color: colors.textMuted }}>
-              {weekCount === 0 ? `A quiet week for ${familyLabel}` : `${weekCount} thing${weekCount === 1 ? '' : 's'} this week for ${familyLabel}`}
+            <Text textBreakStrategy="simple" numberOfLines={1} maxFontSizeMultiplier={1.3} style={{ fontFamily: fonts.body, fontSize: 13, lineHeight: 18, color: colors.textMuted }}>
+              {weekCount === 0 ? 'A quiet week' : `${weekCount} thing${weekCount === 1 ? '' : 's'} this week`}
             </Text>
           </View>
           <HeroIconButton icon={dueNow > 0 ? 'notifications' : 'notifications-outline'}

@@ -1,17 +1,17 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Pressable, Text, TextInput, View } from 'react-native';
+import { FlatList, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Chip, IconButton, useKeyboardHeight } from '@/components/ui';
+import { Glass, IconButton, useKeyboardHeight } from '@/components/ui';
 import { toast } from '@/components/Toast';
 import { buildAgenda } from '@/features/calendar-reminders/agenda';
 import { haptics } from '@/services/haptics';
 import { isMockLLM, llm } from '@/services/llmService';
 import { scheduleReminder } from '@/services/notificationService';
 import { useAppStore, useCurrentUser, useFamilyMembers } from '@/store/appStore';
-import { colors, fonts, radius, spacing, touch, type } from '@/theme';
+import { colors, fonts, glassTint, radius, scheme, spacing, touch, type } from '@/theme';
 import type { AssistantAction, ChatMessage } from '@/types/models';
 
 const SUGGESTIONS = [
@@ -35,6 +35,7 @@ export default function AssistantScreen() {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<Set<string>>(new Set());
   const listRef = useRef<FlatList<ChatMessage>>(null);
+  const inputRef = useRef<TextInput>(null);
   const abortRef = useRef<AbortController | null>(null);
   useEffect(() => () => abortRef.current?.abort(), []);
 
@@ -88,6 +89,16 @@ export default function AssistantScreen() {
     setDone((d) => new Set(d).add(key));
   };
 
+  // Quick follow-ups under the last reply (Merrily board): short label, fuller question sent to the helper.
+  const someoneElse = members.find((m) => m.id !== me?.id)?.name?.split(' ')[0];
+  const followUps = [
+    { label: 'Pick a game', ask: 'Pick a game for us to play' },
+    someoneElse ? { label: `Gift ideas for ${someoneElse}`, ask: `Gift ideas for ${someoneElse}` } : { label: 'Gift ideas', ask: 'Gift ideas for the family' },
+    { label: 'Remind me Friday', ask: 'Remind me about this on Friday' },
+  ];
+  const last = messages[messages.length - 1];
+  const showFollowUps = !busy && last?.role === 'assistant' && !last.streaming;
+
   const actionLabel = (a: AssistantAction) => ({
     create_reminder: () => `🔔 Add reminder`,
     create_event: () => `📅 Add to calendar`,
@@ -98,10 +109,11 @@ export default function AssistantScreen() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.lg, paddingBottom: spacing.sm }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingTop: spacing.sm, paddingBottom: spacing.sm }}>
         <View style={{ flex: 1 }}>
-          <Text style={type.title}>Family Helper ✨</Text>
-          <Text style={type.small}>{isMockLLM ? 'Demo brain (offline). Connect an AI service for smarter replies.' : 'Ask me anything about gifts, plans and the app'}</Text>
+          <Text style={type.title} accessibilityRole="header">Helper</Text>
+          <Text style={type.small}>Ask about plans, gifts and to-dos</Text>
+          {isMockLLM && <Text style={[type.small, { fontSize: 12 }]}>Demo brain (offline). Connect an AI service for smarter replies.</Text>}
         </View>
         {messages.length > 0 && <IconButton icon="refresh" label="Start a new chat" onPress={() => { abortRef.current?.abort(); clearChat(); setDone(new Set()); }} />}
       </View>
@@ -112,53 +124,94 @@ export default function AssistantScreen() {
           ref={listRef}
           data={messages}
           keyExtractor={(m) => m.id}
-          contentContainerStyle={{ padding: spacing.lg, flexGrow: 1 }}
+          contentContainerStyle={{ paddingHorizontal: 20, paddingTop: spacing.xs, paddingBottom: spacing.md, flexGrow: 1 }}
+          keyboardShouldPersistTaps="handled"
           onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
           ListEmptyComponent={
             <Animated.View entering={FadeIn} style={{ alignItems: 'center', marginTop: spacing.xl }}>
-              <Text style={{ fontSize: 56 }}>🧸</Text>
-              <Text style={[type.h2, { textAlign: 'center', marginTop: spacing.sm }]}>Hi {me?.name}! How can I help?</Text>
+              <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: glassTint('lavender'), alignItems: 'center', justifyContent: 'center' }}>
+                <Ionicons name="sparkles" size={28} color={colors.plum} />
+              </View>
+              <Text style={[type.h2, { textAlign: 'center', marginTop: spacing.md }]}>Hi {me?.name}! How can I help?</Text>
               <Text style={[type.small, { textAlign: 'center', marginBottom: spacing.lg }]}>Try one of these:</Text>
-              <View style={{ gap: spacing.sm, alignSelf: 'stretch' }}>
-                {SUGGESTIONS.map((s) => <Chip key={s} label={s} onPress={() => send(s)} />)}
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
+                {SUGGESTIONS.map((s) => <Suggestion key={s} label={s} onPress={() => send(s)} />)}
               </View>
             </Animated.View>
           }
+          ListFooterComponent={showFollowUps ? (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled"
+              contentContainerStyle={{ gap: 6, paddingHorizontal: 20 }} style={{ marginHorizontal: -20 }}>
+              {followUps.map((f) => <Suggestion key={f.label} label={f.label} onPress={() => send(f.ask)} />)}
+            </ScrollView>
+          ) : null}
           renderItem={({ item }) => {
             const mine = item.role === 'user';
+            const text = (item.text || (item.streaming ? '…' : '')).replace(/\*\*/g, '');
+            if (mine) {
+              return (
+                <Animated.View entering={FadeIn.duration(200)} style={{ alignSelf: 'flex-end', maxWidth: '82%', marginBottom: spacing.md }}>
+                  <View style={{ backgroundColor: colors.accent, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 20, borderCurve: 'continuous' }}>
+                    <Text style={{ color: colors.onAccent, fontFamily: fonts.body, fontSize: 15, lineHeight: 22 }}>{text}</Text>
+                  </View>
+                </Animated.View>
+              );
+            }
             return (
-              <Animated.View entering={FadeIn.duration(200)} style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '86%', marginBottom: spacing.md }}>
-                <View style={{ backgroundColor: mine ? colors.primary : colors.surface, padding: spacing.md, borderRadius: radius.md,
-                  borderBottomRightRadius: mine ? 4 : radius.md, borderBottomLeftRadius: mine ? radius.md : 4 }}>
-                  <Text style={{ color: mine ? colors.onPrimary : colors.text, fontSize: 16, lineHeight: 22 }}>
-                    {(item.text || (item.streaming ? '…' : '')).replace(/\*\*/g, '')}
-                  </Text>
+              <Animated.View entering={FadeIn.duration(200)} style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start', marginBottom: spacing.md }}>
+                <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: glassTint('lavender'), alignItems: 'center', justifyContent: 'center' }}
+                  accessibilityLabel="Merrily">
+                  <Ionicons name="sparkles" size={14} color={colors.plum} />
                 </View>
-                {!item.streaming && item.actions?.map((a, i) => {
-                  const isDone = done.has(`${item.id}:${i}`);
-                  return (
-                    <Pressable key={i} onPress={() => runAction(item.id, a, i)} disabled={isDone} accessibilityRole="button"
-                      style={({ pressed }) => ({ marginTop: spacing.sm, minHeight: touch - 4, justifyContent: 'center', paddingHorizontal: spacing.md,
-                        borderRadius: radius.pill, borderWidth: 1.5, borderColor: isDone ? colors.sage : colors.primary,
-                        backgroundColor: isDone ? colors.sage : pressed ? colors.surfaceAlt : colors.surface })}>
-                      <Text style={{ color: isDone ? colors.white : colors.primaryDark, fontFamily: fonts.bodyBold }}>{isDone ? '✓ Done' : actionLabel(a)}</Text>
-                    </Pressable>
-                  );
-                })}
+                <View style={{ flexShrink: 1, maxWidth: '86%' }}>
+                  <Glass rounded={20} style={{ paddingHorizontal: 14, paddingVertical: 10, alignSelf: 'flex-start' }}>
+                    <Text style={{ color: colors.text, fontFamily: fonts.body, fontSize: 15, lineHeight: 22 }}>{text}</Text>
+                  </Glass>
+                  {!item.streaming && item.actions?.map((a, i) => {
+                    const isDone = done.has(`${item.id}:${i}`);
+                    return (
+                      <Pressable key={i} onPress={() => runAction(item.id, a, i)} disabled={isDone} accessibilityRole="button"
+                        style={({ pressed }) => ({ marginTop: spacing.sm, alignSelf: 'flex-start', minHeight: touch - 4, justifyContent: 'center', paddingHorizontal: spacing.md,
+                          borderRadius: radius.pill, borderWidth: 1.5, borderColor: isDone ? colors.sage : colors.primary,
+                          backgroundColor: isDone ? colors.sage : pressed ? colors.surfaceAlt : colors.surface })}>
+                        <Text style={{ color: isDone ? colors.white : colors.primaryDark, fontFamily: fonts.bodyBold }}>{isDone ? '✓ Done' : actionLabel(a)}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
               </Animated.View>
             );
           }}
         />
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm, padding: spacing.md, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.surface }}>
-          <TextInput value={input} onChangeText={setInput} placeholder="Ask about gifts, reminders, the app…" placeholderTextColor={colors.textMuted}
-            multiline accessibilityLabel="Message the family helper" onSubmitEditing={() => send(input)}
-            style={{ flex: 1, minHeight: touch, maxHeight: 120, backgroundColor: colors.bg, borderRadius: radius.md, paddingHorizontal: spacing.md, paddingVertical: 12, fontSize: 16, color: colors.text }} />
-          <Pressable onPress={() => send(input)} disabled={busy || !input.trim()} accessibilityRole="button" accessibilityLabel="Send"
-            style={{ width: touch, height: touch, borderRadius: touch / 2, backgroundColor: busy || !input.trim() ? colors.border : colors.primary, alignItems: 'center', justifyContent: 'center' }}>
-            <Ionicons name={busy ? 'hourglass-outline' : 'arrow-up'} size={22} color={colors.onPrimary} />
-          </Pressable>
+        {/* Floating "Ask Merrily…" bar: mic + coral send. */}
+        <View style={{ paddingHorizontal: 20, paddingTop: 4, paddingBottom: spacing.sm }}>
+          <Glass rounded={26} style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, minHeight: 52, paddingLeft: 16, paddingRight: 6, paddingVertical: 6 }}>
+            <TextInput ref={inputRef} value={input} onChangeText={setInput} placeholder="Ask Merrily…" placeholderTextColor={colors.textMuted}
+              multiline accessibilityLabel="Message Merrily" onSubmitEditing={() => send(input)} keyboardAppearance={scheme}
+              style={{ flex: 1, minHeight: 40, maxHeight: 120, paddingVertical: 9, fontFamily: fonts.body, fontSize: 16, lineHeight: 22, color: colors.text }} />
+            {/* No speech library in the app yet: the mic opens the keyboard, whose own mic does the listening. */}
+            <Pressable onPress={() => { haptics.tap(); inputRef.current?.focus(); toast('Tap the mic on your keyboard to talk to Merrily.', 'info'); }}
+              accessibilityRole="button" accessibilityLabel="Talk instead of typing" hitSlop={6}
+              style={({ pressed }) => ({ width: 36, height: 40, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
+              <Ionicons name="mic-outline" size={20} color={colors.textMuted} />
+            </Pressable>
+            <Pressable onPress={() => send(input)} disabled={busy || !input.trim()} accessibilityRole="button" accessibilityLabel="Send" hitSlop={4}
+              style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: busy || !input.trim() ? colors.border : colors.primary, alignItems: 'center', justifyContent: 'center' }}>
+              <Ionicons name={busy ? 'hourglass-outline' : 'send'} size={17} color={colors.onPrimary} />
+            </Pressable>
+          </Glass>
         </View>
       </View>
     </SafeAreaView>
+  );
+}
+
+/** Soft lavender pill with a short prompt (the board's suggestion chips). */
+function Suggestion({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <Pressable onPress={() => { haptics.select(); onPress(); }} accessibilityRole="button" hitSlop={6}
+      style={({ pressed }) => ({ paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.pill, backgroundColor: colors.tabPill, opacity: pressed ? 0.7 : 1 })}>
+      <Text textBreakStrategy="simple" style={{ fontFamily: fonts.bodyBold, fontSize: 13, lineHeight: 18, color: colors.accent }}>{label}</Text>
+    </Pressable>
   );
 }

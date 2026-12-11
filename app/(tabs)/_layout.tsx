@@ -4,6 +4,7 @@ import { Tabs } from 'expo-router';
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { QuickAddSheet } from '@/components/QuickAddSheet';
 import { useBlur } from '@/components/ui';
 import { haptics } from '@/services/haptics';
@@ -26,14 +27,33 @@ const tabLabel = (title: string) => ({ color }: { color: string }) => (
   </Text>
 );
 
-/** Floating Liquid Glass tab bar: frosted, rounded, lifted off the bottom edge. */
-function GlassBar() {
+const FADE = 32; // how far above the bar page content starts fading out
+
+/**
+ * Floating tab bar. The bar itself is solid (bright cards like the coral gift-swap banner used to show
+ * through it), and behind it a page-colored backdrop with a soft fade on top fills the space around its
+ * rounded corners, so scrolled content melts away before it reaches the bar instead of peeking past it.
+ */
+function GlassBar({ below }: { below: number }) {
   return (
-    <View style={[StyleSheet.absoluteFill, { borderRadius: 28, borderCurve: 'continuous', overflow: 'hidden', borderWidth: 1, borderColor: colors.glassEdge }]}>
-      {useBlur && <BlurView tint={scheme === 'dark' ? 'dark' : 'light'} intensity={60} style={StyleSheet.absoluteFill} />}
-      {/* Mostly opaque: Android blur is weak, and labels must stay readable over busy cards. */}
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: scheme === 'dark' ? 'rgba(30,26,46,0.94)' : 'rgba(255,255,255,0.95)' }]} />
-    </View>
+    <>
+      <View pointerEvents="none" style={{ position: 'absolute', left: -16, right: -16, top: -FADE, bottom: -below }}>
+        <Svg width="100%" height={FADE}>
+          <Defs>
+            <LinearGradient id="tabFade" x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor={colors.bg} stopOpacity={0} />
+              <Stop offset="1" stopColor={colors.bg} stopOpacity={1} />
+            </LinearGradient>
+          </Defs>
+          <Rect x="0" y="0" width="100%" height={FADE} fill="url(#tabFade)" />
+        </Svg>
+        <View style={{ flex: 1, backgroundColor: colors.bg }} />
+      </View>
+      <View style={[StyleSheet.absoluteFill, { borderRadius: 28, borderCurve: 'continuous', overflow: 'hidden', borderWidth: 1, borderColor: colors.glassEdge }]}>
+        {useBlur && <BlurView tint={scheme === 'dark' ? 'dark' : 'light'} intensity={60} style={StyleSheet.absoluteFill} />}
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: scheme === 'dark' ? '#1E1A2E' : '#FFFFFF' }]} />
+      </View>
+    </>
   );
 }
 
@@ -69,7 +89,7 @@ export default function TabsLayout() {
           tabBarHideOnKeyboard: true, // get the floating bar out of the way while typing
           tabBarActiveTintColor: colors.tabActive,
           tabBarInactiveTintColor: colors.textMuted,
-          tabBarBackground: () => <GlassBar />,
+          tabBarBackground: () => <GlassBar below={insets.bottom + 12} />,
           tabBarStyle: {
             position: 'absolute', marginHorizontal: 16, bottom: insets.bottom + 12,
             height: 72, paddingBottom: 8, paddingTop: 8, borderRadius: 28, borderTopWidth: 0,
