@@ -24,7 +24,10 @@ export function useCloudSync() {
       const user = await cloudAuth.currentUser();
       if (cancelled) return;
       if (!user) useAppStore.setState({ currentUserId: null, family: null, mode: null }); // sign-in expired
-      else useAppStore.getState().refreshFromCloud();
+      else {
+        useAppStore.setState({ isGuest: Boolean(user.is_anonymous) });
+        useAppStore.getState().refreshFromCloud();
+      }
     })();
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') useAppStore.getState().refreshFromCloud();

@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { Button, Card, Field } from '@/components/ui';
 import { AuthLayout, SheetTitle } from '@/features/auth/AuthLayout';
+import { cleanCode } from '@/utils/id';
 import { toast } from '@/components/Toast';
 import { useAppStore, useCurrentUser } from '@/store/appStore';
 import { colors, spacing, type } from '@/theme';
@@ -36,9 +37,9 @@ export default function FamilySetupScreen() {
       <Text textBreakStrategy="simple" style={[type.small, { marginTop: -spacing.sm, marginBottom: spacing.lg }]}>This is how your family will see you.</Text>
 
       <Card>
-        <SheetTitle sub="Someone shared a 6-character code with you? Pop it in here.">Join your family</SheetTitle>
-        <Field label="Family or invite code" value={code} onChangeText={(t) => setCode(t.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
-          placeholder="e.g. 7F3K2Q" autoCapitalize="characters" maxLength={6} />
+        <SheetTitle sub="Someone shared a family or invite code with you? Pop it in here.">Join your family</SheetTitle>
+        <Field label="Family or invite code" value={code} onChangeText={(t) => setCode(cleanCode(t))}
+          placeholder="e.g. 7F3K2QHM" autoCapitalize="characters" autoCorrect={false} maxLength={8} />
         <Button label="Join family" icon="people-outline" disabled={code.length < 6 || !myName.trim() || busy !== null} loading={busy === 'join'} onPress={join} />
       </Card>
       <Card>

@@ -32,3 +32,6 @@ export const nextBirthday = (birthday: string, from = new Date()): Date => {
   if (next < today) next.setFullYear(next.getFullYear() + 1);
   return next;
 };
+
+/** Family and invite codes: letters and numbers only, shown in capitals. */
+export const cleanCode = (t: string) => t.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
