@@ -1,6 +1,6 @@
 # Shared backend (Supabase)
 
-FamilyHub syncs a real family through Supabase (project `FamilyHub`, ref `rknsuewufjcaqwmdjyzs`, US East).
+Merrily syncs a real family through Supabase (project ref `rknsuewufjcaqwmdjyzs`, US East; the project is still named `FamilyHub` in the Supabase dashboard).
 The sample Rivera family is a separate **demo mode** that stays on one phone and never touches the server.
 
 ## How data flows
@@ -34,7 +34,7 @@ Every `TEST` line should end in `t`.
 
 ## One-time Supabase settings (Dashboard)
 1. **Authentication → Emails → Magic Link** (and **Confirm signup**): put the code in the email, e.g.
-   `<h2>Your FamilyHub code</h2><p>Enter this code in the app: <strong>{{ .Token }}</strong></p>`
+   `<h2>Your Merrily code</h2><p>Enter this code in the app: <strong>{{ .Token }}</strong></p>`
    Without `{{ .Token }}` Supabase sends a link instead of a code.
 2. **Before inviting family:** Authentication → SMTP Settings → set up a sender (e.g. Gmail with an app password,
    or Resend). Supabase's built-in email only reaches the project owner's address, a few times per hour.
