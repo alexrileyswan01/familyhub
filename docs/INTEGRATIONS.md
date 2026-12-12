@@ -15,7 +15,7 @@ The app sends JSON to Zapier **Catch Hook** triggers (`src/services/zapierServic
 Example `invite.send` payload:
 ```json
 { "type": "invite.send", "familyName": "The Rivera Family", "inviterName": "Maria",
-  "inviteUrl": "https://familyhub.example/join/K7PQ2M",
+  "inviteUrl": "https://merrily.example/join/K7PQ2M",
   "invite": { "code": "K7PQ2M", "channel": "email", "sentTo": "joe@example.com", "role": "member", "expiresAt": "..." },
   "app": "familyhub", "sentAt": "..." }
 ```
@@ -46,19 +46,20 @@ To get real token streaming, return Server-Sent Events from the proxy and read t
   - Amazon: the Associates program's product APIs (approval required, server-side) for product
     details, plus `EXPO_PUBLIC_AMAZON_ASSOCIATE_TAG` on outbound links.
   - Target: an affiliate network (Impact) product feed for search and deep links.
-  - A share-extension so users can "Share → FamilyHub" from the store apps.
+  - A share-extension so users can "Share → Merrily" from the store apps.
 To add a real adapter, implement `connect` and `importWishlist` against your backend and set `mode: 'live'`.
 
 ## 4. Device calendar and notifications
 - `expo-calendar`: iOS writes to the default calendar; Android uses the primary writable calendar
-  or creates a local "FamilyHub" calendar. Permission denied → event stays in-app with a friendly toast.
+  or creates a local "Merrily" calendar (and keeps using an older "FamilyHub" one if it exists).
+  Permission denied → event stays in-app with a friendly toast.
 - `expo-notifications`: local scheduled notifications (date, daily, weekly, monthly, yearly) and an
   Android `family-reminders` channel. Works in Expo Go and simulators; no push token needed.
 
 ## 5. Lovable (companion web)
-Suggested Lovable project: **FamilyHub Invite**. Pages:
-- `/join/:code`: shows "Join The Rivera Family", buttons for *Open in app* (`familyhub://join/:code`)
-  and the App Store / Play Store.
+Suggested Lovable project: **Merrily Invite**. Pages:
+- `/join/:code`: shows "Join The Rivera Family", buttons for *Open in app* (`familyhub://join/:code`,
+  the app's link scheme) and the App Store / Play Store.
 - Optional `/admin`: a read-only family overview once a shared backend exists.
 Seed its schema from `src/types/models.ts`, then set `EXPO_PUBLIC_INVITE_BASE_URL` to the deployed URL.
 

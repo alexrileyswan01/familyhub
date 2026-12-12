@@ -1,4 +1,4 @@
-# FamilyHub architecture
+# Merrily architecture
 
 ## Stack
 | Concern | Choice | Why |
