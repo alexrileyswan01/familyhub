@@ -63,11 +63,12 @@ export const cloudAuth = {
   /**
    * Family-code sign-in: a guest ("anonymous") Supabase account that lives on this phone.
    * Reuses this phone's guest account if a wrong code was tried first, so retries don't pile up accounts.
+   * A new guest account needs a Turnstile captchaToken (Supabase CAPTCHA protection).
    */
-  guestSignIn: () => wrap(async () => {
+  guestSignIn: (captchaToken?: string) => wrap(async () => {
     const current = (await supabase.auth.getSession()).data.session?.user;
     if (current?.is_anonymous) return { userId: current.id };
-    const data = must(await supabase.auth.signInAnonymously());
+    const data = must(await supabase.auth.signInAnonymously({ options: { captchaToken } }));
     if (!data.user) throw new Error('Couldn’t sign in. Try again in a moment.');
     return { userId: data.user.id as string };
   }),
