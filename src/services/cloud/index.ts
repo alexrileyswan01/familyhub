@@ -16,6 +16,7 @@ export type CloudResult<T = undefined> = { ok: true; data: T } | { ok: false; er
 const friendly = (e: unknown): string => {
   const msg = (e as { message?: string })?.message ?? String(e);
   if (/network|fetch|Failed to fetch|timed out/i.test(msg)) return 'You seem to be offline. We’ll catch up when you’re back.';
+  if (/captcha/i.test(msg)) return 'We couldn’t confirm you’re a person. Wait for the check to finish, then try again.';
   if (/not.?authorized|email_address_not_authorized/i.test(msg)) return 'Merrily can’t email that address yet. Until family email is switched on, only the app owner’s email works.';
   const wait = msg.match(/after (\d+) seconds/);
   if (wait) return `Please wait ${wait[1]} seconds, then ask for a new code.`;
@@ -33,9 +34,15 @@ const must = (r: { data?: any; error: unknown }): any => { if (r.error) throw r.
 
 // ---------- sign-in ----------
 export const cloudAuth = {
-  /** Emails a 6-digit code. New emails get an account automatically. */
-  requestCode: (email: string) => wrap(async () => {
-    must(await supabase.auth.signInWithOtp({ email: email.trim().toLowerCase(), options: { shouldCreateUser: true } }));
+  /**
+   * Emails a 6-digit code. New emails get an account automatically.
+   * captchaToken comes from the Turnstile check on the sign-in screen (Supabase CAPTCHA protection).
+   */
+  requestCode: (email: string, captchaToken?: string) => wrap(async () => {
+    must(await supabase.auth.signInWithOtp({
+      email: email.trim().toLowerCase(),
+      options: { shouldCreateUser: true, captchaToken },
+    }));
   }),
   verifyCode: (email: string, code: string) => wrap(async () => {
     const e = email.trim().toLowerCase();
