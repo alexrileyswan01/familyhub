@@ -2,20 +2,28 @@
 // Called from the app with the person's own session (supabase.functions.invoke('send-invite')).
 // Deployed with verify_jwt off because it checks the session itself, like delete-account.
 //
-// 1. Checks the session, and that the sender is an admin of their family.
-// 2. Saves the invite (status "pending"; join_family marks it "accepted" when it's used).
-// 3. Emails the invite with a join link and the code.
+// 1. Checks the session, that the sender signed in with a confirmed email (not a family-code guest account),
+//    and that they are an admin of their family.
+// 2. Limits: per sender (hourly and daily), per family (daily) and per recipient (daily, across all families).
+// 3. Saves the invite (status "pending"; join_family marks it "accepted" when it's used).
+// 4. Emails the invite with a join link and the code. The family and inviter names are cleaned first:
+//    links, web addresses and @handles are removed, so the email can't be used to deliver someone's link.
 //
 // Secrets (Supabase dashboard → Edge Functions → Secrets):
 //   RESEND_API_KEY   your Resend API key. Until it's set, invites are saved but not emailed.
 //   MERRILY_FROM     e.g. "Merrily <hello@yourdomain.com>"; the domain must be verified in Resend.
 //   JOIN_PAGE_URL    optional; defaults to the GitHub Pages join page.
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { plainName } from './sanitize.ts';
 
 const JOIN_PAGE = Deno.env.get('JOIN_PAGE_URL') ?? 'https://alexrileyswan01.github.io/familyhub/join.html';
 const FROM = Deno.env.get('MERRILY_FROM') ?? 'Merrily <onboarding@resend.dev>';
 const RESEND_KEY = Deno.env.get('RESEND_API_KEY');
-const MAX_PER_HOUR = 20;
+// Limits for new invites (a retry of the same invite id doesn't count again).
+const MAX_PER_HOUR = 20; // per sender
+const MAX_PER_DAY = 50; // per sender
+const MAX_PER_FAMILY_PER_DAY = 60;
+const MAX_PER_RECIPIENT_PER_DAY = 3; // the same address, across every family
 const ROLES = ['admin', 'member', 'kid'];
 
 const json = (body: unknown, status = 200) =>
@@ -42,15 +50,15 @@ Deno.serve(async (req) => {
   const { data: { user }, error: authError } = await admin.auth.getUser(token);
   if (authError || !user) return json({ error: 'Your sign-in has expired. Sign in again, then send the invite.' }, 401);
 
+  // Invites go out from Merrily's own sender, so only people with a confirmed email can use it.
+  // A family-code guest account (anonymous) or an unconfirmed address can't.
+  if (user.is_anonymous || !user.email || !(user.email_confirmed_at ?? user.confirmed_at)) {
+    return json({ error: 'Add and confirm your email address in Merrily before you email invites. You can still share the link.' }, 403);
+  }
+
   const { data: me } = await admin.from('members').select('id, family_id, name, role').eq('user_id', user.id).limit(1).maybeSingle();
   if (!me) return json({ error: 'Make or join a family first.' }, 403);
   if (me.role !== 'admin') return json({ error: 'Only a family admin can send invites.' }, 403);
-
-  // Keeps a lost phone or a bug from sending hundreds of emails.
-  const since = new Date(Date.now() - 3600e3).toISOString();
-  const { count } = await admin.from('invites').select('id', { count: 'exact', head: true })
-    .eq('created_by', me.id).gte('created_at', since);
-  if ((count ?? 0) >= MAX_PER_HOUR) return json({ error: 'That’s a lot of invites in one hour. Try again a bit later.' }, 429);
 
   // Save the invite. The same id sent twice (a retry) reuses the saved one.
   let invite: { code: string; expires_at: string } | null = null;
@@ -59,6 +67,20 @@ Deno.serve(async (req) => {
     if (existing.data.family_id !== me.family_id) return json({ error: 'That invite belongs to another family.' }, 403);
     invite = existing.data;
   } else {
+    // Keeps a lost phone, a bug or a bad actor from sending a pile of emails.
+    const hourAgo = new Date(Date.now() - 3600e3).toISOString(), dayAgo = new Date(Date.now() - 86400e3).toISOString();
+    const countInvites = async (filter: (q: any) => any, since: string) => // deno-lint-ignore no-explicit-any
+      (await filter(admin.from('invites').select('id', { count: 'exact', head: true }).gte('created_at', since))).count ?? 0;
+    const [hourly, daily, familyDaily, toThisAddress] = await Promise.all([
+      countInvites((q) => q.eq('created_by', me.id), hourAgo),
+      countInvites((q) => q.eq('created_by', me.id), dayAgo),
+      countInvites((q) => q.eq('family_id', me.family_id), dayAgo),
+      countInvites((q) => q.eq('channel', 'email').ilike('sent_to', email.replace(/[\\%_]/g, '\\$&')), dayAgo),
+    ]);
+    if (hourly >= MAX_PER_HOUR) return json({ error: 'That’s a lot of invites in one hour. Try again a bit later.' }, 429);
+    if (daily >= MAX_PER_DAY || familyDaily >= MAX_PER_FAMILY_PER_DAY) return json({ error: 'That’s a lot of invites for one day. Try again tomorrow, or share the link instead.' }, 429);
+    if (toThisAddress >= MAX_PER_RECIPIENT_PER_DAY) return json({ error: 'That address has been invited a few times already today. Try again tomorrow, or share the link instead.' }, 429);
+
     const row = { id, family_id: me.family_id, channel: 'email', sent_to: email, role, status: 'pending', created_by: me.id,
       expires_at: new Date(Date.now() + 7 * 864e5).toISOString() };
     // No code in the row: the database picks one (private.readable_code). Retry in the rare case it's already taken.
@@ -74,7 +96,9 @@ Deno.serve(async (req) => {
   if (!RESEND_KEY) return json({ ok: true, sent: false, code: invite.code, reason: 'Invite saved. Email isn’t switched on yet, so share the link instead.' });
 
   const { data: fam } = await admin.from('families').select('name').eq('id', me.family_id).single();
-  const familyName = fam?.name ?? 'your family';
+  // Typed by users, so cleaned of links and addresses before they go into an email from Merrily.
+  const familyName = plainName(fam?.name, 'your family');
+  const inviterName = plainName(me.name, 'A family member');
   const link = `${JOIN_PAGE}?code=${encodeURIComponent(invite.code)}&f=${encodeURIComponent(familyName)}`;
   const expires = new Date(invite.expires_at).toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
 
@@ -85,9 +109,9 @@ Deno.serve(async (req) => {
       from: FROM,
       to: [email],
       reply_to: user.email ?? undefined,
-      subject: `${me.name} invited you to join ${familyName} on Merrily`,
-      html: inviteHtml({ inviter: me.name, familyName, code: invite.code, link, expires }),
-      text: `${me.name} invited you to join ${familyName} on Merrily, the app for family calendars, reminders and gift swaps.\n\n` +
+      subject: `${inviterName} invited you to join ${familyName} on Merrily`,
+      html: inviteHtml({ inviter: inviterName, familyName, code: invite.code, link, expires }),
+      text: `${inviterName} invited you to join ${familyName} on Merrily, the app for family calendars, reminders and gift swaps.\n\n` +
         `Join here: ${link}\nOr open Merrily, sign in with this email, and enter the code ${invite.code}.\n\n` +
         `This invite works until ${expires}. If you weren’t expecting it, you can ignore this email.`,
       tags: [{ name: 'type', value: 'invite' }],

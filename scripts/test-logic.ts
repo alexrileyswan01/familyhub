@@ -8,6 +8,7 @@ import {
 } from '../src/services/cloud/mappers.ts';
 import { makeId } from '../src/utils/id.ts';
 import { canChangeItem, isLimitedEditor } from '../src/services/editRights.ts';
+import { pickMembership } from '../src/services/cloud/pickFamily.ts';
 import { planReminderSync, reminderSignature, REMINDER_ALERT_KIND } from '../src/services/reminderAlerts.ts';
 import { createChunkedStorage, type KeyValueBackend } from '../src/services/cloud/chunkedStorage.ts';
 
@@ -232,6 +233,22 @@ test('edit rights: kids and guests are limited, adults and admins are not', () =
   assert.equal(canChangeItem(true, 'kid', { createdBy: 'mom' }), false);
   assert.equal(canChangeItem(true, 'kid', { createdBy: null }), false);
   assert.equal(canChangeItem(false, 'mom', { createdBy: 'kid' }), true);
+});
+
+// ---- which family to show ----
+test('family pick: same answer every time, and the family already showing wins', () => {
+  const rows = [
+    { id: 'm3', family_id: 'fC', created_at: '2026-03-01T00:00:00Z' },
+    { id: 'm1', family_id: 'fA', created_at: '2026-01-01T00:00:00Z' },
+    { id: 'm2', family_id: 'fB', created_at: '2026-01-01T00:00:00Z' }, // same time as m1: lower id wins
+  ];
+  assert.equal(pickMembership(rows)?.family_id, 'fA');
+  assert.equal(pickMembership([...rows].reverse())?.family_id, 'fA'); // row order from the database doesn't matter
+  assert.equal(pickMembership(rows, 'fC')?.family_id, 'fC'); // showing / just joined
+  assert.equal(pickMembership(rows, 'gone')?.family_id, 'fA'); // removed from it: back to the oldest
+  assert.equal(pickMembership(rows, null)?.family_id, 'fA');
+  assert.equal(pickMembership([], 'fA'), null);
+  assert.equal(pickMembership([{ id: 'x', family_id: 'fZ' }])?.family_id, 'fZ'); // no created_at
 });
 
 await Promise.all(pending);

@@ -1,4 +1,5 @@
 import { supabase } from './client';
+import { pickMembership, type MembershipRow } from './pickFamily';
 import {
   assignmentFromRow, eventFromRow, familyFromRow, groupFromRow, ideaFromRow, inviteFromRow, memberFromRow, reminderFromRow,
 } from './mappers';
@@ -161,13 +162,19 @@ export interface Snapshot {
 
 const PHOTO_URL_SECONDS = 60 * 60 * 24 * 7;
 
-/** Loads the signed-in person's family (or null if they haven't made or joined one yet). */
-export const fetchSnapshot = () => wrap<Snapshot | null>(async () => {
+/**
+ * Loads the signed-in person's family (or null if they haven't made or joined one yet).
+ * If they belong to several, preferFamilyId (the one showing on this phone, or one just joined) wins;
+ * otherwise their oldest membership, so the same family comes back every time.
+ */
+export const fetchSnapshot = (preferFamilyId?: ID | null) => wrap<Snapshot | null>(async () => {
   const user = await cloudAuth.currentUser();
   if (!user) throw new Error('Signed out');
-  const mine = must(await supabase.from('members').select('id, family_id').eq('user_id', user.id).limit(1));
-  if (!mine.length) return null;
-  const fam = mine[0].family_id as string;
+  const memberships = must(await supabase.from('members').select('id, family_id, created_at').eq('user_id', user.id)
+    .order('created_at', { ascending: true }).order('id', { ascending: true })) as MembershipRow[];
+  const mine = pickMembership(memberships, preferFamilyId);
+  if (!mine) return null;
+  const fam = mine.family_id;
 
   const [family, members, invites, events, reminders, groups, ideas, claims, assignments] = await Promise.all([
     supabase.from('families').select('*').eq('id', fam).single(),
@@ -194,7 +201,7 @@ export const fetchSnapshot = () => wrap<Snapshot | null>(async () => {
   const claimByIdea = Object.fromEntries((must(claims) as Row[]).map((c) => [c.idea_id, c]));
   return {
     family: familyFromRow(must(family), memberRows.map((m) => m.id)),
-    meId: mine[0].id,
+    meId: mine.id,
     users,
     invites: must(invites).map(inviteFromRow),
     events: must(events).map(eventFromRow),

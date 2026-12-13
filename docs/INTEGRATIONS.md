@@ -84,6 +84,5 @@ Suggested Lovable project: **Merrily Invite**. Pages:
 Seed its schema from `src/types/models.ts`, then set `EXPO_PUBLIC_INVITE_BASE_URL` to the deployed URL.
 
 ## 6. Auth and backend
-`src/services/authService.ts` is a mock `AuthProvider`. A Supabase drop-in maps 1:1
-(`signInWithPassword`, `signUp`, `signInWithOtp`, `signInWithOAuth`). When you add a backend, also enforce
-spoiler protection and gift-exchange privacy with row-level security, not just in the UI.
+Sign-in is Supabase email codes (and family-code guest accounts), in `src/services/cloud/index.ts` (`cloudAuth`).
+Spoiler protection and gift-exchange privacy are enforced by row-level security in `supabase/migrations`, not just in the UI.

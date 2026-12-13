@@ -170,18 +170,20 @@ export default function HomeScreen() {
         </View>
 
         {/* ---------- Filters for "Up next" and the list below ---------- */}
-        <View accessibilityRole="tablist" style={{ flexDirection: 'row', marginTop: 16, padding: 4, gap: 2, borderRadius: 22, borderCurve: 'continuous', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.glassEdge }}>
+        {/* Pills size to their label and the row scrolls sideways, so no label is ever squeezed or cut off. */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityRole="tablist" style={{ marginTop: 16 }}
+          contentContainerStyle={{ flexGrow: 1, padding: 4, gap: 4, borderRadius: 22, borderCurve: 'continuous', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.glassEdge }}>
           {FILTERS.map((f) => {
             const on = f.label === filter.label;
             return (
               <Pressable key={f.label} onPress={() => { haptics.select(); setFilter(f); }} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={f.label}
-                style={{ flex: f.label === 'All' ? 0.7 : 1, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2, backgroundColor: on ? colors.accent : 'transparent' }}>
-                <Text textBreakStrategy="simple" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}
-                  style={{ fontFamily: fonts.bodyBold, fontSize: 12, color: on ? colors.onAccent : colors.text }}>{f.label}</Text>
+                style={{ flexGrow: 1, minHeight: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14, backgroundColor: on ? colors.accent : 'transparent' }}>
+                <Text textBreakStrategy="simple" numberOfLines={1}
+                  style={{ fontFamily: fonts.bodyBold, fontSize: 14, color: on ? colors.onAccent : colors.text }}>{f.label}</Text>
               </Pressable>
             );
           })}
-        </View>
+        </ScrollView>
 
         {/* ---------- Coming up (events, birthdays, swaps and to-dos) ---------- */}
         <Glass rounded={24} style={{ marginTop: 14, paddingHorizontal: 16, paddingVertical: 4 }}>

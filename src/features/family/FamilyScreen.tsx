@@ -22,7 +22,8 @@ const APPEARANCE: { id: ThemePreference; label: string }[] = [
   { id: 'system', label: 'Auto' }, { id: 'light', label: 'Light' }, { id: 'dark', label: 'Dark' },
 ];
 // Web page that opens the app (or explains how to get it), hosted on GitHub Pages: docs/join.html.
-const JOIN_PAGE = process.env.EXPO_PUBLIC_INVITE_BASE_URL ?? 'https://alexrileyswan01.github.io/familyhub/join.html';
+// An empty value (e.g. a copied .env with the line left blank) falls back to the default too.
+const JOIN_PAGE = process.env.EXPO_PUBLIC_INVITE_BASE_URL?.trim() || 'https://alexrileyswan01.github.io/familyhub/join.html';
 const joinLink = (code: string, familyName: string) => `${JOIN_PAGE}?code=${code}&f=${encodeURIComponent(familyName)}`;
 
 export default function FamilyScreen() {
