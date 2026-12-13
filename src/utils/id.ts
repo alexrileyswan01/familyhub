@@ -11,6 +11,10 @@ export const makeId = (_prefix = 'id'): string =>
 
 // No 0/O/1/I so codes are easy to read aloud to Grandma over the phone.
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+/**
+ * Made-up codes for the sample (demo) family only, which lives on this phone and has no server.
+ * In a shared family the database makes every family and invite code (migrations 0012 and 0015).
+ */
 export const makeInviteCode = (len = 6): string =>
   Array.from({ length: len }, () => ALPHABET[Math.floor(Math.random() * ALPHABET.length)]).join('');
 

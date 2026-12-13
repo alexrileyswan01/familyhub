@@ -88,7 +88,8 @@ select 'TEST cannot forge assignments', v='blocked' as pass from t where k='forg
 -- Outsider
 select pg_temp.as_user('99999999-9999-9999-9999-999999999999');
 select 'TEST stranger sees nothing', (select count(*) from members)+(select count(*) from gift_ideas)+(select count(*) from families)+(select count(*) from events) = 0 as pass;
-do $$ begin begin perform public.join_family('ZZZZZZ','Eve'); insert into t values('badcode','joined'); exception when others then insert into t values('badcode','rejected'); end; end $$;
+-- an unknown code returns null (and counts as a wrong guess) since migration 0012
+do $$ begin begin if public.join_family('ZZZZZZ','Eve') is null then insert into t values('badcode','rejected'); else insert into t values('badcode','joined'); end if; exception when others then insert into t values('badcode','rejected'); end; end $$;
 select 'TEST bad code rejected', v='rejected' as pass from t where k='badcode';
 do $$ begin begin perform public.draw_exchange((select id from gift_groups limit 1)); insert into t values('strangerdraw','allowed'); exception when others then insert into t values('strangerdraw','blocked'); end; end $$;
 select 'TEST stranger cannot draw', v='blocked' as pass from t where k='strangerdraw';
@@ -113,4 +114,4 @@ select public.set_member_photo((select id from members where name='Ava'), (selec
 select 'TEST member sets grandma photo', photo_path is not null as pass from members where name='Ava';
 do $$ begin begin perform public.set_member_photo((select id from members where name='Ava'), 'elsewhere/evil.jpg'); insert into t values('badpath','allowed'); exception when others then insert into t values('badpath','blocked'); end; end $$;
 select 'TEST odd photo path rejected', v='blocked' as pass from t where k='badpath';
-select 'TEST readable family code', invite_code ~ '^[A-HJ-NP-Z2-9]{6}$' as pass from families;
+select 'TEST readable family code', invite_code ~ '^[A-HJ-NP-Z2-9]{8}$' as pass from families;
