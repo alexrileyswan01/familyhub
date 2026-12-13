@@ -4,13 +4,17 @@ Every integration has a mock path. With no `.env`, the whole app works offline.
 
 ## 1. Zapier (invites, calendar sync, reminder fan-out)
 
-The app sends JSON to Zapier **Catch Hook** triggers (`src/services/zapierService.ts`).
+The app sends events to the `zapier-relay` Supabase edge function (`supabase/functions/zapier-relay`),
+with the signed-in person's session. The function checks the session and family membership (`invite.send`
+is admins only), rate-limits each person (`public.zapier_requests`, migration 0016), forwards only the
+fields each event needs, and posts to the Catch Hook kept as a server secret. The invite link is built on
+the server. Family names come from the database.
 
-| Env var | Event | Suggested Zap |
+| Server secret | Event | Suggested Zap |
 |---|---|---|
-| `EXPO_PUBLIC_ZAPIER_INVITE_HOOK` | `invite.send` | Catch Hook → Filter (`invite.channel`) → **Gmail: Send Email** *or* **SMS by Zapier / Twilio: Send SMS** with `inviteUrl` |
-| `EXPO_PUBLIC_ZAPIER_EVENT_SYNC_HOOK` | `event.sync` | Catch Hook → **Google Calendar: Create Detailed Event** (+ optional **Google Sheets: Create Row** as a family log) |
-| `EXPO_PUBLIC_ZAPIER_REMINDER_HOOK` | `reminder.dispatch` | Catch Hook → **Delay Until** `reminder.dueAt` → **Gmail / SMS** to `assigneeEmail` |
+| `ZAPIER_INVITE_HOOK` | `invite.send` | Catch Hook → Filter (`invite.channel`) → **Gmail: Send Email** *or* **SMS by Zapier / Twilio: Send SMS** with `inviteUrl` |
+| `ZAPIER_EVENT_SYNC_HOOK` | `event.sync` | Catch Hook → **Google Calendar: Create Detailed Event** (+ optional **Google Sheets: Create Row** as a family log) |
+| `ZAPIER_REMINDER_HOOK` | `reminder.dispatch` | Catch Hook → **Delay Until** `reminder.dueAt` → **Gmail / SMS** to `assigneeEmail` |
 
 Example `invite.send` payload:
 ```json
@@ -20,8 +24,14 @@ Example `invite.send` payload:
   "app": "familyhub", "sentAt": "..." }
 ```
 
-**Before launch:** hook URLs inside a mobile bundle can be extracted. Move the POST to your backend
-(or a Supabase Edge Function) and call Zapier from there.
+Setup (once):
+1. Run migration `0016_zapier_requests.sql`.
+2. `supabase secrets set ZAPIER_INVITE_HOOK=... ZAPIER_EVENT_SYNC_HOOK=... ZAPIER_REMINDER_HOOK=...` (any hook left unset makes that event a dry run).
+3. `supabase functions deploy zapier-relay --no-verify-jwt` (the function checks the session itself).
+4. Build the app with `EXPO_PUBLIC_ZAPIER_ENABLED=true`.
+
+Never put hook URLs in `EXPO_PUBLIC_*`: those values ship inside the app. If old hook URLs were ever
+in a build, regenerate them in Zapier.
 
 ## 2. AI assistant
 
