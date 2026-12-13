@@ -30,9 +30,13 @@
         "READ_CALENDAR",
         "WRITE_CALENDAR",
         "POST_NOTIFICATIONS",
-        "SCHEDULE_EXACT_ALARM",
-        "android.permission.READ_CALENDAR",
-        "android.permission.WRITE_CALENDAR"
+        "SCHEDULE_EXACT_ALARM"
+      ],
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW"
       ]
     },
     "plugins": [
@@ -41,6 +45,14 @@
         "expo-calendar",
         {
           "calendarPermission": "Merrily adds birthdays and family events to your calendar."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Merrily uses your photos so you can pick a picture for a family member.",
+          "cameraPermission": "Merrily uses your camera to take a picture for a family member.",
+          "microphonePermission": false
         }
       ],
       [
