@@ -284,12 +284,22 @@ type Table = 'members' | 'invites' | 'events' | 'reminders' | 'gift_groups' | 'g
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Row = Record<string, any>;
 
+// Events and reminders: kids and guests may only change their own (migration 0018).
+const OWNED_TABLES: Table[] = ['events', 'reminders'];
+const NOT_SAVED = 'that change wasn’t allowed. Kids and guests can only change events and reminders they added themselves.';
+
 export const cloudWrite = {
   insert: (table: Table, row: Row) => wrap(async () => { must(await supabase.from(table).insert(row)); }),
   update: (table: Table, id: ID, row: Row, key = 'id') => wrap(async () => {
-    if (Object.keys(row).length) must(await supabase.from(table).update(row).eq(key, id));
+    if (!Object.keys(row).length) return;
+    // Ask for the changed rows back: row-level security refuses an edit by matching no rows, without an error.
+    const changed = must(await supabase.from(table).update(row).eq(key, id).select(key)) as unknown[] | null;
+    if (OWNED_TABLES.includes(table) && changed?.length === 0) throw new Error(NOT_SAVED);
   }),
-  remove: (table: Table, id: ID, key = 'id') => wrap(async () => { must(await supabase.from(table).delete().eq(key, id)); }),
+  remove: (table: Table, id: ID, key = 'id') => wrap(async () => {
+    const removed = must(await supabase.from(table).delete().eq(key, id).select(key)) as unknown[] | null;
+    if (OWNED_TABLES.includes(table) && removed?.length === 0) throw new Error(NOT_SAVED);
+  }),
 };
 
 /** Uploads a photo picked on this phone and returns its storage path plus a link to show it. */

@@ -7,6 +7,7 @@ import {
   eventFromRow, eventToRow, groupFromRow, groupToRow, ideaFromRow, ideaToRow, memberToRow, reminderFromRow, reminderToRow,
 } from '../src/services/cloud/mappers.ts';
 import { makeId } from '../src/utils/id.ts';
+import { canChangeItem, isLimitedEditor } from '../src/services/editRights.ts';
 import { planReminderSync, reminderSignature, REMINDER_ALERT_KIND } from '../src/services/reminderAlerts.ts';
 import { createChunkedStorage, type KeyValueBackend } from '../src/services/cloud/chunkedStorage.ts';
 
@@ -219,6 +220,18 @@ test('reminders: alerts follow assignment, completion, edits and deletes', () =>
   assert.deepEqual(plan.clear.sort(), ['r2', 'r3']);
   // signed out: nothing wanted, every tagged alert goes
   assert.deepEqual(planReminderSync([fine], scheduled, null, now).schedule, []);
+});
+
+test('edit rights: kids and guests are limited, adults and admins are not', () => {
+  assert.equal(isLimitedEditor({ role: 'kid' }, false, 'cloud'), true);
+  assert.equal(isLimitedEditor({ role: 'member' }, true, 'cloud'), true);
+  assert.equal(isLimitedEditor({ role: 'member' }, false, 'cloud'), false);
+  assert.equal(isLimitedEditor({ role: 'admin' }, true, 'cloud'), false);
+  assert.equal(isLimitedEditor({ role: 'member' }, true, 'sample'), false);
+  assert.equal(canChangeItem(true, 'kid', { createdBy: 'kid' }), true);
+  assert.equal(canChangeItem(true, 'kid', { createdBy: 'mom' }), false);
+  assert.equal(canChangeItem(true, 'kid', { createdBy: null }), false);
+  assert.equal(canChangeItem(false, 'mom', { createdBy: 'kid' }), true);
 });
 
 await Promise.all(pending);

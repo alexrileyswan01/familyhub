@@ -7,7 +7,8 @@ import { toast, undoToast } from '@/components/Toast';
 import { syncEventToDevice, removeEventFromDevice } from '@/services/calendarService';
 import { haptics } from '@/services/haptics';
 import { dispatchZap, isZapConfigured } from '@/services/zapierService';
-import { useAppStore, useCurrentUser, useFamilyMembers } from '@/store/appStore';
+import { useAppStore, useCanChangeItem, useCurrentUser, useFamilyMembers } from '@/store/appStore';
+import { NOT_YOURS_MESSAGE } from '@/services/editRights';
 import { colors, fonts, radius, spacing, tabular, type } from '@/theme';
 import type { EventKind, FamilyEvent, ReminderItem } from '@/types/models';
 import { AgendaItem, buildAgenda, kindStyle, relativeDay } from './agenda';
@@ -231,6 +232,7 @@ function WeekStrip({ selected, all, onPick, onShift }: { selected: Date; all: Ag
 function TodoCard({ todos, onToggle, onEdit, onAdd }: { todos: ReminderItem[]; onToggle: (id: string) => void; onEdit: (r: ReminderItem) => void; onAdd: () => void }) {
   const toggle = useAppStore((s) => s.toggleReminder);
   const users = useAppStore((s) => s.users);
+  const canChange = useCanChangeItem();
   if (todos.length === 0) {
     return (
       <Card onPress={onAdd} style={{ paddingVertical: 14 }}>
@@ -256,8 +258,8 @@ function TodoCard({ todos, onToggle, onEdit, onAdd }: { todos: ReminderItem[]; o
         return (
           <View key={r.id} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: 10,
             borderTopWidth: i ? 1 : 0, borderTopColor: colors.border }}>
-            <Pressable onPress={() => { done ? haptics.tap() : haptics.success(); onToggle(r.id); toggle(r.id); }} hitSlop={11}
-              accessibilityRole="checkbox" accessibilityState={{ checked: done }} accessibilityLabel={r.title}
+            <Pressable onPress={() => { if (!canChange(r)) return toast(NOT_YOURS_MESSAGE, 'info'); done ? haptics.tap() : haptics.success(); onToggle(r.id); toggle(r.id); }} hitSlop={11}
+              accessibilityRole="checkbox" accessibilityState={{ checked: done, disabled: !canChange(r) }} accessibilityLabel={r.title}
               style={{ width: 26, height: 26, borderRadius: 8, borderWidth: 2, alignItems: 'center', justifyContent: 'center',
                 borderColor: done ? colors.sage : colors.textMuted, backgroundColor: done ? colors.sage : 'transparent' }}>
               {done && <Ionicons name="checkmark" size={18} color={colors.white} />}
@@ -314,6 +316,9 @@ const KINDS: EventKind[] = ['event', 'birthday', 'holiday', 'gift-deadline'];
 function EventEditor({ initial, onClose }: { initial: Partial<FamilyEvent>; onClose: () => void }) {
   const members = useFamilyMembers();
   const { addEvent, updateEvent, deleteEvent, restoreEvent, family } = useAppStore();
+  // Kids and guests can look at events others added, but not change or delete them.
+  const canChange = useCanChangeItem();
+  const readOnly = Boolean(initial.id) && !canChange(initial);
   const [title, setTitle] = useState(initial.title ?? '');
   const [kind, setKind] = useState<EventKind>(initial.kind ?? 'event');
   const [start, setStart] = useState(new Date(initial.start ?? Date.now()));
@@ -346,8 +351,10 @@ function EventEditor({ initial, onClose }: { initial: Partial<FamilyEvent>; onCl
   };
 
   return (
-    <Sheet visible onClose={onClose} title={initial.id ? 'Edit event' : 'New event'}>
-      <Field label="Title" value={title} onChangeText={setTitle} placeholder="Holiday dinner at Grandma’s" />
+    <Sheet visible onClose={onClose} title={!initial.id ? 'New event' : readOnly ? 'Event' : 'Edit event'}>
+      {readOnly && <Text style={[type.small, { marginBottom: spacing.md }]}>{NOT_YOURS_MESSAGE} You can still see the details.</Text>}
+      <View pointerEvents={readOnly ? 'none' : 'auto'} accessibilityElementsHidden={false} style={{ opacity: readOnly ? 0.7 : 1 }}>
+      <Field label="Title" value={title} onChangeText={setTitle} placeholder="Holiday dinner at Grandma’s" editable={!readOnly} />
       <ChipRow>{KINDS.map((k) => <Chip key={k} label={`${kindStyle[k].emoji} ${kindStyle[k].label}`} selected={kind === k} color={kindStyle[k].color} onPress={() => { setKind(k); if (k !== 'event') setAllDay(true); }} />)}</ChipRow>
       <WhenPicker value={start} onChange={setStart} allDay={allDay} onAllDayChange={setAllDay} />
       <Text style={[type.label, { marginBottom: 6 }]}>Who’s involved?</Text>
@@ -360,8 +367,9 @@ function EventEditor({ initial, onClose }: { initial: Partial<FamilyEvent>; onCl
       <View style={{ backgroundColor: colors.surfaceAlt, borderRadius: radius.md, padding: spacing.md, marginBottom: spacing.md }}>
         <Chip label={syncDevice ? '📱 Also on my phone’s calendar ✓' : '📱 Also add to my phone’s calendar'} selected={syncDevice} onPress={() => setSyncDevice(!syncDevice)} color={colors.sage} />
       </View>
-      <Button label="Save event" onPress={save} loading={busy} />
-      {initial.id && <Button label="Delete event" variant="danger" style={{ marginTop: spacing.sm }}
+      </View>
+      {!readOnly && <Button label="Save event" onPress={save} loading={busy} />}
+      {initial.id && !readOnly && <Button label="Delete event" variant="danger" style={{ marginTop: spacing.sm }}
         onPress={() => {
           const removed = useAppStore.getState().events.find((e) => e.id === initial.id);
           removeEventFromDevice(initial.deviceCalendarEventId); deleteEvent(initial.id!); onClose();

@@ -6,7 +6,8 @@ import { toast, undoToast } from '@/components/Toast';
 import { haptics } from '@/services/haptics';
 import { cancelReminder, describeScheduleFailure, scheduleReminder } from '@/services/notificationService';
 import { dispatchZap, isZapConfigured } from '@/services/zapierService';
-import { useAppStore, useFamilyMembers } from '@/store/appStore';
+import { useAppStore, useCanChangeItem, useFamilyMembers } from '@/store/appStore';
+import { NOT_YOURS_MESSAGE } from '@/services/editRights';
 import { colors, radius, spacing, touch, type } from '@/theme';
 import type { Recurrence, ReminderItem } from '@/types/models';
 import { relativeDay } from './agenda';
@@ -15,13 +16,14 @@ import { WhenPicker } from './WhenPicker';
 export function ReminderRow({ reminder, onEdit }: { reminder: ReminderItem; onEdit?: () => void }) {
   const toggle = useAppStore((s) => s.toggleReminder);
   const assignee = useAppStore((s) => (reminder.assignedMemberId ? s.users[reminder.assignedMemberId] : undefined));
+  const canChange = useCanChangeItem()(reminder);
   const overdue = !reminder.completed && reminder.dueAt && new Date(reminder.dueAt) < new Date();
   return (
     // Glass, not a translucent fill + elevation: Android draws the shadow through see-through backgrounds as a stray stripe.
     <Glass rounded={radius.md} style={{ marginBottom: spacing.sm }}>
     <View style={{ flexDirection: 'row', alignItems: 'center', paddingRight: spacing.md }}>
-      <Pressable onPress={() => { reminder.completed ? haptics.tap() : haptics.success(); toggle(reminder.id); }}
-        accessibilityRole="checkbox" accessibilityState={{ checked: reminder.completed }} accessibilityLabel={reminder.title}
+      <Pressable onPress={() => { if (!canChange) return toast(NOT_YOURS_MESSAGE, 'info'); reminder.completed ? haptics.tap() : haptics.success(); toggle(reminder.id); }}
+        accessibilityRole="checkbox" accessibilityState={{ checked: reminder.completed, disabled: !canChange }} accessibilityLabel={reminder.title}
         style={{ width: touch + 8, height: touch + 8, alignItems: 'center', justifyContent: 'center' }}>
         <Ionicons name={reminder.completed ? 'checkmark-circle' : 'ellipse-outline'} size={28} color={reminder.completed ? colors.sage : colors.border} />
       </Pressable>
@@ -43,6 +45,9 @@ const RECUR: Recurrence[] = ['none', 'daily', 'weekly', 'monthly', 'yearly'];
 export function ReminderEditor({ visible, onClose, initial }: { visible: boolean; onClose: () => void; initial?: Partial<ReminderItem> }) {
   const members = useFamilyMembers();
   const { addReminder, updateReminder, deleteReminder, restoreReminder } = useAppStore();
+  // Kids and guests can look at reminders others added, but not change, tick or delete them.
+  const canChange = useCanChangeItem();
+  const readOnly = Boolean(initial?.id) && !canChange(initial ?? {});
   const [title, setTitle] = useState(initial?.title ?? '');
   const [due, setDue] = useState(initial?.dueAt ? new Date(initial.dueAt) : (() => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(9, 0, 0, 0); return d; })());
   const [recurrence, setRecurrence] = useState<Recurrence>(initial?.recurrence ?? 'none');
@@ -68,8 +73,10 @@ export function ReminderEditor({ visible, onClose, initial }: { visible: boolean
   };
 
   return (
-    <Sheet visible={visible} onClose={onClose} title={initial?.id ? 'Edit reminder' : 'New reminder'}>
-      <Field label="What needs doing?" value={title} onChangeText={setTitle} placeholder="Buy Grandma’s birthday flowers" autoFocus={!initial?.id} />
+    <Sheet visible={visible} onClose={onClose} title={!initial?.id ? 'New reminder' : readOnly ? 'Reminder' : 'Edit reminder'}>
+      {readOnly && <Text style={[type.small, { marginBottom: spacing.md }]}>{NOT_YOURS_MESSAGE} You can still see the details.</Text>}
+      <View pointerEvents={readOnly ? 'none' : 'auto'} style={{ opacity: readOnly ? 0.7 : 1 }}>
+      <Field label="What needs doing?" value={title} onChangeText={setTitle} placeholder="Buy Grandma’s birthday flowers" autoFocus={!initial?.id} editable={!readOnly} />
       <WhenPicker value={due} onChange={setDue} />
       <Text style={[type.label, { marginBottom: 6 }]}>Repeat</Text>
       <ChipRow>{RECUR.map((r) => <Chip key={r} label={r === 'none' ? 'Once' : r[0].toUpperCase() + r.slice(1)} selected={recurrence === r} onPress={() => setRecurrence(r)} />)}</ChipRow>
@@ -82,8 +89,9 @@ export function ReminderEditor({ visible, onClose, initial }: { visible: boolean
         <Chip label="👨‍👩‍👧 Shared with family" selected={shared} onPress={() => setShared(true)} />
         <Chip label="🔒 Just me" selected={!shared} onPress={() => setShared(false)} />
       </ChipRow>
-      <Button label="Save reminder" onPress={save} loading={busy} />
-      {initial?.id && <Button label="Delete" variant="danger" style={{ marginTop: spacing.sm }} onPress={() => {
+      </View>
+      {!readOnly && <Button label="Save reminder" onPress={save} loading={busy} />}
+      {initial?.id && !readOnly && <Button label="Delete" variant="danger" style={{ marginTop: spacing.sm }} onPress={() => {
         const removed = useAppStore.getState().reminders.find((r) => r.id === initial.id);
         cancelReminder(initial.notificationId); deleteReminder(initial.id!); onClose();
         if (removed) undoToast('Reminder deleted', async () => {
