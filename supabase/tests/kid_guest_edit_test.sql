@@ -41,7 +41,8 @@ insert into t select 'kid', id::text from members where name = 'Kid';
 insert into t select 'guest', id::text from members where name = 'Guest';
 insert into t select 'gadmin', id::text from members where name = 'GuestAdmin';
 insert into t select 'kim', id::text from members where name = 'Kim';
--- an old event with no recorded creator
+-- an old event with no recorded creator (inserted as the server: no signed-in user, so created_by is left as given)
+select set_config('request.jwt.sub', '', false), set_config('request.jwt.claims', '', false);
 insert into events (family_id, title, starts_at, created_by) values (pg_temp.id('fam'), 'Old event', now(), null);
 set role authenticated;
 
@@ -124,7 +125,83 @@ reset role;
 delete from members where id = pg_temp.id('guest');
 set role authenticated;
 select pg_temp.as_user('22222222-2222-2222-2222-222222222222');
+select 'TEST (setup) the creatorless event really has no creator', created_by is null as pass from events where title = 'Old event';
 select 'TEST leaving creator clears created_by', created_by is null as pass from events where title = 'Guest event 2';
 select 'TEST adult edits event of departed member', pg_temp.changed(format('update events set notes = ''ok'' where title = %L', 'Guest event 2')) = 1 as pass;
 select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
 select 'TEST kid cannot edit event of departed member', pg_temp.changed(format('update events set notes = ''no'' where title = %L', 'Guest event 2')) = 0 as pass;
+
+-- ---------- reminders assigned to a kid/guest: tick only ----------
+reset role;
+select set_config('request.jwt.sub', '', false), set_config('request.jwt.claims', '', false); -- as the server
+delete from reminders;
+insert into reminders (family_id, title, shared, completed, assigned_member_id, created_by, due_at) values
+  (pg_temp.id('fam'), 'For Kid',   true, false, pg_temp.id('kid'),   pg_temp.id('dan'), '2026-12-20T09:00:00Z'),
+  (pg_temp.id('fam'), 'For Kim',   true, false, pg_temp.id('kim'),   pg_temp.id('dan'), '2026-12-20T09:00:00Z'),
+  (pg_temp.id('fam'), 'For Maria', true, false, pg_temp.id('maria'), pg_temp.id('dan'), '2026-12-20T09:00:00Z'),
+  (pg_temp.id('fam'), 'For nobody', true, false, null,               pg_temp.id('dan'), '2026-12-20T09:00:00Z'),
+  (pg_temp.id('fam'), 'For GuestM', true, false, pg_temp.id('gadmin'), pg_temp.id('dan'), '2026-12-20T09:00:00Z');
+-- a guest (role member, anonymous): Guest was deleted above, so make a new one
+insert into auth.users (id, email, is_anonymous) values ('77777777-7777-7777-7777-777777777777', null, true);
+insert into members (family_id, name, role, user_id) values (pg_temp.id('fam'), 'Guest2', 'member', '77777777-7777-7777-7777-777777777777');
+insert into t select 'guest2', id::text from members where name = 'Guest2';
+insert into reminders (family_id, title, shared, completed, assigned_member_id, created_by, due_at)
+  values (pg_temp.id('fam'), 'For Guest2', true, false, pg_temp.id('guest2'), pg_temp.id('dan'), '2026-12-20T09:00:00Z');
+set role authenticated;
+
+select pg_temp.as_user('33333333-3333-3333-3333-333333333333'); -- Kid
+select 'TEST assigned kid ticks it complete', pg_temp.changed(format('update reminders set completed = true, updated_at = now() where title = %L', 'For Kid')) = 1 as pass;
+select 'TEST ...and it is now complete', completed as pass from reminders where title = 'For Kid';
+select 'TEST assigned kid un-ticks it again', pg_temp.changed(format('update reminders set completed = false, updated_at = now() where title = %L', 'For Kid')) = 1 as pass;
+select 'TEST ...and it is open again', not completed as pass from reminders where title = 'For Kid';
+create or replace function pg_temp.refused(stmt text) returns boolean language plpgsql as $$
+declare n int; begin execute stmt; get diagnostics n = row_count; return n = 0; exception when insufficient_privilege or others then return true; end $$;
+grant execute on function pg_temp.refused(text) to authenticated;
+select 'TEST assigned kid cannot rename it', pg_temp.refused(format('update reminders set title = ''x'' where title = %L', 'For Kid')) as pass;
+select 'TEST assigned kid cannot move its due date', pg_temp.refused(format('update reminders set due_at = now() where title = %L', 'For Kid')) as pass;
+select 'TEST assigned kid cannot reassign it', pg_temp.refused(format('update reminders set assigned_member_id = null where title = %L', 'For Kid')) as pass;
+select 'TEST assigned kid cannot hand it to someone else', pg_temp.refused(format('update reminders set assigned_member_id = %L where title = %L', pg_temp.id('maria'), 'For Kid')) as pass;
+select 'TEST assigned kid cannot change repeat', pg_temp.refused(format('update reminders set recurrence = ''daily'' where title = %L', 'For Kid')) as pass;
+select 'TEST assigned kid cannot make it personal', pg_temp.refused(format('update reminders set shared = false where title = %L', 'For Kid')) as pass;
+select 'TEST assigned kid cannot take over as creator', pg_temp.refused(format('update reminders set created_by = %L where title = %L', pg_temp.id('kid'), 'For Kid')) as pass;
+select 'TEST assigned kid cannot move it to another family', pg_temp.refused(format('update reminders set family_id = %L where title = %L', gen_random_uuid(), 'For Kid')) as pass;
+select 'TEST assigned kid cannot tick and rename in one go', pg_temp.refused(format('update reminders set completed = true, title = ''x'' where title = %L', 'For Kid')) as pass;
+select 'TEST none of those changed anything', title = 'For Kid' and not completed and assigned_member_id = pg_temp.id('kid') and created_by = pg_temp.id('dan') and shared and recurrence = 'none' as pass from reminders where id = (select id from reminders where assigned_member_id = pg_temp.id('kid'));
+select 'TEST assigned kid cannot delete it', pg_temp.changed(format('delete from reminders where title = %L', 'For Kid')) = 0 as pass;
+select 'TEST kid cannot tick one assigned to a sibling', pg_temp.changed(format('update reminders set completed = true where title = %L', 'For Kim')) = 0 as pass;
+select 'TEST kid cannot tick one assigned to an adult', pg_temp.changed(format('update reminders set completed = true where title = %L', 'For Maria')) = 0 as pass;
+select 'TEST kid cannot tick an unassigned one', pg_temp.changed(format('update reminders set completed = true where title = %L', 'For nobody')) = 0 as pass;
+select 'TEST kid cannot delete another reminder', pg_temp.changed(format('delete from reminders where title = %L', 'For Kim')) = 0 as pass;
+
+select pg_temp.as_user('66666666-6666-6666-6666-666666666666'); -- Kim, kid who signed in with email
+select 'TEST assigned email-kid ticks it complete', pg_temp.changed(format('update reminders set completed = true, updated_at = now() where title = %L', 'For Kim')) = 1 as pass;
+select 'TEST assigned email-kid cannot rename it', pg_temp.refused(format('update reminders set title = ''x'' where title = %L', 'For Kim')) as pass;
+select 'TEST assigned email-kid cannot delete it', pg_temp.changed(format('delete from reminders where title = %L', 'For Kim')) = 0 as pass;
+select 'TEST email-kid cannot tick the one assigned to Kid', pg_temp.changed(format('update reminders set completed = true where title = %L', 'For Kid')) = 0 as pass;
+
+select pg_temp.as_user('77777777-7777-7777-7777-777777777777'); -- guest
+select 'TEST assigned guest ticks it complete', pg_temp.changed(format('update reminders set completed = true, updated_at = now() where title = %L', 'For Guest2')) = 1 as pass;
+select 'TEST assigned guest un-ticks it', pg_temp.changed(format('update reminders set completed = false where title = %L', 'For Guest2')) = 1 as pass;
+select 'TEST assigned guest cannot rename it', pg_temp.refused(format('update reminders set title = ''x'' where title = %L', 'For Guest2')) as pass;
+select 'TEST assigned guest cannot reassign it', pg_temp.refused(format('update reminders set assigned_member_id = %L where title = %L', pg_temp.id('maria'), 'For Guest2')) as pass;
+select 'TEST assigned guest cannot delete it', pg_temp.changed(format('delete from reminders where title = %L', 'For Guest2')) = 0 as pass;
+select 'TEST guest cannot tick one assigned to a kid', pg_temp.changed(format('update reminders set completed = true where title = %L', 'For Kid')) = 0 as pass;
+select 'TEST guest cannot tick an unassigned one', pg_temp.changed(format('update reminders set completed = true where title = %L', 'For nobody')) = 0 as pass;
+
+-- A kid's OWN reminder is still fully editable (even after an adult re-assigns... not possible), and adults are unaffected
+select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+insert into reminders (family_id, title, shared, assigned_member_id) values (pg_temp.id('fam'), 'Kid own', true, pg_temp.id('maria'));
+select 'TEST kid still fully edits own reminder', pg_temp.changed(format('update reminders set title = ''Kid own 2'', assigned_member_id = null where title = %L', 'Kid own')) = 1 as pass;
+select 'TEST kid still deletes own reminder', pg_temp.changed(format('delete from reminders where title = %L', 'Kid own 2')) = 1 as pass;
+
+select pg_temp.as_user('22222222-2222-2222-2222-222222222222'); -- Dan, adult
+select 'TEST adult still edits any field of a kid-assigned reminder', pg_temp.changed(format('update reminders set title = ''For Kid 2'', due_at = now(), assigned_member_id = %L where title = %L', pg_temp.id('kid'), 'For Kid')) = 1 as pass;
+select 'TEST adult ticks someone else''s assigned reminder', pg_temp.changed(format('update reminders set completed = true where title = %L', 'For Maria')) = 1 as pass;
+select 'TEST adult deletes a kid-assigned reminder', pg_temp.changed(format('delete from reminders where title = %L', 'For Kid 2')) = 1 as pass;
+select pg_temp.as_user('55555555-5555-5555-5555-555555555555'); -- guest admin
+select 'TEST guest admin edits any field', pg_temp.changed(format('update reminders set title = ''For Maria 2'' where title = %L', 'For Maria')) = 1 as pass;
+
+-- service-role style jobs (no signed-in user) are not blocked by the guard
+reset role;
+select set_config('request.jwt.sub', '', false), set_config('request.jwt.claims', '', false);
+select 'TEST server-side update is not blocked', pg_temp.changed(format('update reminders set title = ''For Guest2 renamed'' where title = %L', 'For Guest2')) = 1 as pass;

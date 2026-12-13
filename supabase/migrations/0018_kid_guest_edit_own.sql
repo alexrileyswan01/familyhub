@@ -81,14 +81,41 @@ create policy "delete events" on public.events for delete
          and (not private.is_limited_editor(family_id) or created_by = private.my_member_id(family_id)));
 
 -- ---------- Reminders: same rule on top of the shared/personal rule ----------
+-- One extra: a kid or guest may tick (mark complete / not complete) a reminder that is assigned to
+-- them, even if an adult made it. The policy lets that update through; the trigger below makes sure
+-- nothing but "completed" (and the updated_at stamp the app sends with it) changes. Deleting stays
+-- creator-only. (reminders has no completed-at / completed-by columns, so there is nothing else to allow.)
 drop policy if exists "edit reminders" on public.reminders;
 drop policy if exists "delete reminders" on public.reminders;
 
 create policy "edit reminders" on public.reminders for update
   using (private.is_member(family_id) and (shared or created_by = private.my_member_id(family_id))
-         and (not private.is_limited_editor(family_id) or created_by = private.my_member_id(family_id)))
+         and (not private.is_limited_editor(family_id)
+              or created_by = private.my_member_id(family_id)
+              or assigned_member_id = private.my_member_id(family_id)))
   with check (private.is_member(family_id) and (shared or created_by = private.my_member_id(family_id))
-         and (not private.is_limited_editor(family_id) or created_by = private.my_member_id(family_id)));
+         and (not private.is_limited_editor(family_id)
+              or created_by = private.my_member_id(family_id)
+              or assigned_member_id = private.my_member_id(family_id)));
+
+-- A kid/guest changing a reminder they didn't create (only possible when it's assigned to them):
+-- every column except completed and updated_at must stay exactly as it was.
+create or replace function private.guard_assigned_toggle() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then return new; end if; -- server-side jobs (service role)
+  if private.is_limited_editor(old.family_id) and old.created_by is distinct from private.my_member_id(old.family_id)
+     and (to_jsonb(new) - 'completed' - 'updated_at') is distinct from (to_jsonb(old) - 'completed' - 'updated_at') then
+    raise exception 'You can tick off a reminder that is assigned to you, but only the person who added it (or an adult) can change it'
+      using errcode = '42501';
+  end if;
+  return new;
+end $$;
+revoke execute on function private.guard_assigned_toggle() from public, anon, authenticated;
+drop trigger if exists reminders_guard_assigned_toggle on public.reminders;
+create trigger reminders_guard_assigned_toggle before update on public.reminders
+  for each row execute function private.guard_assigned_toggle();
+
 create policy "delete reminders" on public.reminders for delete
   using (private.is_member(family_id) and (shared or created_by = private.my_member_id(family_id))
          and (not private.is_limited_editor(family_id) or created_by = private.my_member_id(family_id)));

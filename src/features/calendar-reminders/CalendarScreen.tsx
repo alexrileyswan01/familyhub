@@ -7,7 +7,7 @@ import { toast, undoToast } from '@/components/Toast';
 import { syncEventToDevice, removeEventFromDevice } from '@/services/calendarService';
 import { haptics } from '@/services/haptics';
 import { dispatchZap, isZapConfigured } from '@/services/zapierService';
-import { useAppStore, useCanChangeItem, useCurrentUser, useFamilyMembers } from '@/store/appStore';
+import { useAppStore, useCanChangeItem, useCanToggleReminder, useCurrentUser, useFamilyMembers } from '@/store/appStore';
 import { NOT_YOURS_MESSAGE } from '@/services/editRights';
 import { colors, fonts, radius, spacing, tabular, type } from '@/theme';
 import type { EventKind, FamilyEvent, ReminderItem } from '@/types/models';
@@ -232,7 +232,7 @@ function WeekStrip({ selected, all, onPick, onShift }: { selected: Date; all: Ag
 function TodoCard({ todos, onToggle, onEdit, onAdd }: { todos: ReminderItem[]; onToggle: (id: string) => void; onEdit: (r: ReminderItem) => void; onAdd: () => void }) {
   const toggle = useAppStore((s) => s.toggleReminder);
   const users = useAppStore((s) => s.users);
-  const canChange = useCanChangeItem();
+  const canToggle = useCanToggleReminder();
   if (todos.length === 0) {
     return (
       <Card onPress={onAdd} style={{ paddingVertical: 14 }}>
@@ -258,8 +258,8 @@ function TodoCard({ todos, onToggle, onEdit, onAdd }: { todos: ReminderItem[]; o
         return (
           <View key={r.id} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: 10,
             borderTopWidth: i ? 1 : 0, borderTopColor: colors.border }}>
-            <Pressable onPress={() => { if (!canChange(r)) return toast(NOT_YOURS_MESSAGE, 'info'); done ? haptics.tap() : haptics.success(); onToggle(r.id); toggle(r.id); }} hitSlop={11}
-              accessibilityRole="checkbox" accessibilityState={{ checked: done, disabled: !canChange(r) }} accessibilityLabel={r.title}
+            <Pressable onPress={() => { if (!canToggle(r)) return toast(NOT_YOURS_MESSAGE, 'info'); done ? haptics.tap() : haptics.success(); onToggle(r.id); toggle(r.id); }} hitSlop={11}
+              accessibilityRole="checkbox" accessibilityState={{ checked: done, disabled: !canToggle(r) }} accessibilityLabel={r.title}
               style={{ width: 26, height: 26, borderRadius: 8, borderWidth: 2, alignItems: 'center', justifyContent: 'center',
                 borderColor: done ? colors.sage : colors.textMuted, backgroundColor: done ? colors.sage : 'transparent' }}>
               {done && <Ionicons name="checkmark" size={18} color={colors.white} />}
