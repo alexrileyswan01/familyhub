@@ -20,6 +20,7 @@
     },
     "android": {
       "package": "com.familyhub.app",
+      "allowBackup": false,
       "adaptiveIcon": {
         "foregroundImage": "./adaptive-icon.png",
         "monochromeImage": "./adaptive-icon-mono.png",
@@ -48,7 +49,8 @@
           "color": "#E07A5F"
         }
       ],
-      "expo-font"
+      "expo-font",
+      "expo-secure-store"
     ],
     "experiments": {
       "typedRoutes": true

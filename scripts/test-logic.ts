@@ -7,9 +7,17 @@ import {
   eventFromRow, eventToRow, groupFromRow, groupToRow, ideaFromRow, ideaToRow, memberToRow, reminderFromRow, reminderToRow,
 } from '../src/services/cloud/mappers.ts';
 import { makeId } from '../src/utils/id.ts';
+import { createChunkedStorage, type KeyValueBackend } from '../src/services/cloud/chunkedStorage.ts';
 
 let passed = 0;
-const test = (name: string, fn: () => void) => { fn(); passed++; console.log(`✓ ${name}`); };
+const pending: Promise<void>[] = [];
+const ok = (name: string) => { passed++; console.log(`✓ ${name}`); };
+// Async tests are awaited before the summary, and a failed one fails the run.
+const test = (name: string, fn: () => void | Promise<void>) => {
+  const r = fn();
+  if (r) pending.push(r.then(() => ok(name)));
+  else ok(name);
+};
 
 // ---- gift exchange draw ----
 test('draw: valid for 2..12 people, 500 runs each', () => {
@@ -152,4 +160,38 @@ test('cloud: claims merge into ideas, and a hidden claim reads as unclaimed', ()
   assert.equal('claimed_by' in ideaToRow({ ...claimed }), false); // claims never ride along on the idea row
 });
 
+// ---- sign-in storage ----
+const memory = (limit = Infinity): KeyValueBackend & { data: Map<string, string> } => {
+  const data = new Map<string, string>();
+  return { data,
+    getItem: async (k) => data.get(k) ?? null,
+    setItem: async (k, v) => { assert.ok(v.length <= limit, 'value too long for secure storage'); data.set(k, v); },
+    removeItem: async (k) => { data.delete(k); } };
+};
+test('session storage: long values are split under the 2KB limit and read back whole', async () => {
+  const secure = memory(2048), old = memory();
+  const store = createChunkedStorage(secure, old);
+  const session = JSON.stringify({ access_token: 'a'.repeat(1200), refresh_token: 'r'.repeat(200), user: { name: 'Zoë 🎄'.repeat(300) } });
+  await store.setItem('sb-x-auth-token', session);
+  assert.equal(await store.getItem('sb-x-auth-token'), session);
+  assert.ok(secure.data.size > 2);
+  await store.setItem('sb-x-auth-token', 'short'); // shrinking drops the extra pieces
+  assert.equal(await store.getItem('sb-x-auth-token'), 'short');
+  assert.equal(secure.data.size, 2);
+  await store.removeItem('sb-x-auth-token');
+  assert.equal(secure.data.size, 0);
+  assert.equal(await store.getItem('sb-x-auth-token'), null);
+});
+test('session storage: an older AsyncStorage sign-in moves over once; torn writes read as signed out', async () => {
+  const secure = memory(), old = memory();
+  old.data.set('k', 'legacy-session');
+  const store = createChunkedStorage(secure, old);
+  assert.equal(await store.getItem('k'), 'legacy-session');
+  assert.equal(old.data.has('k'), false);
+  assert.equal(await store.getItem('k'), 'legacy-session'); // now served from secure storage
+  secure.data.delete('k.chunk0');
+  assert.equal(await store.getItem('k'), null);
+});
+
+await Promise.all(pending);
 console.log(`\n${passed} tests passed`);

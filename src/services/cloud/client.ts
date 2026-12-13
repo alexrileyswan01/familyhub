@@ -1,7 +1,7 @@
 import 'react-native-url-polyfill/auto';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
 import { AppState } from 'react-native';
+import { sessionStorage } from './sessionStorage';
 
 /**
  * The FamilyHub Supabase project. The publishable key is meant to ship inside the app:
@@ -12,7 +12,7 @@ export const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL ?? 'https://rkn
 export const SUPABASE_KEY = process.env.EXPO_PUBLIC_SUPABASE_KEY ?? 'sb_publishable_8YJT4SB4r6SHJIELpI_Lmg_xxFMcBoe';
 
 export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
-  auth: { storage: AsyncStorage, autoRefreshToken: true, persistSession: true, detectSessionInUrl: false },
+  auth: { storage: sessionStorage, autoRefreshToken: true, persistSession: true, detectSessionInUrl: false },
 });
 
 // Keep the sign-in fresh only while the app is open (Supabase's recommended React Native setup).
