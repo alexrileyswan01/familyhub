@@ -34,7 +34,7 @@ function useAuthGate(layoutSettled: boolean) {
     const inDelete = segments[0] === 'delete-account'; // reachable before joining a family too
     const t = setTimeout(() => {
       if (!userId && !inAuth && !inJoin) router.replace('/(auth)/sign-in'); // a join link can sign in with its code
-      else if (userId && !hasFamily && !inJoin && !inDelete && segments[1] !== 'family-setup') router.replace('/(auth)/family-setup');
+      else if (userId && !hasFamily && !inJoin && !inDelete && (segments as string[])[1] !== 'family-setup') router.replace('/(auth)/family-setup');
       else if (userId && hasFamily && inAuth) router.replace('/(tabs)');
     }, 0);
     return () => clearTimeout(t);
