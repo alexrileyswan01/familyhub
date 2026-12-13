@@ -22,6 +22,9 @@ const SUGGESTIONS = [
   'Set up a holiday gift swap',
 ];
 
+/** Release builds without an AI service: no pretend "demo brain", just a friendly note and a disabled box. */
+const helperOff = isMockLLM && !__DEV__;
+
 export default function AssistantScreen() {
   const router = useRouter();
   const me = useCurrentUser();
@@ -47,7 +50,7 @@ export default function AssistantScreen() {
 
   const send = async (text: string) => {
     const q = text.trim();
-    if (!q || busy) return;
+    if (!q || busy || helperOff) return;
     haptics.tap();
     setInput('');
     setBusy(true);
@@ -113,7 +116,7 @@ export default function AssistantScreen() {
         <View style={{ flex: 1 }}>
           <Text style={type.title} accessibilityRole="header">Helper</Text>
           <Text style={type.small}>Ask about plans, gifts and to-dos</Text>
-          {isMockLLM && <Text style={[type.small, { fontSize: 12 }]}>Demo brain (offline). Connect an AI service for smarter replies.</Text>}
+          {isMockLLM && __DEV__ && <Text style={[type.small, { fontSize: 12 }]}>Dev build: offline demo replies (EXPO_PUBLIC_AI_ENABLED is not set).</Text>}
         </View>
         {messages.length > 0 && <IconButton icon="refresh" label="Start a new chat" onPress={() => { abortRef.current?.abort(); clearChat(); setDone(new Set()); }} />}
       </View>
@@ -132,11 +135,20 @@ export default function AssistantScreen() {
               <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: glassTint('lavender'), alignItems: 'center', justifyContent: 'center' }}>
                 <Ionicons name="sparkles" size={28} color={colors.plum} />
               </View>
-              <Text style={[type.h2, { textAlign: 'center', marginTop: spacing.md }]}>Hi {me?.name}! How can I help?</Text>
-              <Text style={[type.small, { textAlign: 'center', marginBottom: spacing.lg }]}>Try one of these:</Text>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
-                {SUGGESTIONS.map((s) => <Suggestion key={s} label={s} onPress={() => send(s)} />)}
-              </View>
+              {helperOff ? (
+                <>
+                  <Text style={[type.h2, { textAlign: 'center', marginTop: spacing.md }]}>Helper isn’t available right now</Text>
+                  <Text style={[type.small, { textAlign: 'center', paddingHorizontal: spacing.lg }]}>It’s taking a break. Your calendar, to-dos and gift plans all still work. Please check back later.</Text>
+                </>
+              ) : (
+                <>
+                  <Text style={[type.h2, { textAlign: 'center', marginTop: spacing.md }]}>Hi {me?.name}! How can I help?</Text>
+                  <Text style={[type.small, { textAlign: 'center', marginBottom: spacing.lg }]}>Try one of these:</Text>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
+                    {SUGGESTIONS.map((s) => <Suggestion key={s} label={s} onPress={() => send(s)} />)}
+                  </View>
+                </>
+              )}
             </Animated.View>
           }
           ListFooterComponent={showFollowUps ? (
@@ -186,8 +198,8 @@ export default function AssistantScreen() {
         {/* Floating "Ask Merrily…" bar: mic + coral send. */}
         <View style={{ paddingHorizontal: 20, paddingTop: 4, paddingBottom: spacing.sm }}>
           <Glass rounded={26} style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, minHeight: 52, paddingLeft: 16, paddingRight: 6, paddingVertical: 6 }}>
-            <TextInput ref={inputRef} value={input} onChangeText={setInput} placeholder="Ask Merrily…" placeholderTextColor={colors.textMuted}
-              multiline accessibilityLabel="Message Merrily" onSubmitEditing={() => send(input)} keyboardAppearance={scheme}
+            <TextInput ref={inputRef} value={input} onChangeText={setInput} placeholder={helperOff ? 'Helper is unavailable' : 'Ask Merrily…'} placeholderTextColor={colors.sunset.muted}
+              editable={!helperOff} multiline accessibilityLabel="Message Merrily" onSubmitEditing={() => send(input)} keyboardAppearance={scheme}
               style={{ flex: 1, minHeight: 40, maxHeight: 120, paddingVertical: 9, fontFamily: fonts.body, fontSize: 16, lineHeight: 22, color: colors.text }} />
             {/* No speech library in the app yet: the mic opens the keyboard, whose own mic does the listening. */}
             <Pressable onPress={() => { haptics.tap(); inputRef.current?.focus(); toast('Tap the mic on your keyboard to talk to Merrily.', 'info'); }}
@@ -195,8 +207,8 @@ export default function AssistantScreen() {
               style={({ pressed }) => ({ width: 36, height: 40, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
               <Ionicons name="mic-outline" size={20} color={colors.textMuted} />
             </Pressable>
-            <Pressable onPress={() => send(input)} disabled={busy || !input.trim()} accessibilityRole="button" accessibilityLabel="Send" hitSlop={4}
-              style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: busy || !input.trim() ? colors.border : colors.primary, alignItems: 'center', justifyContent: 'center' }}>
+            <Pressable onPress={() => send(input)} disabled={busy || helperOff || !input.trim()} accessibilityRole="button" accessibilityLabel="Send" hitSlop={4}
+              style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: busy || helperOff || !input.trim() ? colors.border : colors.primary, alignItems: 'center', justifyContent: 'center' }}>
               <Ionicons name={busy ? 'hourglass-outline' : 'send'} size={17} color={colors.onPrimary} />
             </Pressable>
           </Glass>
