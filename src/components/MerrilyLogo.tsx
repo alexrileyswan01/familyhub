@@ -90,17 +90,6 @@ export function OrbitMark({ size = 40, spin = false, period = 48000, monogram }:
   );
 }
 
-/** "Merrily" set across the orbit, as on the brand board. */
-export function MerrilyLockup({ width = 280, spin = true, ink = merrily.ink }: { width?: number; spin?: boolean; ink?: string }) {
-  const mark = width * 0.68;
-  return (
-    <View style={{ width, height: width * 0.78, alignItems: 'center', justifyContent: 'center' }} accessibilityRole="image" accessibilityLabel="Merrily">
-      <View style={{ position: 'absolute' }}><OrbitMark size={mark} spin={spin} /></View>
-      <Text textBreakStrategy="simple" style={{ fontFamily: 'Nunito_800ExtraBold', fontSize: width * 0.165, paddingHorizontal: 4, color: ink, includeFontPadding: false }}>Merrily</Text>
-    </View>
-  );
-}
-
 /**
  * The opening screen: the orbit turns while the app loads, then "Merrily" fades in under it.
  * Shown over everything until the app is ready (and for at least a moment, so it never just flickers).

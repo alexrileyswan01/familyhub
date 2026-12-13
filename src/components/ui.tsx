@@ -7,7 +7,7 @@ import {
 } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, {
-  cancelAnimation, FadeIn, runOnJS, useAnimatedStyle, useSharedValue, withRepeat, withTiming,
+  cancelAnimation, FadeIn, runOnJS, useAnimatedStyle, useSharedValue, withTiming,
 } from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
@@ -440,49 +440,6 @@ export function Sheet({ visible, onClose, title, children }: { visible: boolean;
         </View>
       </GestureHandlerRootView>
     </Modal>
-  );
-}
-
-// ---------- Skeleton loaders: grey shapes where content is about to appear ----------
-/** A soft placeholder block that gently breathes while content loads (instead of a spinner). */
-export function Skeleton({ width = '100%', height = 16, rounded = radius.sm, style }: {
-  width?: number | `${number}%`; height?: number; rounded?: number; style?: StyleProp<ViewStyle>;
-}) {
-  const o = useSharedValue(0.5);
-  useEffect(() => {
-    o.value = withRepeat(withTiming(1, { duration: 900 }), -1, true);
-    return () => cancelAnimation(o);
-  }, [o]);
-  const anim = useAnimatedStyle(() => ({ opacity: o.value }));
-  return (
-    <Animated.View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
-      style={[{ width, height, borderRadius: rounded, borderCurve: 'continuous', backgroundColor: colors.surfaceAlt }, anim, style]} />
-  );
-}
-
-/** The shape of the Home screen, shown while the app starts up or the family first loads. */
-export function SkeletonScreen() {
-  const insets = useSafeAreaInsets();
-  return (
-    <View accessibilityLabel="Loading" accessibilityRole="progressbar"
-      style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top + spacing.lg, paddingHorizontal: spacing.lg, gap: spacing.md }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-        <View style={{ flex: 1, gap: spacing.sm }}>
-          <Skeleton width="60%" height={28} />
-          <Skeleton width="40%" height={14} />
-        </View>
-        <Skeleton width={48} height={48} rounded={24} />
-      </View>
-      <Skeleton height={190} rounded={radius.lg} style={{ marginTop: spacing.sm }} />
-      <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-        <Skeleton width={70} height={36} rounded={radius.pill} />
-        <Skeleton width={96} height={36} rounded={radius.pill} />
-        <Skeleton width={80} height={36} rounded={radius.pill} />
-      </View>
-      <Skeleton height={96} rounded={radius.md} />
-      <Skeleton height={96} rounded={radius.md} />
-      <Skeleton height={96} rounded={radius.md} />
-    </View>
   );
 }
 
