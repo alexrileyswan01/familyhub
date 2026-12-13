@@ -29,11 +29,10 @@ src/
   store/appStore.ts          # Single persisted store, grouped by feature
   data/seed.ts               # "Load Sample Family" data (the Rivera family)
   services/
-    authService.ts           # AuthProvider interface + mock (Supabase/Firebase drop-in)
     calendarService.ts       # expo-calendar, iOS/Android differences, mock fallback
     notificationService.ts   # expo-notifications, Android channel, permission flow
     zapierService.ts         # Webhook dispatcher with dry-run fallback
-    llmService.ts            # LLMProvider interface: RemoteProxyProvider + MockProvider
+    llmService.ts            # LLMProvider interface: SupabaseAIProvider (ai-proxy edge function) + MockProvider
     retailers/               # RetailerAdapter interface: amazon, target, mock sandbox
     haptics.ts
   features/

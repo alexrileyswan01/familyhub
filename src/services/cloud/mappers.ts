@@ -38,10 +38,6 @@ export const inviteFromRow = (r: Row): FamilyInvite => ({
   id: r.id, familyId: r.family_id, code: r.code, channel: r.channel, sentTo: opt(r.sent_to), role: r.role,
   status: r.status, createdAt: r.created_at, expiresAt: r.expires_at,
 });
-export const inviteToRow = (i: FamilyInvite, createdBy?: string): Row => ({
-  id: i.id, family_id: i.familyId, code: i.code, channel: i.channel, sent_to: i.sentTo ?? null, role: i.role,
-  status: i.status, expires_at: i.expiresAt, created_by: createdBy ?? null,
-});
 
 // ---------- events & reminders ----------
 export const eventFromRow = (r: Row): FamilyEvent => ({
