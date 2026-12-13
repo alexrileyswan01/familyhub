@@ -306,11 +306,13 @@ export const subscribeToFamily = (familyId: ID, onChange: () => void) => {
   const poke = () => { clearTimeout(timer); timer = setTimeout(onChange, 400); };
   const channel = supabase.channel(`family-${familyId}`);
   for (const table of ['members', 'events', 'reminders', 'gift_groups', 'gift_ideas', 'gift_claims']) {
-    // Deletes can't be filtered by family, so listen to them unfiltered (the refetch is family-scoped anyway).
     channel.on('postgres_changes', { event: 'INSERT', schema: 'public', table, filter: `family_id=eq.${familyId}` }, poke);
     channel.on('postgres_changes', { event: 'UPDATE', schema: 'public', table, filter: `family_id=eq.${familyId}` }, poke);
-    channel.on('postgres_changes', { event: 'DELETE', schema: 'public', table }, poke);
   }
+  // Realtime can't filter DELETE events, so listening to them would wake every phone for every family's deletes.
+  // Instead, a database trigger (migration 0014) touches this family's own row whenever one of those tables loses rows.
+  // The same listener also covers family renames and new family codes.
+  channel.on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'families', filter: `id=eq.${familyId}` }, poke);
   channel.subscribe();
   return () => { clearTimeout(timer); supabase.removeChannel(channel); };
 };
