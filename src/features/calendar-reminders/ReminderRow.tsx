@@ -55,7 +55,7 @@ export function ReminderEditor({ visible, onClose, initial }: { visible: boolean
     setBusy(true);
     const data = { title: title.trim(), dueAt: due.toISOString(), recurrence, assignedMemberId, shared, completed: initial?.completed ?? false };
     await cancelReminder(initial?.notificationId);
-    const sched = await scheduleReminder(data);
+    const sched = await scheduleReminder({ ...data, id: initial?.id });
     const notificationId = sched.ok ? sched.id : undefined;
     const saved = initial?.id ? (updateReminder(initial.id, { ...data, notificationId }), { ...initial, ...data } as ReminderItem) : addReminder({ ...data, notificationId });
     // Remind someone else on their own device / inbox via Zapier when configured.

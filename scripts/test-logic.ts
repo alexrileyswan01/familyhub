@@ -7,6 +7,7 @@ import {
   eventFromRow, eventToRow, groupFromRow, groupToRow, ideaFromRow, ideaToRow, memberToRow, reminderFromRow, reminderToRow,
 } from '../src/services/cloud/mappers.ts';
 import { makeId } from '../src/utils/id.ts';
+import { planReminderSync, reminderSignature, REMINDER_ALERT_KIND } from '../src/services/reminderAlerts.ts';
 
 let passed = 0;
 const test = (name: string, fn: () => void) => { fn(); passed++; console.log(`✓ ${name}`); };
@@ -150,6 +151,33 @@ test('cloud: claims merge into ideas, and a hidden claim reads as unclaimed', ()
   const hidden = ideaFromRow(row); // the database didn't send the claim (it's the recipient's phone)
   assert.equal(hidden.claimedById, undefined); assert.equal(hidden.purchased, false);
   assert.equal('claimed_by' in ideaToRow({ ...claimed }), false); // claims never ride along on the idea row
+});
+
+// ---- reminder alerts on this phone ----
+test('reminders: alerts follow assignment, completion, edits and deletes', () => {
+  const now = Date.parse('2026-12-10T12:00:00.000Z');
+  const base = { familyId: 'f1', recurrence: 'none' as const, shared: true, completed: false, dueAt: '2026-12-20T09:00:00.000Z' };
+  const mineNew = { ...base, id: 'r1', title: 'Wrap', createdBy: 'other', assignedMemberId: 'me' }; // assigned to me, no alert yet
+  const reassigned = { ...base, id: 'r2', title: 'Tree', createdBy: 'other', assignedMemberId: 'dad', notificationId: 'n2' };
+  const done = { ...base, id: 'r3', title: 'Cards', createdBy: 'me', completed: true, notificationId: 'n3' };
+  const edited = { ...base, id: 'r4', title: 'Bake (new time)', createdBy: 'me', notificationId: 'n4' };
+  const fine = { ...base, id: 'r5', title: 'Lights', createdBy: 'me', notificationId: 'n5' };
+  const past = { ...base, id: 'r6', title: 'Old', createdBy: 'me', dueAt: '2026-12-01T09:00:00.000Z' };
+  const lost = { ...base, id: 'r7', title: 'Lost', createdBy: 'me', notificationId: 'gone' }; // OS dropped it
+  const scheduled = [
+    { id: 'n2', kind: REMINDER_ALERT_KIND, reminderId: 'r2', sig: reminderSignature(reassigned) },
+    { id: 'n3', kind: REMINDER_ALERT_KIND, reminderId: 'r3', sig: reminderSignature(done) },
+    { id: 'n4', kind: REMINDER_ALERT_KIND, reminderId: 'r4', sig: 'Bake|2026-12-20T09:00:00.000Z|none' },
+    { id: 'n5', kind: REMINDER_ALERT_KIND, reminderId: 'r5', sig: reminderSignature(fine) },
+    { id: 'n9', kind: REMINDER_ALERT_KIND, reminderId: 'deleted', sig: 'x' }, // reminder deleted elsewhere
+    { id: 'swap', kind: 'swap-reminder' }, // someone else's business
+  ];
+  const plan = planReminderSync([mineNew, reassigned, done, edited, fine, past, lost], scheduled, 'me', now);
+  assert.deepEqual(plan.cancel.sort(), ['n2', 'n3', 'n4', 'n9']);
+  assert.deepEqual(plan.schedule.map((r) => r.id).sort(), ['r1', 'r4', 'r7']);
+  assert.deepEqual(plan.clear.sort(), ['r2', 'r3']);
+  // signed out: nothing wanted, every tagged alert goes
+  assert.deepEqual(planReminderSync([fine], scheduled, null, now).schedule, []);
 });
 
 console.log(`\n${passed} tests passed`);
