@@ -8,6 +8,7 @@ import * as cloud from '@/services/cloud';
 import {
   eventToRow, groupToRow, ideaToRow, memberToRow, reminderToRow,
 } from '@/services/cloud/mappers';
+import { canChangeItem, canToggleReminder, isLimitedEditor, isToggleOnlyPatch, NOT_YOURS_MESSAGE } from '@/services/editRights';
 import { cancelAllReminders, syncReminderAlerts } from '@/services/notificationService';
 import type {
   ChatMessage, ConnectedRetailerAccount, FamilyEvent, FamilyInvite, FamilyRole, FamilySpace,
@@ -139,6 +140,22 @@ const save = (p: Promise<cloud.CloudResult<unknown>>) => {
     toast(`Couldn’t save that: ${r.error}`, 'warn');
     useAppStore.getState().refreshFromCloud();
   });
+};
+
+/**
+ * Kids and guests may only change events/reminders they created (database rule, migration 0018).
+ * Returns false (and says why) when the signed-in person isn't allowed to change this item.
+ */
+const mayChange = (item: { createdBy?: string | null; assignedMemberId?: string | null } | undefined, opts?: { reminderToggle?: boolean }) => {
+  const s = useAppStore.getState();
+  if (!item || s.mode !== 'cloud') return true;
+  const me = s.currentUserId ? s.users[s.currentUserId] : undefined;
+  const limited = isLimitedEditor(me, s.isGuest, s.mode);
+  const meId = s.currentUserId ?? undefined;
+  // Kids and guests may also tick off a reminder assigned to them, but change nothing else on it.
+  if (opts?.reminderToggle ? canToggleReminder(limited, meId, item) : canChangeItem(limited, meId, item)) return true;
+  toast(NOT_YOURS_MESSAGE, 'warn');
+  return false;
 };
 
 export const useAppStore = create<AppState>()(
@@ -372,10 +389,12 @@ export const useAppStore = create<AppState>()(
           return event;
         },
         updateEvent: (id, patch) => {
+          if (!mayChange(get().events.find((x) => x.id === id))) return;
           set((s) => ({ events: s.events.map((e) => (e.id === id ? { ...e, ...patch } : e)) }));
           if (isCloud()) save(cloud.cloudWrite.update('events', id, eventToRow(patch)));
         },
         deleteEvent: (id) => {
+          if (!mayChange(get().events.find((x) => x.id === id))) return;
           set((s) => ({ events: s.events.filter((e) => e.id !== id) }));
           if (isCloud()) save(removeTracked('events', id));
         },
@@ -391,15 +410,18 @@ export const useAppStore = create<AppState>()(
           return reminder;
         },
         updateReminder: (id, patch) => {
+          if (!mayChange(get().reminders.find((x) => x.id === id), { reminderToggle: isToggleOnlyPatch(patch) })) return;
           set((s) => ({ reminders: s.reminders.map((r) => (r.id === id ? { ...r, ...patch } : r)) }));
           if (isCloud()) save(cloud.cloudWrite.update('reminders', id, reminderToRow(patch)));
         },
         toggleReminder: (id) => {
+          if (!mayChange(get().reminders.find((x) => x.id === id), { reminderToggle: true })) return;
           const next = !get().reminders.find((r) => r.id === id)?.completed;
           set((s) => ({ reminders: s.reminders.map((r) => (r.id === id ? { ...r, completed: next } : r)) }));
           if (isCloud()) save(cloud.cloudWrite.update('reminders', id, reminderToRow({ completed: next })));
         },
         deleteReminder: (id) => {
+          if (!mayChange(get().reminders.find((x) => x.id === id))) return;
           set((s) => ({ reminders: s.reminders.filter((r) => r.id !== id) }));
           if (isCloud()) save(removeTracked('reminders', id));
         },
@@ -520,4 +542,24 @@ export const useFamilyMembers = () => {
   const memberIds = useAppStore((s) => s.family?.memberIds);
   // Same array until someone actually changes, so screens don't redo their work on every tap.
   return useMemo(() => (memberIds ?? []).map((id) => users[id]).filter(Boolean), [users, memberIds]);
+};
+
+/** True when the signed-in person may edit/delete this event or reminder (kids and guests: only their own). */
+export const useCanChangeItem = () => {
+  const me = useAppStore((s) => (s.currentUserId ? s.users[s.currentUserId] : undefined));
+  const meId = useAppStore((s) => s.currentUserId ?? undefined);
+  const isGuest = useAppStore((s) => s.isGuest);
+  const mode = useAppStore((s) => s.mode);
+  const limited = isLimitedEditor(me, isGuest, mode);
+  return (item: { createdBy?: string | null }) => canChangeItem(limited, meId, item);
+};
+
+/** True when the signed-in person may tick this reminder off: their own, or one assigned to them (kids and guests). */
+export const useCanToggleReminder = () => {
+  const me = useAppStore((s) => (s.currentUserId ? s.users[s.currentUserId] : undefined));
+  const meId = useAppStore((s) => s.currentUserId ?? undefined);
+  const isGuest = useAppStore((s) => s.isGuest);
+  const mode = useAppStore((s) => s.mode);
+  const limited = isLimitedEditor(me, isGuest, mode);
+  return (r: { createdBy?: string | null; assignedMemberId?: string | null }) => canToggleReminder(limited, meId, r);
 };

@@ -7,6 +7,7 @@ import {
   eventFromRow, eventToRow, groupFromRow, groupToRow, ideaFromRow, ideaToRow, memberToRow, reminderFromRow, reminderToRow,
 } from '../src/services/cloud/mappers.ts';
 import { makeId } from '../src/utils/id.ts';
+import { canChangeItem, canToggleReminder, isLimitedEditor, isToggleOnlyPatch } from '../src/services/editRights.ts';
 import { pickMembership } from '../src/services/cloud/pickFamily.ts';
 import { planReminderSync, reminderSignature, REMINDER_ALERT_KIND } from '../src/services/reminderAlerts.ts';
 import { createChunkedStorage, type KeyValueBackend } from '../src/services/cloud/chunkedStorage.ts';
@@ -222,6 +223,18 @@ test('reminders: alerts follow assignment, completion, edits and deletes', () =>
   assert.deepEqual(planReminderSync([fine], scheduled, null, now).schedule, []);
 });
 
+test('edit rights: kids and guests are limited, adults and admins are not', () => {
+  assert.equal(isLimitedEditor({ role: 'kid' }, false, 'cloud'), true);
+  assert.equal(isLimitedEditor({ role: 'member' }, true, 'cloud'), true);
+  assert.equal(isLimitedEditor({ role: 'member' }, false, 'cloud'), false);
+  assert.equal(isLimitedEditor({ role: 'admin' }, true, 'cloud'), false);
+  assert.equal(isLimitedEditor({ role: 'member' }, true, 'sample'), false);
+  assert.equal(canChangeItem(true, 'kid', { createdBy: 'kid' }), true);
+  assert.equal(canChangeItem(true, 'kid', { createdBy: 'mom' }), false);
+  assert.equal(canChangeItem(true, 'kid', { createdBy: null }), false);
+  assert.equal(canChangeItem(false, 'mom', { createdBy: 'kid' }), true);
+});
+
 // ---- which family to show ----
 test('family pick: same answer every time, and the family already showing wins', () => {
   const rows = [
@@ -236,6 +249,23 @@ test('family pick: same answer every time, and the family already showing wins',
   assert.equal(pickMembership(rows, null)?.family_id, 'fA');
   assert.equal(pickMembership([], 'fA'), null);
   assert.equal(pickMembership([{ id: 'x', family_id: 'fZ' }])?.family_id, 'fZ'); // no created_at
+});
+
+test('edit rights: a kid or guest can tick a reminder assigned to them, nothing more', () => {
+  const byAdult = { createdBy: 'mom', assignedMemberId: 'kid' };
+  assert.equal(canToggleReminder(true, 'kid', byAdult), true); // assigned to me, made by an adult
+  assert.equal(canChangeItem(true, 'kid', byAdult), false); // but still can't edit or delete it
+  assert.equal(canToggleReminder(true, 'kid', { createdBy: 'mom', assignedMemberId: 'sis' }), false); // someone else's
+  assert.equal(canToggleReminder(true, 'kid', { createdBy: 'mom', assignedMemberId: null }), false); // unassigned
+  assert.equal(canToggleReminder(true, 'kid', { createdBy: 'mom' }), false);
+  assert.equal(canToggleReminder(true, undefined, byAdult), false); // not signed in as anyone
+  assert.equal(canToggleReminder(true, 'kid', { createdBy: 'kid', assignedMemberId: null }), true); // my own
+  assert.equal(canToggleReminder(false, 'mom', { createdBy: 'kid', assignedMemberId: 'sis' }), true); // adults unaffected
+  assert.equal(isToggleOnlyPatch({ completed: true }), true);
+  assert.equal(isToggleOnlyPatch({ completed: true, notificationId: 'n1' }), true);
+  assert.equal(isToggleOnlyPatch({ title: 'x' }), false);
+  assert.equal(isToggleOnlyPatch({ completed: true, dueAt: 'x' }), false);
+  assert.equal(isToggleOnlyPatch({}), true);
 });
 
 await Promise.all(pending);
