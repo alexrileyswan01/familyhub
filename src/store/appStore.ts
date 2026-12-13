@@ -500,7 +500,10 @@ export const useAppStore = create<AppState>()(
     {
       name: 'familyhub-v1',
       storage: createJSONStorage(() => AsyncStorage),
-      partialize: ({ hydrated, syncing, ...rest }) => rest,
+      // In a shared (cloud) family, chat history and invite codes aren't kept on the phone: invites are
+      // fetched again with every refresh, and the chat is a scratchpad that restarts with the app. Demo
+      // mode has no server to refetch from, so it keeps everything.
+      partialize: ({ hydrated, syncing, ...rest }) => (rest.mode === 'cloud' ? { ...rest, messages: [], invites: [] } : rest),
       onRehydrateStorage: () => () => useAppStore.setState({ hydrated: true }),
     },
   ),
