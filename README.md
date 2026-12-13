@@ -47,5 +47,5 @@ AI proxy, retailer, calendar, notification and invite setup.
 
 ## Known limits
 - Amazon and Target wishlist import runs on sandbox data. Neither offers a public consumer wishlist API (see docs).
-- The AI helper needs your own backend proxy (`EXPO_PUBLIC_AI_PROXY_URL`); without it, it uses an offline mock.
+- The AI helper needs the `ai-proxy` Supabase edge function (see `docs/INTEGRATIONS.md`) and `EXPO_PUBLIC_AI_ENABLED=true`; without them, it uses an offline mock.
 - A privacy policy page is still to come before App Store and Google Play submission.
