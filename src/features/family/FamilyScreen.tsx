@@ -10,7 +10,8 @@ import { dispatchZap } from '@/services/zapierService';
 import { sendInviteEmail } from '@/services/cloud';
 import { useAppStore, useCurrentUser, useFamilyMembers, useThemePreference } from '@/store/appStore';
 import { colors, fonts, spacing, ThemePreference, type } from '@/theme';
-import type { FamilyRole, User } from '@/types/models';
+import type { FamilyInvite, FamilyRole, User } from '@/types/models';
+import { makeId } from '@/utils/id';
 import { AddEmailCard } from './AddEmailCard';
 
 const EMOJIS = ['🌻', '🎸', '🎨', '🦖', '🌹', '🎣', '🐶', '🚀', '⚽', '📚', '🍪', '🦄'];
@@ -28,7 +29,7 @@ export default function FamilyScreen() {
   const router = useRouter();
   const me = useCurrentUser();
   const members = useFamilyMembers();
-  const { family, invites, createInvite, addMember, updateMember, setMemberPhoto, signOut, loadSampleFamily, resetAll } = useAppStore();
+  const { family, invites, createInvite, createInviteCloud, addMember, updateMember, setMemberPhoto, signOut, loadSampleFamily, resetAll } = useAppStore();
   const isCloud = useAppStore((s) => s.mode === 'cloud');
   const refreshFromCloud = useAppStore((s) => s.refreshFromCloud);
   const isGuest = useAppStore((s) => s.mode === 'cloud' && s.isGuest);
@@ -57,9 +58,8 @@ export default function FamilyScreen() {
     setSending(true);
 
     if (isEmail && isCloud) {
-      // The server saves the invite and emails it, so it isn't also saved from here.
-      const invite = createInvite('email', inviteRole, to, { cloudSave: false });
-      const r = await sendInviteEmail({ id: invite.id, code: invite.code, role: inviteRole, email: to });
+      // The server makes the code, saves the invite and emails it.
+      const r = await sendInviteEmail({ id: makeId('inv'), role: inviteRole, email: to });
       setSending(false);
       await refreshFromCloud(); // picks up the saved invite (and its final code)
       if (!r.ok) return toast(r.error, 'warn');
@@ -73,7 +73,12 @@ export default function FamilyScreen() {
     }
 
     // Texts (and the sample family) still go through the Zapier hook, or demo mode when none is set.
-    const invite = createInvite(isEmail ? 'email' : 'sms', inviteRole, to);
+    let invite: FamilyInvite;
+    if (isCloud) { // the server makes the code
+      const made = await createInviteCloud(isEmail ? 'email' : 'sms', inviteRole, to);
+      if (!made.invite) { setSending(false); return toast(made.error ?? 'Couldn’t make the invite. Try again.', 'warn'); }
+      invite = made.invite;
+    } else invite = createInvite(isEmail ? 'email' : 'sms', inviteRole, to);
     const r = await dispatchZap({ type: 'invite.send', invite, familyName: family.name, inviterName: me?.name ?? 'Your family', inviteUrl: joinLink(invite.code, family.name) });
     setSending(false);
     if (!r.ok) return toast(`Invite saved, but sending failed (${r.error}). You can share the link instead.`, 'warn');

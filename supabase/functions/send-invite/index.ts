@@ -28,13 +28,12 @@ Deno.serve(async (req) => {
   const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
   if (!token) return json({ error: 'Please sign in again, then send the invite.' }, 401);
 
-  let body: { id?: string; code?: string; email?: string; role?: string } = {};
+  let body: { id?: string; email?: string; role?: string } = {}; // a "code" from older app versions is ignored: the database makes it
   try { body = await req.json(); } catch { /* empty body */ }
   const email = (body.email ?? '').trim().toLowerCase();
   const role = ROLES.includes(body.role ?? '') ? body.role! : 'member';
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 254) return json({ error: 'That email address doesn’t look right.' }, 400);
   const id = body.id && /^[0-9a-f-]{36}$/i.test(body.id) ? body.id : crypto.randomUUID();
-  const wantedCode = body.code && /^[A-Z2-9]{6}$/.test(body.code) ? body.code : undefined;
 
   const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -62,8 +61,9 @@ Deno.serve(async (req) => {
   } else {
     const row = { id, family_id: me.family_id, channel: 'email', sent_to: email, role, status: 'pending', created_by: me.id,
       expires_at: new Date(Date.now() + 7 * 864e5).toISOString() };
-    let ins = await admin.from('invites').insert(wantedCode ? { ...row, code: wantedCode } : row).select('code, expires_at').single();
-    if (ins.error?.code === '23505') ins = await admin.from('invites').insert(row).select('code, expires_at').single(); // code taken: let the database pick one
+    // No code in the row: the database picks one (private.readable_code). Retry in the rare case it's already taken.
+    let ins = await admin.from('invites').insert(row).select('code, expires_at').single();
+    if (ins.error?.code === '23505') ins = await admin.from('invites').insert(row).select('code, expires_at').single();
     if (ins.error) {
       console.error('invite insert failed', me.id, ins.error);
       return json({ error: 'Couldn’t save the invite just now. Please try again.' }, 500);

@@ -6,7 +6,7 @@ import { toast } from '@/components/Toast';
 import { buildSampleFamily } from '@/data/seed';
 import * as cloud from '@/services/cloud';
 import {
-  eventToRow, groupToRow, ideaToRow, inviteToRow, memberToRow, reminderToRow,
+  eventToRow, groupToRow, ideaToRow, memberToRow, reminderToRow,
 } from '@/services/cloud/mappers';
 import { cancelAllReminders } from '@/services/notificationService';
 import type {
@@ -75,8 +75,10 @@ interface AppState {
   joinFamily: (code: string) => boolean;
   addMember: (m: Omit<User, 'id' | 'avatarColor'> & { avatarColor?: string }) => ID;
   updateMember: (id: ID, patch: Partial<User>) => void;
-  /** cloudSave: false when a server function saves it instead (email invites). */
-  createInvite: (channel: InviteChannel, role: FamilyRole, sentTo?: string, opts?: { cloudSave?: boolean }) => FamilyInvite;
+  /** Sample family only: makes a local invite with a made-up code. In a shared family use createInviteCloud. */
+  createInvite: (channel: InviteChannel, role: FamilyRole, sentTo?: string) => FamilyInvite;
+  /** Shared family: the server makes and saves the invite (and its code). Returns the invite, or an error message. */
+  createInviteCloud: (channel: InviteChannel, role: FamilyRole, sentTo?: string) => Promise<{ invite?: FamilyInvite; error?: string }>;
 
   addEvent: (e: Draft<FamilyEvent>) => FamilyEvent;
   updateEvent: (id: ID, patch: Partial<FamilyEvent>) => void;
@@ -326,14 +328,21 @@ export const useAppStore = create<AppState>()(
           set((s) => ({ users: { ...s.users, [id]: { ...s.users[id], ...patch } } }));
           if (isCloud()) save(cloud.cloudWrite.update('members', id, memberToRow(patch)));
         },
-        createInvite: (channel, role, sentTo, opts) => {
+        createInvite: (channel, role, sentTo) => {
           const invite: FamilyInvite = {
             id: makeId('inv'), familyId: famId(), code: makeInviteCode(), channel, role, sentTo,
             createdAt: nowISO(), expiresAt: new Date(Date.now() + 7 * 864e5).toISOString(), status: 'pending',
           };
           set((s) => ({ invites: [invite, ...s.invites] }));
-          if (isCloud() && opts?.cloudSave !== false) save(cloud.cloudWrite.insert('invites', inviteToRow(invite, me())));
           return invite;
+        },
+        createInviteCloud: async (channel, role, sentTo) => {
+          const fam = get().family;
+          if (!fam || !isCloud()) return { error: 'No shared family yet' };
+          const r = await cloud.createInvite(fam.id, channel, role, sentTo);
+          if (!r.ok) return { error: r.error };
+          set((s) => ({ invites: [r.data, ...s.invites.filter((i) => i.id !== r.data.id)] }));
+          return { invite: r.data };
         },
 
         addEvent: (e) => {
