@@ -25,17 +25,27 @@ Example `invite.send` payload:
 
 ## 2. AI assistant
 
-`src/services/llmService.ts` → `RemoteProxyProvider` POSTs to `EXPO_PUBLIC_AI_PROXY_URL`:
+`src/services/llmService.ts` → `SupabaseAIProvider` calls the `ai-proxy` edge function
+(`supabase/functions/ai-proxy`) with the signed-in person's own session:
 ```json
-{ "system": "...", "context": { "userName": "...", "members": [...], "upcoming": [...] },
+{ "context": { "userName": "...", "members": [...], "upcoming": [...] },
   "messages": [{ "role": "user", "content": "Gift ideas for Grandma under $40" }] }
 ```
-The proxy calls your model provider using a server-held API key, asks for JSON output, and returns
-`{ "text": string, "actions"?: AssistantAction[] }`. Actions are always shown as tap-to-confirm cards.
+The function checks the session and that the caller is in a family, rate-limits each person
+(`public.ai_requests`, migration 0013), adds Merrily's system prompt itself, calls an OpenAI-compatible
+chat API with a server-held key, and returns `{ "text": string, "actions"?: AssistantAction[] }`.
+Actions are checked against the kinds the app knows and are always shown as tap-to-confirm cards.
+
+Setup (once):
+1. Run migration `0013_ai_requests.sql`.
+2. `supabase secrets set AI_API_KEY=...` (optional: `AI_BASE_URL`, `AI_MODEL`, `AI_MAX_PER_HOUR`, `AI_MAX_PER_DAY`).
+3. `supabase functions deploy ai-proxy --no-verify-jwt` (the function checks the session itself, like `send-invite`).
+4. Build the app with `EXPO_PUBLIC_AI_ENABLED=true`.
+Without step 4 (or when not signed in to a shared family) the helper uses the offline mock.
 Never put a model API key in `EXPO_PUBLIC_*`: those values ship inside the app.
 
-To get real token streaming, return Server-Sent Events from the proxy and read them with
-`expo/fetch` (which supports streaming response bodies) in place of the buffered `res.json()`.
+To get real token streaming, return Server-Sent Events from the function and read them with
+`expo/fetch` in place of the buffered `invoke` call.
 
 ## 3. Retailers (Amazon, Target)
 
