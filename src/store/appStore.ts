@@ -60,7 +60,8 @@ interface AppState {
   /** Admins: take someone out of the family. Returns an error message, or null. */
   removeMember: (id: ID) => Promise<string | null>;
   /** Pull the latest family data from Supabase. Safe to call any time; does nothing in demo mode. */
-  refreshFromCloud: () => Promise<void>;
+  /** preferFamilyId: show this family if they belong to it (after creating or joining one). Otherwise the one already showing. */
+  refreshFromCloud: (preferFamilyId?: ID) => Promise<void>;
   applySnapshot: (snap: cloud.Snapshot) => void;
   createFamilyCloud: (familyName: string, myName: string) => Promise<string | null>;
   joinFamilyCloud: (code: string, myName: string) => Promise<string | null>;
@@ -177,10 +178,10 @@ export const useAppStore = create<AppState>()(
           await get().refreshFromCloud();
         },
 
-        refreshFromCloud: async () => {
+        refreshFromCloud: async (preferFamilyId) => {
           if (get().mode !== 'cloud') return;
           set({ syncing: true });
-          const r = await cloud.fetchSnapshot();
+          const r = await cloud.fetchSnapshot(preferFamilyId ?? get().family?.id);
           set({ syncing: false });
           if (!r.ok) {
             if (r.error === 'Signed out') { set({ ...empty }); cancelAllReminders(); } // their sign-in expired: back to the start screen
@@ -214,7 +215,7 @@ export const useAppStore = create<AppState>()(
         createFamilyCloud: async (familyName, myName) => {
           const r = await cloud.createFamily(familyName, myName);
           if (!r.ok) return r.error;
-          await get().refreshFromCloud();
+          await get().refreshFromCloud(r.data);
           return null;
         },
         joinWithFamilyCode: async (code, myName) => {
@@ -259,7 +260,7 @@ export const useAppStore = create<AppState>()(
         joinFamilyCloud: async (code, myName) => {
           const r = await cloud.joinFamily(code, myName);
           if (!r.ok) return r.error;
-          await get().refreshFromCloud();
+          await get().refreshFromCloud(r.data);
           return null;
         },
 
