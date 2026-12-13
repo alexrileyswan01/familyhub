@@ -6,9 +6,9 @@ import { toast } from '@/components/Toast';
 import { buildSampleFamily } from '@/data/seed';
 import * as cloud from '@/services/cloud';
 import {
-  eventToRow, groupToRow, ideaToRow, inviteToRow, memberToRow, reminderToRow,
+  eventToRow, groupToRow, ideaToRow, memberToRow, reminderToRow,
 } from '@/services/cloud/mappers';
-import { cancelAllReminders } from '@/services/notificationService';
+import { cancelAllReminders, syncReminderAlerts } from '@/services/notificationService';
 import type {
   ChatMessage, ConnectedRetailerAccount, FamilyEvent, FamilyInvite, FamilyRole, FamilySpace,
   GameSession, GiftAssignment, GiftIdea, GiftingGroup, ID, InviteChannel, ReminderItem, User,
@@ -75,8 +75,10 @@ interface AppState {
   joinFamily: (code: string) => boolean;
   addMember: (m: Omit<User, 'id' | 'avatarColor'> & { avatarColor?: string }) => ID;
   updateMember: (id: ID, patch: Partial<User>) => void;
-  /** cloudSave: false when a server function saves it instead (email invites). */
-  createInvite: (channel: InviteChannel, role: FamilyRole, sentTo?: string, opts?: { cloudSave?: boolean }) => FamilyInvite;
+  /** Sample family only: makes a local invite with a made-up code. In a shared family use createInviteCloud. */
+  createInvite: (channel: InviteChannel, role: FamilyRole, sentTo?: string) => FamilyInvite;
+  /** Shared family: the server makes and saves the invite (and its code). Returns the invite, or an error message. */
+  createInviteCloud: (channel: InviteChannel, role: FamilyRole, sentTo?: string) => Promise<{ invite?: FamilyInvite; error?: string }>;
 
   addEvent: (e: Draft<FamilyEvent>) => FamilyEvent;
   updateEvent: (id: ID, patch: Partial<FamilyEvent>) => void;
@@ -144,6 +146,19 @@ export const useAppStore = create<AppState>()(
       const me = () => get().currentUserId ?? 'anonymous';
       const famId = () => get().family?.id ?? 'local';
       const isCloud = () => get().mode === 'cloud' && Boolean(get().family);
+      /** Keep this phone's reminder alerts in step with the family's reminders (only stored here, never synced). */
+      const syncAlerts = (alsoCancel: string[] = []) => {
+        syncReminderAlerts(() => ({ reminders: get().reminders, meId: get().currentUserId }), alsoCancel).then((changes) => {
+          if (!Object.keys(changes).length) return;
+          set((s) => ({
+            reminders: s.reminders.map((r) => {
+              const c = changes[r.id];
+              // skip if something else (e.g. the editor) changed the alert meanwhile
+              return c && r.notificationId === c.from ? { ...r, notificationId: c.to } : r;
+            }),
+          }));
+        });
+      };
 
       return {
         ...empty,
@@ -168,13 +183,16 @@ export const useAppStore = create<AppState>()(
           const r = await cloud.fetchSnapshot();
           set({ syncing: false });
           if (!r.ok) {
-            if (r.error === 'Signed out') set({ ...empty }); // their sign-in expired: back to the start screen
+            if (r.error === 'Signed out') { set({ ...empty }); cancelAllReminders(); } // their sign-in expired: back to the start screen
             return; // offline: keep showing what's on the phone
           }
           if (r.data) get().applySnapshot(r.data);
         },
 
-        applySnapshot: (snap) => set((s) => {
+        applySnapshot: (snap) => {
+          const stillThere = new Set(snap.reminders.map((r) => r.id));
+          const gone = get().reminders.filter((r) => r.notificationId && !stillThere.has(r.id)).map((r) => r.notificationId!);
+          set((s) => {
           // Keep what only lives on this phone: calendar/notification links and which draws you've peeked at.
           const deviceCal = Object.fromEntries(s.events.map((e) => [e.id, e.deviceCalendarEventId]));
           const notif = Object.fromEntries(s.reminders.map((r) => [r.id, r.notificationId]));
@@ -189,7 +207,9 @@ export const useAppStore = create<AppState>()(
             // carry the appearance choice over from the placeholder account to the real member
             themeByUser: placeholder && s.themeByUser[placeholder] ? { ...s.themeByUser, [snap.meId]: s.themeByUser[placeholder] } : s.themeByUser,
           };
-        }),
+          });
+          syncAlerts(gone);
+        },
 
         createFamilyCloud: async (familyName, myName) => {
           const r = await cloud.createFamily(familyName, myName);
@@ -268,6 +288,7 @@ export const useAppStore = create<AppState>()(
             cloud.cloudAuth.signOut();
             set({ ...empty }); // the family's data stays safe in Supabase; clear this phone's copy
           } else set({ currentUserId: null });
+          cancelAllReminders(); // the next person on this phone shouldn't get this account's alerts
         },
         deleteAccount: async () => {
           if (get().mode === 'cloud') {
@@ -326,14 +347,21 @@ export const useAppStore = create<AppState>()(
           set((s) => ({ users: { ...s.users, [id]: { ...s.users[id], ...patch } } }));
           if (isCloud()) save(cloud.cloudWrite.update('members', id, memberToRow(patch)));
         },
-        createInvite: (channel, role, sentTo, opts) => {
+        createInvite: (channel, role, sentTo) => {
           const invite: FamilyInvite = {
             id: makeId('inv'), familyId: famId(), code: makeInviteCode(), channel, role, sentTo,
             createdAt: nowISO(), expiresAt: new Date(Date.now() + 7 * 864e5).toISOString(), status: 'pending',
           };
           set((s) => ({ invites: [invite, ...s.invites] }));
-          if (isCloud() && opts?.cloudSave !== false) save(cloud.cloudWrite.insert('invites', inviteToRow(invite, me())));
           return invite;
+        },
+        createInviteCloud: async (channel, role, sentTo) => {
+          const fam = get().family;
+          if (!fam || !isCloud()) return { error: 'No shared family yet' };
+          const r = await cloud.createInvite(fam.id, channel, role, sentTo);
+          if (!r.ok) return { error: r.error };
+          set((s) => ({ invites: [r.data, ...s.invites.filter((i) => i.id !== r.data.id)] }));
+          return { invite: r.data };
         },
 
         addEvent: (e) => {

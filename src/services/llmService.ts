@@ -2,8 +2,11 @@ import type { AssistantAction, ChatMessage, ID } from '@/types/models';
 
 /**
  * LLM abstraction for the AI Family Assistant.
- * - RemoteProxyProvider: POSTs to EXPO_PUBLIC_AI_PROXY_URL (your backend holds the model API key).
- * - MockProvider: on-device intent matching so the assistant is useful with no key at all.
+ * - SupabaseAIProvider: calls the `ai-proxy` Supabase edge function with the person's own sign-in
+ *   (supabase/functions/ai-proxy). The function checks the session, rate-limits, and holds the model key.
+ *   Switched on with EXPO_PUBLIC_AI_ENABLED=true once the function is deployed.
+ * - MockProvider: on-device intent matching so the assistant is useful with no key at all. Also used
+ *   when the person isn't signed in to a shared family (demo mode).
  * Both stream text through `onToken`, and both can return structured `actions` that the UI
  * renders as one-tap confirmation cards (nothing is created without the user tapping).
  */
@@ -21,14 +24,6 @@ export interface LLMProvider {
   stream(history: ChatMessage[], ctx: AssistantContext, onToken: (partial: string) => void, signal?: AbortSignal): Promise<LLMReply>;
 }
 
-export const SYSTEM_PROMPT = `You are Merrily's warm, concise family assistant.
-Help with gift ideas (respect budgets and interests), gifting groups, calendar events, reminders,
-and explain app features. Keep replies under 120 words, friendly, no jargon.
-When the user wants something created, include it in "actions" (never claim it is already done):
-create_reminder{title,dueAt?}, create_event{title,start,kind}, create_gift_group{name,occasion},
-add_gift_idea{title,forMemberId?,priceMax?}, navigate{route,label}.
-Respond as JSON: {"text": string, "actions"?: Action[]}.`;
-
 // ---------- streaming helper ----------
 async function streamOut(text: string, onToken: (p: string) => void, signal?: AbortSignal) {
   const words = text.split(/(\s+)/);
@@ -42,20 +37,31 @@ async function streamOut(text: string, onToken: (p: string) => void, signal?: Ab
 }
 
 // ---------- remote ----------
-class RemoteProxyProvider implements LLMProvider {
+/** The server sets the system prompt; the app only sends the conversation and the family details. */
+class SupabaseAIProvider implements LLMProvider {
   readonly name = 'remote';
-  private url: string;
-  constructor(url: string) { this.url = url; }
+  private fallback: LLMProvider;
+  constructor(fallback: LLMProvider) { this.fallback = fallback; }
   async stream(history: ChatMessage[], ctx: AssistantContext, onToken: (p: string) => void, signal?: AbortSignal) {
-    const res = await fetch(this.url, {
-      method: 'POST', signal, headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        system: SYSTEM_PROMPT, context: ctx,
-        messages: history.filter((m) => m.role !== 'system').slice(-20).map((m) => ({ role: m.role, content: m.text })),
-      }),
+    // Loaded here, not at the top, so the mock and the logic tests never pull in the Supabase client.
+    const { supabase } = await import('./cloud/client');
+    const { data } = await supabase.auth.getSession();
+    if (!data.session) return this.fallback.stream(history, ctx, onToken, signal); // demo mode: nobody to sign in as
+    const { data: reply, error } = await supabase.functions.invoke<LLMReply>('ai-proxy', {
+      body: {
+        context: ctx,
+        messages: history.filter((m) => m.role !== 'system' && m.text.trim()).slice(-20).map((m) => ({ role: m.role, content: m.text })),
+      },
     });
-    if (!res.ok) throw new Error(`Assistant is unavailable (HTTP ${res.status})`);
-    const reply = (await res.json()) as LLMReply;
+    if (error) {
+      let msg = error.message;
+      try {
+        const body = await (error as { context?: Response }).context?.json();
+        if (body?.error) msg = body.error;
+      } catch { /* keep the generic message */ }
+      throw new Error(msg);
+    }
+    if (!reply || typeof reply.text !== 'string') throw new Error('Assistant is unavailable');
     await streamOut(reply.text, onToken, signal);
     return reply;
   }
@@ -183,6 +189,8 @@ class MockProvider implements LLMProvider {
   }
 }
 
-const proxy = process.env.EXPO_PUBLIC_AI_PROXY_URL;
-export const llm: LLMProvider = proxy ? new RemoteProxyProvider(proxy) : new MockProvider();
-export const isMockLLM = !proxy;
+// Just an on/off switch: no URL and no key in the app. The model key is a secret of the edge function.
+const enabled = process.env.EXPO_PUBLIC_AI_ENABLED === 'true';
+const mock = new MockProvider();
+export const llm: LLMProvider = enabled ? new SupabaseAIProvider(mock) : mock;
+export const isMockLLM = !enabled;

@@ -3,6 +3,7 @@ import { Nunito_300Light, Nunito_400Regular, Nunito_600SemiBold, Nunito_700Bold,
 import { useFonts } from 'expo-font';
 import { Stack, useRootNavigationState, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import * as SystemUI from 'expo-system-ui';
 import React, { useEffect, useRef, useState } from 'react';
 import { Platform, useColorScheme, View } from 'react-native';
 import Animated, { FadeOut } from 'react-native-reanimated';
@@ -34,7 +35,7 @@ function useAuthGate(layoutSettled: boolean) {
     const inDelete = segments[0] === 'delete-account'; // reachable before joining a family too
     const t = setTimeout(() => {
       if (!userId && !inAuth && !inJoin) router.replace('/(auth)/sign-in'); // a join link can sign in with its code
-      else if (userId && !hasFamily && !inJoin && !inDelete && segments[1] !== 'family-setup') router.replace('/(auth)/family-setup');
+      else if (userId && !hasFamily && !inJoin && !inDelete && (segments as string[])[1] !== 'family-setup') router.replace('/(auth)/family-setup');
       else if (userId && hasFamily && inAuth) router.replace('/(tabs)');
     }, 0);
     return () => clearTimeout(t);
@@ -51,6 +52,8 @@ export default function RootLayout() {
   const scheme = resolveScheme(pref, useColorScheme());
   applyTheme(scheme); // swap the live palette before any child renders
   useEffect(() => { initNotifications(); }, []);
+  // The window behind the app (seen during transitions and the keyboard) follows the theme too.
+  useEffect(() => { SystemUI.setBackgroundColorAsync(colors.bg).catch(() => undefined); }, [scheme]);
 
   // The Merrily intro stays up while the app loads, and for at least 1.4 seconds so it never just flickers.
   const openedAt = useRef(Date.now());
