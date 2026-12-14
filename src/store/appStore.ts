@@ -9,11 +9,12 @@ import {
   eventToRow, groupToRow, ideaToRow, memberToRow, reminderToRow, slotToRow,
 } from '@/services/cloud/mappers';
 import { applyRsvp, slotsFor } from '@/features/calendar-reminders/booking';
+import { activeMarks, clampRange, dayKey, isValidMark, MAX_ACTIVE_MARKS, pruneMarks, upsertMark } from '@/features/plan/availability';
 import { canChangeItem, canToggleReminder, isLimitedEditor, isToggleOnlyPatch, NOT_YOURS_MESSAGE } from '@/services/editRights';
 import { cancelAllReminders, syncReminderAlerts } from '@/services/notificationService';
 import { useEventAlertPrefs } from './eventAlertPrefs';
 import type {
-  ChatMessage, ConnectedRetailerAccount, EventRsvp, EventSlot, FamilyEvent, FamilyInvite, FamilyRole, FamilySpace,
+  BusyMark, ChatMessage, ConnectedRetailerAccount, EventRsvp, EventSlot, FamilyEvent, FamilyInvite, FamilyRole, FamilySpace,
   GameSession, GiftAssignment, GiftIdea, GiftingGroup, ID, InviteChannel, ReminderItem, RsvpStatus, User,
 } from '@/types/models';
 import { makeId, makeInviteCode, nowISO } from '@/utils/id';
@@ -44,6 +45,11 @@ interface AppState {
   slots: EventSlot[];
   /** Shared families: false until the database has the RSVP/slot tables (migration 0020). Always true in the sample family. */
   bookingReady: boolean;
+  /**
+   * "Mark myself busy" (issue #59): whole days each member marked busy or maybe busy. Kept on this phone only
+   * for now, so it's shown in the sample family and hidden in shared families until migration 0023 and sync exist.
+   */
+  busy: BusyMark[];
   // gifting
   groups: GiftingGroup[];
   ideas: GiftIdea[];
@@ -97,6 +103,12 @@ interface AppState {
 
   /** Your own RSVP on an event; null clears it. */
   setRsvp: (eventId: ID, status: RsvpStatus | null) => void;
+  /** Add (no id) or change one of your own busy marks. Returns the saved mark, or null if it wasn't allowed. */
+  saveBusyMark: (mark: Pick<BusyMark, 'fromDay' | 'toDay' | 'status'> & { id?: ID }) => BusyMark | null;
+  /** Remove one of your own busy marks. Returns what was removed, for Undo. */
+  removeBusyMark: (id: ID) => BusyMark | null;
+  /** Put a busy mark back exactly as it was (the Undo button). Only your own. */
+  restoreBusyMark: (mark: BusyMark) => void;
   /** Host: add sign-up slots to an event (after the event itself is saved). */
   addSlots: (eventId: ID, labels: string[]) => void;
   /** Host: rename a slot. */
@@ -137,7 +149,7 @@ interface AppState {
 }
 
 const empty = {
-  currentUserId: null, users: {}, family: null, invites: [], events: [], reminders: [], rsvps: [] as EventRsvp[], slots: [] as EventSlot[], bookingReady: true, groups: [],
+  currentUserId: null, users: {}, family: null, invites: [], events: [], reminders: [], rsvps: [] as EventRsvp[], slots: [] as EventSlot[], bookingReady: true, busy: [] as BusyMark[], groups: [],
   ideas: [], assignments: [], accounts: [], messages: [], sessions: [], mode: null as DataMode | null, isGuest: false,
 };
 
@@ -459,6 +471,33 @@ export const useAppStore = create<AppState>()(
           set((s) => ({ rsvps: applyRsvp(s.rsvps, eventId, meId, status) }));
           if (isCloud()) save(afterInsert(eventId).then(() => cloud.setMyRsvp(famId(), eventId, meId, status)));
         },
+        // Busy marks live on this phone only until PR (b) adds migration 0023 and sync, so they only work in the sample family.
+        saveBusyMark: (input) => {
+          const meId = get().currentUserId;
+          if (!meId || !markBusyEnabled(get())) return null;
+          const range = clampRange(input.fromDay, input.toDay);
+          const list = get().busy ?? [];
+          const old = input.id ? list.find((x) => x.id === input.id) : undefined;
+          if (input.id && (!old || old.memberId !== meId)) return null; // only your own marks
+          const today = dayKey(new Date());
+          if (!old && range.toDay >= today && activeMarks(list, meId, today).length >= MAX_ACTIVE_MARKS) return null;
+          const mark: BusyMark = { id: old?.id ?? makeId('busy'), memberId: meId, ...range, status: input.status };
+          if (!isValidMark(mark)) return null;
+          set({ busy: upsertMark(pruneMarks(list, today), mark) });
+          return mark;
+        },
+        removeBusyMark: (id) => {
+          const meId = get().currentUserId;
+          const list = get().busy ?? [];
+          const old = list.find((x) => x.id === id);
+          if (!old || old.memberId !== meId) return null;
+          set({ busy: list.filter((x) => x.id !== id) });
+          return old;
+        },
+        restoreBusyMark: (mark) => {
+          if (mark.memberId !== get().currentUserId || !markBusyEnabled(get()) || !isValidMark(mark)) return;
+          set((st) => ({ busy: upsertMark(st.busy ?? [], mark) }));
+        },
         addSlots: (eventId, labels) => {
           const event = get().events.find((x) => x.id === eventId);
           if (!labels.length || !mayChange(event)) return;
@@ -629,6 +668,8 @@ export const useAppStore = create<AppState>()(
 );
 
 // ---- selectors ----
+/** "Mark myself busy" is on in the sample family; shared families wait for migration 0023 (issue #59, PR b). */
+export const markBusyEnabled = (s: Pick<AppState, 'mode'>) => s.mode === 'demo';
 export const useCurrentUser = () => useAppStore((s) => (s.currentUserId ? s.users[s.currentUserId] : undefined));
 /** The signed-in person's appearance choice; 'system' follows the phone's setting. */
 export const useThemePreference = (): ThemePreference =>

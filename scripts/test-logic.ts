@@ -23,7 +23,10 @@ import { CHANNEL, CHANNEL_ID, movedContent, movedTrigger, needsMove, OLD_CHANNEL
 import { camera, CAST, DOG, dogPose, pose, RELAXED_ARM, STRIDE, SWAY, TIMING, WAVE_FORE, WAVE_UPPER } from '../src/features/auth/familySnap/timing.ts';
 import { birthdayLabel, birthdaysSoon, nextSevenDays, stripMembers } from '../src/features/home/homeStrip.ts';
 import { boxesFit, formatWait, isRateLimit, otpLength, shouldAutoSubmit } from '../src/features/auth/otp.ts';
-import { availabilityGrid, everyoneFree, statusFor, touchesDay, visibleMemberIds, weekDays } from '../src/features/plan/availability.ts';
+import {
+  activeMarks, addDays, availabilityGrid, clampRange, coversDay, dayKey, daysBetween, everyoneFree, isValidMark, keyToDate, markOn, MAX_MARK_SPAN, pruneMarks,
+  statusFor, touchesDay, upsertMark, visibleMemberIds, weekDays,
+} from '../src/features/plan/availability.ts';
 
 import {
   applyQuietHours, DEFAULT_EVENT_ALERT_PREFS, diffEventAlerts, EVENT_ALERT_KIND, leadSkippedByQuietHours, leadTime, planEventAlerts, staleLeads,
@@ -576,6 +579,79 @@ test('who’s free: going/assigned busy, maybe, can’t go is free, all-day cove
 test('who’s free: kids and guests see only their own row', () => {
   assert.deepEqual(visibleMemberIds(['a', 'kid', 'b'], 'kid', true), ['kid']);
   assert.deepEqual(visibleMemberIds(['a', 'kid', 'b'], 'a', false), ['a', 'kid', 'b']);
+});
+
+// ---- Plan: "Mark myself busy" (issue #59) ----
+test('mark busy: marks fill the grid, worst of events and marks wins, Can’t go doesn’t cancel a mark', () => {
+  const days = weekDays(new Date(2026, 11, 14, 15)); // Mon Dec 14 .. Sun Dec 20
+  const mk = (id: string, memberId: string, fromDay: string, toDay: string, status: 'busy' | 'maybe' = 'busy') => ({ id, memberId, fromDay, toDay, status });
+  const ev = (id: string, d: number, extra = {}) => ({ id, familyId: 'f', title: id, kind: 'event' as const, start: new Date(2026, 11, d, 18).toISOString(), allDay: false, assignedMemberIds: [] as string[], createdBy: 'x', ...extra });
+  // a mark with no events
+  assert.deepEqual(availabilityGrid([], [], ['a'], days, [mk('1', 'a', '2026-12-17', '2026-12-18')]).a, ['free', 'free', 'free', 'busy', 'busy', 'free', 'free']);
+  // a one-day range
+  assert.deepEqual(availabilityGrid([], [], ['a'], days, [mk('1', 'a', '2026-12-19', '2026-12-19', 'maybe')]).a, ['free', 'free', 'free', 'free', 'free', 'maybe', 'free']);
+  // only that person's row changes
+  assert.deepEqual(availabilityGrid([], [], ['a', 'b'], days, [mk('1', 'a', '2026-12-14', '2026-12-14')]).b, Array(7).fill('free'));
+  // a mark and an event on the same day: still busy
+  assert.equal(availabilityGrid([ev('e', 15, { assignedMemberIds: ['a'] })], [], ['a'], days, [mk('1', 'a', '2026-12-15', '2026-12-15')]).a[1], 'busy');
+  // ~ mark with a ✕ event, and ✕ mark with a ~ event: ✕ wins both ways
+  assert.equal(availabilityGrid([ev('e', 15, { assignedMemberIds: ['a'] })], [], ['a'], days, [mk('1', 'a', '2026-12-15', '2026-12-15', 'maybe')]).a[1], 'busy');
+  const maybeRsvp = [{ eventId: 'e', memberId: 'a', status: 'maybe' as const }];
+  assert.equal(availabilityGrid([ev('e', 15)], maybeRsvp, ['a'], days, [mk('1', 'a', '2026-12-15', '2026-12-15')]).a[1], 'busy');
+  assert.equal(availabilityGrid([ev('e', 15)], maybeRsvp, ['a'], days, [mk('1', 'a', '2026-12-15', '2026-12-15', 'maybe')]).a[1], 'maybe');
+  // "Can't go" on an event the same day doesn't cancel the mark
+  const cantGo = [{ eventId: 'e', memberId: 'a', status: 'no' as const }];
+  assert.equal(availabilityGrid([ev('e', 16, { assignedMemberIds: ['a'] })], cantGo, ['a'], days, [mk('1', 'a', '2026-12-16', '2026-12-16', 'maybe')]).a[2], 'maybe');
+  assert.equal(availabilityGrid([ev('e', 16, { assignedMemberIds: ['a'] })], cantGo, ['a'], days).a[2], 'free');
+  // overlapping marks: allowed, worst wins, nothing merged
+  const overlap = [mk('1', 'a', '2026-12-14', '2026-12-16', 'maybe'), mk('2', 'a', '2026-12-16', '2026-12-17')];
+  assert.deepEqual(availabilityGrid([], [], ['a'], days, overlap).a.slice(0, 5), ['maybe', 'maybe', 'busy', 'busy', 'free']);
+  // a range spanning a month end
+  const nye = weekDays(new Date(2026, 11, 29)); // Tue Dec 29 .. Mon Jan 4
+  assert.deepEqual(availabilityGrid([], [], ['a'], nye, [mk('1', 'a', '2026-12-31', '2027-01-02')]).a, ['free', 'free', 'busy', 'busy', 'busy', 'free', 'free']);
+  // without marks, older callers get the same grid as before
+  assert.deepEqual(availabilityGrid([ev('e', 15, { assignedMemberIds: ['a'] })], [], ['a'], days), availabilityGrid([ev('e', 15, { assignedMemberIds: ['a'] })], [], ['a'], days, []));
+});
+
+test('mark busy: ✕ and ~ days drop out of "Everyone’s free"', () => {
+  const days = weekDays(new Date(2026, 11, 14));
+  const g = availabilityGrid([], [], ['a', 'b'], days, [
+    { id: '1', memberId: 'a', fromDay: '2026-12-17', toDay: '2026-12-18', status: 'busy' as const },
+    { id: '2', memberId: 'b', fromDay: '2026-12-19', toDay: '2026-12-19', status: 'maybe' as const },
+  ]);
+  assert.deepEqual(everyoneFree(g), [0, 1, 2, 6]);
+});
+
+test('mark busy: local YYYY-MM-DD days, ranges, limits and list helpers', () => {
+  assert.equal(dayKey(new Date(2026, 0, 5, 23, 59)), '2026-01-05'); // local getters, never UTC
+  assert.equal(dayKey(new Date(2026, 11, 31, 0, 0)), '2026-12-31');
+  assert.equal(keyToDate('2027-03-14').getDate(), 14);
+  assert.equal(addDays('2026-12-31', 1), '2027-01-01');
+  assert.equal(addDays('2027-03-13', 1), '2027-03-14'); // across US daylight saving
+  assert.equal(addDays('2027-03-01', -1), '2027-02-28');
+  assert.equal(daysBetween('2026-12-30', '2027-01-02'), 3);
+  assert.equal(daysBetween('2027-03-13', '2027-03-15'), 2);
+  assert.equal(coversDay({ fromDay: '2026-12-17', toDay: '2026-12-18' }, '2026-12-18'), true);
+  assert.equal(coversDay({ fromDay: '2026-12-17', toDay: '2026-12-18' }, '2026-12-19'), false);
+  assert.deepEqual(clampRange('2026-12-18', '2026-12-17'), { fromDay: '2026-12-17', toDay: '2026-12-18' });
+  assert.deepEqual(clampRange('2026-12-01', '2027-06-01'), { fromDay: '2026-12-01', toDay: addDays('2026-12-01', MAX_MARK_SPAN) });
+  assert.equal(isValidMark({ fromDay: '2026-12-01', toDay: addDays('2026-12-01', MAX_MARK_SPAN), status: 'busy' }), true);
+  assert.equal(isValidMark({ fromDay: '2026-12-01', toDay: addDays('2026-12-01', MAX_MARK_SPAN + 1), status: 'busy' }), false);
+  assert.equal(isValidMark({ fromDay: '2026-12-02', toDay: '2026-12-01', status: 'busy' }), false);
+  assert.equal(isValidMark({ fromDay: '2026-12-1', toDay: '2026-12-01', status: 'busy' }), false);
+  const a = { id: '1', memberId: 'a', fromDay: '2026-12-14', toDay: '2026-12-16', status: 'maybe' as const };
+  const b = { id: '2', memberId: 'a', fromDay: '2026-12-16', toDay: '2026-12-16', status: 'busy' as const };
+  const c = { id: '3', memberId: 'b', fromDay: '2026-12-01', toDay: '2026-12-02', status: 'busy' as const };
+  assert.equal(markOn([a, b, c], 'a', '2026-12-16')?.id, '2'); // newest covering mark is the one a tap edits
+  assert.equal(markOn([a, b, c], 'a', '2026-12-15')?.id, '1');
+  assert.equal(markOn([a, b, c], 'b', '2026-12-16'), undefined); // never someone else's
+  assert.equal(markOn([a, b, c], undefined, '2026-12-16'), undefined);
+  assert.deepEqual(upsertMark([a, b], { ...a, status: 'busy' }).map((x) => x.id + x.status), ['1busy', '2busy']); // replaced in place
+  assert.deepEqual(upsertMark([a], b).map((x) => x.id), ['1', '2']);
+  assert.deepEqual(activeMarks([a, b, c], 'a', '2026-12-16').map((x) => x.id), ['1', '2']); // past marks don't count toward the cap
+  assert.deepEqual(activeMarks([a, b, c], 'a', '2026-12-17'), []);
+  assert.deepEqual(pruneMarks([a, b, c], '2026-12-10').map((x) => x.id), ['1', '2']); // ended more than 7 days ago: dropped
+  assert.deepEqual(pruneMarks([a, b, c], '2026-12-09').map((x) => x.id), ['1', '2', '3']);
 });
 
 // ---- event alerts (reminders before events) ----

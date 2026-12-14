@@ -7,8 +7,12 @@
  * - an event that day they answered Maybe: maybe;
  * - Can't go counts as free. All-day events make the whole day busy. Gift deadlines never count.
  * Only free / busy / maybe is ever shown, never event titles.
+ *
+ * "Mark myself busy" (issue #59, agreed with Claude): a member's own marks count too. Per day the worst of
+ * events and marks wins (✕ over ~ over ✓), so a ✕ or ~ day drops out of "Everyone's free". Overlapping marks
+ * are allowed and never merged. A "Can't go" answer doesn't cancel a mark on the same day.
  */
-import type { EventRsvp, FamilyEvent } from '../../types/models';
+import type { BusyMark, BusyStatus, EventRsvp, FamilyEvent } from '../../types/models';
 
 export type Avail = 'free' | 'maybe' | 'busy';
 export const AVAIL_MARK: Record<Avail, string> = { free: '✓', maybe: '~', busy: '✕' };
@@ -48,16 +52,77 @@ export function statusFor(e: Pick<FamilyEvent, 'id' | 'assignedMemberIds'>, memb
 
 const rank: Record<Avail, number> = { free: 0, maybe: 1, busy: 2 };
 
-/** The grid: for each person, one status per day. */
-export function availabilityGrid(events: FamilyEvent[], rsvps: EventRsvp[], memberIds: string[], days: Date[]): Record<string, Avail[]> {
+/** The grid: for each person, one status per day. Busy marks (issue #59) are optional so older callers don't change. */
+export function availabilityGrid(events: FamilyEvent[], rsvps: EventRsvp[], memberIds: string[], days: Date[], marks: BusyMark[] = []): Record<string, Avail[]> {
   const counted = events.filter((e) => e.kind !== 'gift-deadline');
+  const worse = (acc: Avail, s: Avail) => (rank[s] > rank[acc] ? s : acc);
   const out: Record<string, Avail[]> = {};
   for (const m of memberIds) {
-    out[m] = days.map((d) => counted.filter((e) => touchesDay(e, d))
-      .reduce<Avail>((acc, e) => { const s = statusFor(e, m, rsvps); return rank[s] > rank[acc] ? s : acc; }, 'free'));
+    const mine = marks.filter((x) => x.memberId === m);
+    out[m] = days.map((d) => {
+      const fromEvents = counted.filter((e) => touchesDay(e, d)).reduce<Avail>((acc, e) => worse(acc, statusFor(e, m, rsvps)), 'free');
+      const key = dayKey(d);
+      return mine.filter((x) => coversDay(x, key)).reduce<Avail>((acc, x) => worse(acc, x.status), fromEvents);
+    });
   }
   return out;
 }
+
+// ---- "Mark myself busy" (issue #59) ----
+
+/** Longest mark: to minus from is at most 60 days (the same check the database will have in migration 0023). */
+export const MAX_MARK_SPAN = 60;
+/** Most marks one person can have that haven't ended yet. */
+export const MAX_ACTIVE_MARKS = 100;
+/** Marks that ended more than this many days ago are dropped from the phone. */
+export const KEEP_PAST_DAYS = 7;
+
+const pad = (n: number) => String(n).padStart(2, '0');
+/** A local calendar day as "YYYY-MM-DD", built from local getters (never toISOString, which is UTC). */
+export const dayKey = (d: Date) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+/** "YYYY-MM-DD" back to a local Date at midnight. */
+export const keyToDate = (key: string) => { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d); };
+/** Move a day key by n calendar days (safe across month ends and daylight saving). */
+export const addDays = (key: string, n: number) => { const d = keyToDate(key); return dayKey(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)); };
+/** Whole calendar days from a to b (b later is positive). */
+export const daysBetween = (a: string, b: string) => Math.round((keyToDate(b).getTime() - keyToDate(a).getTime()) / 864e5);
+/** Does this mark cover this day? Same-length "YYYY-MM-DD" strings compare in date order. */
+export const coversDay = (m: Pick<BusyMark, 'fromDay' | 'toDay'>, key: string) => m.fromDay <= key && key <= m.toDay;
+
+/** Put a range in order and keep it within MAX_MARK_SPAN (the end moves, the start stays). */
+export function clampRange(fromDay: string, toDay: string): { fromDay: string; toDay: string } {
+  const [f, t] = fromDay <= toDay ? [fromDay, toDay] : [toDay, fromDay];
+  return { fromDay: f, toDay: daysBetween(f, t) > MAX_MARK_SPAN ? addDays(f, MAX_MARK_SPAN) : t };
+}
+
+/** The newest of this person's marks that covers the day (what tapping that day edits). */
+export const markOn = (marks: BusyMark[], memberId: string | undefined, key: string): BusyMark | undefined =>
+  memberId ? [...marks].reverse().find((x) => x.memberId === memberId && coversDay(x, key)) : undefined;
+
+/** Marks of one person that haven't ended yet (the ones that count toward MAX_ACTIVE_MARKS). */
+export const activeMarks = (marks: BusyMark[], memberId: string, todayKey: string) =>
+  marks.filter((x) => x.memberId === memberId && x.toDay >= todayKey);
+
+/** Drop marks that ended more than KEEP_PAST_DAYS ago. */
+export const pruneMarks = (marks: BusyMark[], todayKey: string) => marks.filter((x) => x.toDay >= addDays(todayKey, -KEEP_PAST_DAYS));
+
+/** Add or replace a mark by id (replacing keeps its place, so Undo puts it back where it was). */
+export function upsertMark(marks: BusyMark[], mark: BusyMark): BusyMark[] {
+  return marks.some((x) => x.id === mark.id) ? marks.map((x) => (x.id === mark.id ? mark : x)) : [...marks, mark];
+}
+
+/** Is this a valid mark to save? */
+export const isValidMark = (m: Pick<BusyMark, 'fromDay' | 'toDay' | 'status'>) =>
+  /^\d{4}-\d{2}-\d{2}$/.test(m.fromDay) && /^\d{4}-\d{2}-\d{2}$/.test(m.toDay) && m.fromDay <= m.toDay
+  && daysBetween(m.fromDay, m.toDay) <= MAX_MARK_SPAN && (m.status === 'busy' || m.status === 'maybe');
+
+/** "Thu, Dec 17" or "Thu, Dec 17 – Fri, Dec 18". */
+export const rangeText = (m: Pick<BusyMark, 'fromDay' | 'toDay'>) => {
+  const f = (k: string) => keyToDate(k).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+  return m.fromDay === m.toDay ? f(m.fromDay) : f(m.fromDay) + ' – ' + f(m.toDay);
+};
+
+export type { BusyStatus };
 
 /** Days (by index) when every row shown is free. Needs at least two people to be worth calling out. */
 export function everyoneFree(grid: Record<string, Avail[]>, dayCount = 7): number[] {
