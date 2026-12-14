@@ -694,6 +694,10 @@ test('notification channel: new silent channel, and alerts on the old channel mo
   assert.deepEqual(movedTrigger({ type: 'date', repeats: false, value: at, channelId: OLD_CHANNEL_ID }), { type: 'date', date: at, channelId: CHANNEL_ID });
   assert.deepEqual(movedTrigger({ type: 'weekly', weekday: 2, hour: 9, minute: 30, channelId: OLD_CHANNEL_ID }), { type: 'weekly', weekday: 2, hour: 9, minute: 30, channelId: CHANNEL_ID });
   assert.equal(movedTrigger({ type: 'push' }), null);
+  assert.equal(movedTrigger({ type: 'timeInterval', seconds: 60 }), null);
+  assert.deepEqual(movedTrigger({ type: 'monthly', day: 3, hour: 8, minute: 0, channelId: OLD_CHANNEL_ID }), { type: 'monthly', day: 3, hour: 8, minute: 0, channelId: CHANNEL_ID });
+  assert.deepEqual(movedTrigger({ type: 'yearly', month: 12, day: 25, hour: 9, minute: 0, channelId: OLD_CHANNEL_ID }), { type: 'yearly', month: 12, day: 25, hour: 9, minute: 0, channelId: CHANNEL_ID });
+  assert.equal(movedContent({ title: 'x', sound: 'chime.wav' }).sound, 'chime.wav');
   assert.deepEqual(movedContent({ title: 'Merrily reminder', body: 'Call Grandpa Joe', sound: 'default', data: { kind: 'reminder' } }),
     { title: 'Merrily reminder', body: 'Call Grandpa Joe', sound: true, data: { kind: 'reminder' } });
   assert.equal(movedContent({ title: 'x', sound: null }).sound, false);

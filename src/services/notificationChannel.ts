@@ -33,7 +33,7 @@ export const needsMove = (trigger: unknown): boolean => {
 /**
  * A scheduled alert's stored trigger, turned back into the input scheduleNotificationAsync expects, on the new channel.
  * Stored date triggers carry the time as "value" (ms); the input wants "date". Returns null for trigger types
- * this app never schedules, so the caller leaves those alerts alone.
+ * this app never schedules (timeInterval would restart its countdown, and push isn't ours), so the caller leaves those alone.
  */
 export function movedTrigger(trigger: unknown, channelId = CHANNEL_ID): Record<string, unknown> | null {
   const t = trigger as AnyTrigger;
@@ -46,10 +46,8 @@ export function movedTrigger(trigger: unknown, channelId = CHANNEL_ID): Record<s
     case 'daily':
     case 'weekly':
     case 'monthly':
-    case 'yearly':
-    case 'timeInterval': {
-      const { ...rest } = t as Record<string, unknown>;
-      return { ...rest, channelId };
+    case 'yearly': {
+      return { ...(t as Record<string, unknown>), channelId };
     }
     default:
       return null;
@@ -63,7 +61,8 @@ export function movedContent(content: StoredContent): Record<string, unknown> {
   const out: Record<string, unknown> = {
     title: content.title ?? undefined,
     body: content.body ?? undefined,
-    sound: content.sound === 'default' || content.sound === true,
+    // stored 'default' means the default sound (true); a custom sound name is kept as it is
+    sound: typeof content.sound === 'string' && content.sound !== 'default' ? content.sound : content.sound === 'default' || content.sound === true,
     data: content.data ?? undefined,
   };
   if (content.subtitle) out.subtitle = content.subtitle;

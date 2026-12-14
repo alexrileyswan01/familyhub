@@ -18,11 +18,16 @@ import { CHANNEL, CHANNEL_ID, movedContent, movedTrigger, needsMove, OLD_CHANNEL
 
 export type ScheduleResult = { ok: true; id: string } | { ok: false; reason: 'denied' | 'unsupported' | 'past' | 'error' };
 
-let initialized = false;
+// One shared run: every caller (app start, reminder, event and swap scheduling) waits for the channel and the move to finish.
+let initPromise: Promise<void> | null = null;
 
-export async function initNotifications() {
-  if (initialized || Platform.OS === 'web') return;
-  initialized = true;
+export function initNotifications(): Promise<void> {
+  if (Platform.OS === 'web') return Promise.resolve();
+  if (!initPromise) initPromise = setUpNotifications();
+  return initPromise;
+}
+
+async function setUpNotifications() {
   Notifications.setNotificationHandler({
     handleNotification: async () => ({
       shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false,
@@ -43,16 +48,19 @@ export async function initNotifications() {
 
 /**
  * Alerts scheduled by older versions point at the old vibrating channel. Re-schedule each one, unchanged and with the
- * same id, on the new channel, then delete the old channel. Runs on every start but only touches alerts still on
+ * same id, on the new channel, then delete the old channel. Runs once per app start (callers share one run, and it runs again later only if a move failed) and only touches alerts still on
  * the old channel, so after the first run it's a no-op.
  */
 async function moveAlertsOffOldChannel() {
+  let failed = false;
   try {
     const scheduled = await Notifications.getAllScheduledNotificationsAsync();
     for (const n of scheduled) {
       if (!needsMove(n.trigger)) continue;
       const trigger = movedTrigger(n.trigger);
       if (!trigger) continue;
+      // A one-off alert whose time has passed can't be scheduled again; it was overdue anyway.
+      if (trigger.type === 'date' && typeof trigger.date === 'number' && trigger.date <= Date.now()) continue;
       try {
         await Notifications.scheduleNotificationAsync({
           identifier: n.identifier,
@@ -60,14 +68,18 @@ async function moveAlertsOffOldChannel() {
           trigger: trigger as Notifications.NotificationTriggerInput,
         });
       } catch (e) {
+        failed = true;
         console.warn('[notifications] could not move an alert to the new channel', e);
       }
     }
+    // Keep the old channel if any move failed, so those alerts still fire; the next start tries again.
+    if (failed) { initPromise = null; return; }
     const channels = await Notifications.getNotificationChannelsAsync().catch(() => null);
     if (!channels || channels.some((c) => c.id === OLD_CHANNEL_ID)) {
       await Notifications.deleteNotificationChannelAsync(OLD_CHANNEL_ID).catch(() => undefined);
     }
   } catch (e) {
+    initPromise = null; // try again on the next call
     console.warn('[notifications] channel move failed', e);
   }
 }
