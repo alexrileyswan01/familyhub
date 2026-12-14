@@ -27,7 +27,13 @@ export function touchesDay(e: Pick<FamilyEvent, 'start' | 'end' | 'allDay'>, day
   const s = new Date(e.start);
   const start = e.allDay ? new Date(s.getFullYear(), s.getMonth(), s.getDate()).getTime() : s.getTime();
   let end = e.end ? new Date(e.end).getTime() : start + (e.allDay ? 864e5 : 1);
-  if (e.allDay && e.end) { const x = new Date(e.end); end = new Date(x.getFullYear(), x.getMonth(), x.getDate() + 1).getTime(); }
+  if (e.allDay && e.end) {
+    // All-day end rule: an end exactly at local midnight is exclusive (device-calendar style, so a trip
+    // ending "Dec 18 00:00" covers up to Dec 17). Any other end time counts its whole day (inclusive).
+    const x = new Date(e.end);
+    const midnight = x.getHours() === 0 && x.getMinutes() === 0 && x.getSeconds() === 0 && x.getMilliseconds() === 0;
+    end = midnight && x.getTime() > start ? x.getTime() : new Date(x.getFullYear(), x.getMonth(), x.getDate() + 1).getTime();
+  }
   return start < dayEnd && end > dayStart;
 }
 

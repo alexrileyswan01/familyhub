@@ -468,7 +468,7 @@ test('who’s free: going/assigned busy, maybe, can’t go is free, all-day cove
   assert.equal(days[0].getTime(), new Date(2026, 11, 14).getTime());
   const ev = (id: string, d: number, extra = {}) => ({ id, familyId: 'f', title: 'secret ' + id, kind: 'event' as const, start: new Date(2026, 11, d, 18).toISOString(), allDay: false, assignedMemberIds: [] as string[], createdBy: 'x', ...extra });
   const events = [
-    ev('dinner', 14, { assignedMemberIds: ['a', 'b'] }), ev('game', 15), ev('trip', 16, { allDay: true, start: new Date(2026, 11, 16).toISOString(), end: new Date(2026, 11, 17).toISOString(), assignedMemberIds: ['c'] }),
+    ev('dinner', 14, { assignedMemberIds: ['a', 'b'] }), ev('game', 15), ev('trip', 16, { allDay: true, start: new Date(2026, 11, 16).toISOString(), end: new Date(2026, 11, 18).toISOString(), assignedMemberIds: ['c'] }),
     ev('swap', 18, { kind: 'gift-deadline' as const, assignedMemberIds: ['a', 'b', 'c'] }),
   ];
   const rsvps = [{ eventId: 'dinner', memberId: 'b', status: 'no' as const }, { eventId: 'game', memberId: 'c', status: 'maybe' as const }, { eventId: 'game', memberId: 'a', status: 'going' as const }];
@@ -482,6 +482,13 @@ test('who’s free: going/assigned busy, maybe, can’t go is free, all-day cove
   assert.deepEqual(everyoneFree({ a: g.a }), []); // one person: nothing to call out
   assert.equal(JSON.stringify(g).includes('secret'), false); // titles never reach the grid
   assert.equal(touchesDay(events[0], days[1]), false);
+  // all-day end at local midnight is exclusive; any other end time includes its day
+  const allDay = (end: Date) => ({ start: new Date(2026, 11, 16).toISOString(), end: end.toISOString(), allDay: true });
+  assert.equal(touchesDay(allDay(new Date(2026, 11, 17)), days[3]), false);
+  assert.equal(touchesDay(allDay(new Date(2026, 11, 17, 12)), days[3]), true);
+  assert.equal(touchesDay(allDay(new Date(2026, 11, 16)), days[2]), true); // end == start still covers the day
+  // before migration 0020 there are no RSVPs: assigned members only, nothing throws
+  assert.deepEqual(availabilityGrid(events, [], ['b'], days).b.slice(0, 2), ['busy', 'free']);
 });
 
 test('who’s free: kids and guests see only their own row', () => {

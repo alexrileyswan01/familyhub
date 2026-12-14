@@ -5,10 +5,11 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import { Avatar, Button, Glass, Segmented } from '@/components/ui';
 import { isLimitedEditor } from '@/services/editRights';
 import { useAppStore, useFamilyMembers } from '@/store/appStore';
+import { merrily } from '@/components/MerrilyLogo';
 import { colors, fonts, radius, scheme, spacing, type } from '@/theme';
 import { AVAIL_LABEL, AVAIL_MARK, availabilityGrid, everyoneFree, visibleMemberIds, weekDays, type Avail } from './availability';
 
-const tint = (a: Avail) => ({ free: colors.sage, maybe: '#E0A526', busy: colors.primary }[a]);
+const tint = (a: Avail) => ({ free: colors.sage, maybe: merrily.honey, busy: colors.primary }[a]);
 
 /**
  * Plan → Who's free?: a calm 7-day grid with one row per person (✓ free, ~ maybe, ✕ busy, so colour is never
@@ -18,7 +19,7 @@ const tint = (a: Avail) => ({ free: colors.sage, maybe: '#E0A526', busy: colors.
 export function WhosFreeView({ onPlanDay }: { onPlanDay: (day: Date) => void }) {
   const members = useFamilyMembers();
   const events = useAppStore((s) => s.events);
-  const rsvps = useAppStore((s) => s.rsvps);
+  const rsvps = useAppStore((s) => s.rsvps) ?? []; // no RSVPs before 0020: assigned members only
   const meId = useAppStore((s) => s.currentUserId ?? undefined);
   const limited = useAppStore((s) => isLimitedEditor(s.currentUserId ? s.users[s.currentUserId] : undefined, s.isGuest, s.mode));
   const [week, setWeek] = useState<'this' | 'next'>('this');
@@ -41,7 +42,7 @@ export function WhosFreeView({ onPlanDay }: { onPlanDay: (day: Date) => void }) 
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginBottom: 6 }}>
             <View style={{ width: 76 }} />
             {days.map((d, i) => (
-              <View key={i} style={{ flex: 1, alignItems: 'center' }} accessibilityElementsHidden>
+              <View key={i} style={{ flex: 1, alignItems: 'center' }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
                 <Text style={{ fontFamily: fonts.body, fontSize: 11, color: colors.textMuted }}>{dayName(d).slice(0, 3)}</Text>
                 <Text style={{ fontFamily: fonts.bodyBold, fontSize: 14, color: free.includes(i) ? colors.sage : colors.text }}>{d.getDate()}</Text>
               </View>
@@ -73,7 +74,7 @@ export function WhosFreeView({ onPlanDay }: { onPlanDay: (day: Date) => void }) 
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: spacing.sm }}>
               <Ionicons name="sunny-outline" size={18} color={colors.text} />
               <Text style={{ flex: 1, fontFamily: fonts.bodyBold, fontSize: 15, color: colors.text }}>
-                Everyone’s free {free.map((i) => dayName(days[i]) + ' ' + days[i].getDate()).slice(0, 3).join(', ')}
+                Everyone’s free {free.map((i) => dayName(days[i]) + ' ' + days[i].getDate()).slice(0, 3).join(', ')}{free.length > 3 ? ' +' + (free.length - 3) + ' more' : ''}
               </Text>
             </View>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
@@ -87,7 +88,7 @@ export function WhosFreeView({ onPlanDay }: { onPlanDay: (day: Date) => void }) 
           </Glass>
         )}
         {free.length === 0 && rows.length > 1 && (
-          <Text style={[type.small, { marginTop: spacing.md, textAlign: 'center' }]}>No day this week where everyone’s free.</Text>
+          <Text style={[type.small, { marginTop: spacing.md, textAlign: 'center' }]}>No day in these 7 days where everyone’s free.</Text>
         )}
       </Animated.View>
     </View>
