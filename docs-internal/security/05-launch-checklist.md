@@ -98,7 +98,7 @@
 ## I. Updates and operations
 | | Check | Evidence |
 |:-:|---|---|
-| ☑ | 33 logic tests pass (`npm run test:logic`) | run 2026-12-13 |
+| ☑ | 40 logic tests pass (`npm run test:logic`; 33 before #29 added its booking tests) | run 2026-12-13 after merging main de071af |
 | ☑ | `npm run typecheck` clean | run 2026-12-13 |
 | ☐ | SQL tests (`supabase/tests/*.sql`) re-run on a scratch Postgres | not re-run in this audit (no Postgres server on the build computer) |
 | ☐ | **Launch blocker:** automatic CI for typecheck + tests on every PR | G-10 |
