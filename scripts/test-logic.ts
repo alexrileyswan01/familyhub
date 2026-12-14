@@ -19,6 +19,7 @@ import {
 import { rsvpFromRow, rsvpToRow, slotFromRow, slotToRow } from '../src/services/cloud/mappers.ts';
 import { applyVote, buildSamplePoll, canManagePoll, isTie, isVotingOpen, leadingOptions, needsConfirm, nextVote, pollProblem, pollsNeedingMyVote, rankOptions, suggestedOption, tallyOption, waitingOn, yesVoters } from '../src/features/plan/pollLogic.ts';
 
+import { camera, CAST, DOG, dogPose, pose, RELAXED_ARM, STRIDE, SWAY, TIMING, WAVE_FORE, WAVE_UPPER } from '../src/features/auth/familySnap/timing.ts';
 import { birthdayLabel, birthdaysSoon, nextSevenDays, stripMembers } from '../src/features/home/homeStrip.ts';
 import { boxesFit, formatWait, isRateLimit, otpLength, shouldAutoSubmit } from '../src/features/auth/otp.ts';
 import { availabilityGrid, everyoneFree, statusFor, touchesDay, visibleMemberIds, weekDays } from '../src/features/plan/availability.ts';
@@ -682,6 +683,74 @@ test('needs answer: slot nudge only for Going or unanswered, one claimable slot'
   assert.equal(slotNudge(slots, 'e', 'me', 'no'), undefined);
   assert.equal(slotNudge([...slots, { id: '3', eventId: 'e', label: 'Ice', position: 2, claimedById: 'me' }], 'e', 'me', 'going'), undefined); // already on one
   assert.equal(slotNudge(slots, 'e', undefined, undefined), undefined);
+});
+
+test('family snap: the family runs in from both sides in two waves, gathers in the huddle, a few wave, and everyone smiles', () => {
+  const wavers = CAST.filter((c) => c.wave);
+  assert.ok(wavers.length >= 2 && wavers.length <= 4, 'a few people wave');
+  for (const c of CAST) {
+    const end = pose(1, c);
+    assert.ok(end.dx === 0 && end.dy === 0, c.id + ' ends in place'); assert.equal(end.opacity, 1);
+    assert.ok(end.lean === 0, c.id + ' stands upright for the photo');
+    assert.ok(Math.abs(end.legL) < 1e-9 && Math.abs(end.legR) < 1e-9, c.id + ' stands still at the end');
+    assert.equal(end.smile, 1, c.id + ' smiles for the picture');
+    assert.equal(pose(TIMING.shutterClose[0], c).smile, 1, c.id + ' is smiling when the shutter closes');
+    // no arms around shoulders: arms only go up for a wave, and only on the waving side
+    if (c.wave === 'L') { assert.equal(end.armL, WAVE_UPPER); assert.equal(end.armR, RELAXED_ARM); assert.ok(end.foreL > 90, 'bent elbow'); assert.equal(end.foreR, 0); }
+    else if (c.wave === 'R') { assert.equal(end.armR, WAVE_UPPER); assert.equal(end.armL, RELAXED_ARM); assert.ok(end.foreR > 90, 'bent elbow'); assert.equal(end.foreL, 0); }
+    else { assert.equal(end.armL, RELAXED_ARM); assert.equal(end.armR, RELAXED_ARM); assert.equal(end.foreL, 0); assert.equal(end.foreR, 0); }
+    assert.ok(end.armL < 90 && end.armR < 90, c.id + ' never puts an arm across a neighbour\'s shoulders');
+    let last = Infinity;
+    for (let i = 0; i <= 400; i++) {
+      const p = pose(i / 400, c);
+      const d = Math.abs(p.dx);
+      assert.ok(d <= last + 1e-9, c.id + ' never moves back out (no overshoot or bounce)');
+      last = d;
+      if (!c.wave) assert.ok(p.armL <= 45 && p.armR <= 45, c.id + ' keeps their arms down apart from the run swing');
+    }
+    if (c.win) {
+      const arrived = pose(c.win[1], c);
+      assert.ok(Math.abs(arrived.legL) < 1e-9 && Math.abs(arrived.legR) < 1e-9 && arrived.dx === 0, c.id + ' legs are still the moment they arrive');
+      assert.ok(c.win[1] <= TIMING.smile[1], c.id + ' has arrived by the time everyone smiles');
+      // each runner comes in from a side
+      assert.ok(c.from < 0 || c.from > 300, c.id + ' starts off-screen');
+    }
+  }
+  // two waves from both sides: the first wave (kids, cousins, dog) arrives before the second (grandparents, aunt, uncle)
+  const first = ['kid1', 'kid2', 'cousin1', 'cousin2'].map((id) => CAST.find((c) => c.id === id)!);
+  const second = ['grandpa', 'grandma', 'uncle', 'aunt'].map((id) => CAST.find((c) => c.id === id)!);
+  for (const f of first) for (const g of second) assert.ok(f.win![1] < g.win![1], f.id + ' arrives before ' + g.id);
+  for (const wave of [first, second]) { assert.ok(wave.some((c) => c.from < 0) && wave.some((c) => c.from > 300), 'each wave comes from both sides'); }
+  assert.ok(TIMING.dog[1] <= first[0].win![1] + 0.001, 'the dog arrives with the first wave');
+  // the wave: two gentle sways that start and end still, finished before the shutter
+  const w = CAST.find((c) => c.wave === 'L')!;
+  const fores = Array.from({ length: 100 }, (_, i) => pose(TIMING.sway[0] + (i / 99) * (TIMING.sway[1] - TIMING.sway[0]), w).foreL);
+  assert.ok(Math.abs(fores[0] - WAVE_FORE) < 1e-6 && Math.abs(fores[99] - WAVE_FORE) < 1e-6, 'the sway starts and ends still');
+  assert.ok(Math.max(...fores) - WAVE_FORE > 3 && WAVE_FORE - Math.min(...fores) > 3, 'the hand sways both ways');
+  assert.ok(Math.max(...fores) - WAVE_FORE <= SWAY.deg + 1e-6, 'the sway stays small');
+  assert.ok(TIMING.sway[1] <= TIMING.shutterClose[0], 'the wave is done before the shutter');
+  assert.ok(TIMING.smile[1] < TIMING.shutterClose[0], 'everyone smiles for a beat before the shutter');
+  assert.ok(TIMING.shutterClose[0] - TIMING.smile[1] >= 0.1, 'the full smile is held for a beat');
+  // extended family: aunt, uncle and two cousins alongside the grandparents, couple, kids and dog
+  for (const id of ['aunt', 'uncle', 'cousin1', 'cousin2', 'grandpa', 'grandma', 'a', 'b', 'kid1', 'kid2']) assert.ok(CAST.some((c) => c.id === id), id + ' is in the picture');
+  assert.equal(pose(0, CAST.find((c) => c.id === 'a')!).opacity, 0); // the couple fades up from nothing
+  assert.ok(dogPose(1).dx === 0 && Math.abs(dogPose(1).legA) < 1e-9);
+  // calm cadence
+  assert.ok(STRIDE.person >= 10 && STRIDE.dog >= 6);
+  // legs step alternately
+  const runner = CAST.find((c) => c.win)!;
+  for (let i = 0; i <= 50; i++) { const p = pose(i / 100, runner); assert.ok(Math.abs(p.legL - p.legR) < 1e-9); }
+  const legs = Array.from({ length: 60 }, (_, i) => pose(runner.win![0] + (i / 60) * (runner.win![1] - runner.win![0]) * 0.5, runner).legL);
+  assert.ok(Math.max(...legs) > 8 && Math.min(...legs) < -8, 'a real run cycle');
+  // the huddle: grown-ups at the back, kids and cousins in front, the dog at their feet in the middle
+  for (const c of CAST) if (c.front) for (const g of CAST.filter((x) => !x.front)) assert.ok(c.ground > g.ground, c.id + ' stands in front of ' + g.id);
+  assert.ok(DOG.ground > 212);
+  const at = (t: number) => camera(t);
+  assert.equal(at(0).flash, 0); assert.equal(at(TIMING.flash[0] - 0.001).flash, 0); // no flash before the shutter closes
+  assert.ok(at(TIMING.flash[0]).flash > 0.8);
+  assert.ok(camera(TIMING.flash[0], 0.55).flash <= 0.55); // dark mode's softer peak
+  const e = at(1); assert.ok(e.flash === 0 && e.shutter === 0 && e.develop === 0 && e.frame === 1 && e.caption === 1);
+  assert.ok(e.corners === 0);
 });
 
 test('sign-in code: configurable length (default 6), boxes up to 8, auto-submit once per code', () => {
