@@ -74,7 +74,7 @@ To add a real adapter, implement `connect` and `importWishlist` against your bac
   or creates a local "Merrily" calendar (and keeps using an older "FamilyHub" one if it exists).
   Permission denied → event stays in-app with a friendly toast.
 - `expo-notifications`: local scheduled notifications (date, daily, weekly, monthly, yearly) and an
-  Android `family-reminders` channel. Works in Expo Go and simulators; no push token needed.
+  Android `family-reminders-still` channel (no vibration; replaces the older `family-reminders` channel). Works in Expo Go and simulators; no push token needed.
 
 ## 5. Lovable (companion web)
 Suggested Lovable project: **Merrily Invite**. Pages:

@@ -6,6 +6,7 @@ import {
   ALERT_LIMIT, diffEventAlerts, EVENT_ALERT_KIND, MAX_EVENT_ALERTS, planEventAlerts, type EventAlertPrefs, type ScheduledEventAlert,
 } from './eventAlerts';
 import type { EventRsvp, EventSlot, FamilyEvent } from '@/types/models';
+import { CHANNEL, CHANNEL_ID, movedContent, movedTrigger, needsMove, OLD_CHANNEL_ID } from './notificationChannel';
 
 /**
  * Local reminders via expo-notifications.
@@ -17,7 +18,6 @@ import type { EventRsvp, EventSlot, FamilyEvent } from '@/types/models';
 
 export type ScheduleResult = { ok: true; id: string } | { ok: false; reason: 'denied' | 'unsupported' | 'past' | 'error' };
 
-const CHANNEL_ID = 'family-reminders';
 let initialized = false;
 
 export async function initNotifications() {
@@ -30,11 +30,45 @@ export async function initNotifications() {
   });
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
-      name: 'Family reminders',
+      name: CHANNEL.name,
       importance: Notifications.AndroidImportance.HIGH,
       lightColor: '#D28517',
-      vibrationPattern: [0, 200, 120, 200],
+      // No vibration (Alex, Dec 14, 2026). Sound is unchanged: the default notification sound.
+      enableVibrate: CHANNEL.enableVibrate,
+      vibrationPattern: CHANNEL.vibrationPattern,
     }).catch(() => undefined);
+    await moveAlertsOffOldChannel();
+  }
+}
+
+/**
+ * Alerts scheduled by older versions point at the old vibrating channel. Re-schedule each one, unchanged and with the
+ * same id, on the new channel, then delete the old channel. Runs on every start but only touches alerts still on
+ * the old channel, so after the first run it's a no-op.
+ */
+async function moveAlertsOffOldChannel() {
+  try {
+    const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+    for (const n of scheduled) {
+      if (!needsMove(n.trigger)) continue;
+      const trigger = movedTrigger(n.trigger);
+      if (!trigger) continue;
+      try {
+        await Notifications.scheduleNotificationAsync({
+          identifier: n.identifier,
+          content: movedContent(n.content) as Notifications.NotificationContentInput,
+          trigger: trigger as Notifications.NotificationTriggerInput,
+        });
+      } catch (e) {
+        console.warn('[notifications] could not move an alert to the new channel', e);
+      }
+    }
+    const channels = await Notifications.getNotificationChannelsAsync().catch(() => null);
+    if (!channels || channels.some((c) => c.id === OLD_CHANNEL_ID)) {
+      await Notifications.deleteNotificationChannelAsync(OLD_CHANNEL_ID).catch(() => undefined);
+    }
+  } catch (e) {
+    console.warn('[notifications] channel move failed', e);
   }
 }
 
