@@ -80,6 +80,23 @@ export interface EventSlot {
   createdBy?: ID;
 }
 
+/**
+ * "Mark myself busy" (issue #59): whole days a member says they're busy or maybe busy, without making an event.
+ * Days are local calendar days as "YYYY-MM-DD" text (never converted through UTC, so a mark can't shift a day).
+ * Only the status is stored, never a reason. Everyone in the family sees just ✕ or ~ on Who's free.
+ */
+export type BusyStatus = 'busy' | 'maybe';
+
+export interface BusyMark {
+  id: ID;
+  memberId: ID;
+  /** First day, "YYYY-MM-DD" (local). */
+  fromDay: string;
+  /** Last day, inclusive, "YYYY-MM-DD" (local). */
+  toDay: string;
+  status: BusyStatus;
+}
+
 export type Recurrence = 'none' | 'daily' | 'weekly' | 'monthly' | 'yearly';
 
 export interface ReminderItem {
