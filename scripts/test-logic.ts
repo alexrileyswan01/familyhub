@@ -19,7 +19,7 @@ import {
 import { rsvpFromRow, rsvpToRow, slotFromRow, slotToRow } from '../src/services/cloud/mappers.ts';
 import { applyVote, buildSamplePoll, canManagePoll, isTie, isVotingOpen, leadingOptions, needsConfirm, nextVote, pollProblem, pollsNeedingMyVote, rankOptions, suggestedOption, tallyOption, waitingOn, yesVoters } from '../src/features/plan/pollLogic.ts';
 
-import { camera, CAST, dogPose, pose, RELAXED_ARM, TIMING } from '../src/features/auth/familySnap/timing.ts';
+import { camera, CAST, dogPose, pose, RELAXED_ARM, STRIDE, TIMING } from '../src/features/auth/familySnap/timing.ts';
 import { availabilityGrid, everyoneFree, statusFor, touchesDay, visibleMemberIds, weekDays } from '../src/features/plan/availability.ts';
 
 import {
@@ -706,7 +706,17 @@ test('family snap: everyone runs in together with a real run cycle, arrives at t
       assert.ok(Math.abs(pose(TIMING.run[0] + (TIMING.run[1] - TIMING.run[0]) * 0.7, c).dx) > 1, c.id + ' is still on the way most of the way through the shared run');
     }
   }
-  assert.ok(TIMING.run[1] <= TIMING.smile[0] && TIMING.smile[1] < TIMING.shutterClose[0], 'arrive, then smile for a beat, then the shutter');
+  // relaxed arms: neighbouring grown-ups' hands keep a clear gap, so the couple never looks like it's holding hands
+  const back = CAST.filter((c) => !c.front).sort((p, q) => p.x - q.x);
+  const handOut = (c: typeof back[number]) => 12 * c.s + 26 * c.s * Math.sin((RELAXED_ARM * Math.PI) / 180) + 4.6 * c.s;
+  for (let i = 1; i < back.length; i++) assert.ok(back[i].x - back[i - 1].x - handOut(back[i]) - handOut(back[i - 1]) >= 2, back[i - 1].id + '/' + back[i].id + ' hands keep a gap');
+  // calm cadence: strides long enough that the run never buzzes
+  assert.ok(STRIDE.person >= 10 && STRIDE.dog >= 6);
+  // legs step alternately: left and right legs carry the same phase value and the right leg view turns it the other way
+  const runner = CAST.find((c) => c.runs)!;
+  for (let i = 0; i <= 50; i++) { const p = pose(i / 100, runner); assert.ok(Math.abs(p.legL - p.legR) < 1e-9); }
+  assert.ok(TIMING.smile[0] < TIMING.run[1] && TIMING.run[1] <= TIMING.smile[1] && TIMING.smile[1] < TIMING.shutterClose[0], 'the smile starts as they arrive, then they smile for a beat, then the shutter');
+  assert.ok(TIMING.shutterClose[0] - TIMING.smile[1] >= 0.12, 'the full smile is held for a beat');
   assert.equal(pose(0, CAST.find((c) => c.id === 'a')!).opacity, 0); // the couple fades up from nothing
   assert.ok(dogPose(1).dx === 0 && Math.abs(dogPose(1).legA) < 1e-9);
   // mid-run the legs really swing (a run cycle, not a sliding cutout)

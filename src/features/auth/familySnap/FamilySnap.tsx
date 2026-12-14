@@ -145,7 +145,8 @@ function PersonBody({ c, t, k }: { c: CastMember; t: SharedValue<number>; k: num
   const shirt = colors.snap.outfits[c.outfit];
   const ink = colors.snap.ink;
   const legL = useAnimatedStyle(() => ({ transform: [{ rotate: pose(t.value, c).legL + 'deg' }] }));
-  const legR = useAnimatedStyle(() => ({ transform: [{ rotate: pose(t.value, c).legR + 'deg' }] }));
+  // both legs use the same rotation sense, so one steps forward while the other steps back (alternating steps, not a scissor)
+  const legR = useAnimatedStyle(() => ({ transform: [{ rotate: -pose(t.value, c).legR + 'deg' }] }));
   const leg = (
     <Svg width="100%" height="100%" viewBox={limbView}>
       <Rect x={-4.5} y={-2} width={9} height={LEG_LEN + 4} rx={4.5} fill={colors.snap.legs} />
@@ -176,8 +177,10 @@ function PersonBody({ c, t, k }: { c: CastMember; t: SharedValue<number>; k: num
           <Path d="M -7.4 -77 Q -5 -80.2 -2.6 -77" stroke={ink} strokeWidth={1.7} fill="none" strokeLinecap="round" />
           <Path d="M 2.6 -77 Q 5 -80.2 7.4 -77" stroke={ink} strokeWidth={1.7} fill="none" strokeLinecap="round" />
           {c.glasses && <G><Circle cx={-5} cy={-77.5} r={4.2} stroke={ink} strokeWidth={1.2} fill="none" /><Circle cx={5} cy={-77.5} r={4.2} stroke={ink} strokeWidth={1.2} fill="none" /><Path d="M -0.8 -77.5 L 0.8 -77.5" stroke={ink} strokeWidth={1.2} /></G>}
-          <Path d="M -6 -72.6 Q 0 -65.6 6 -72.6 Z" fill={ink} />
-          <Path d="M -3.2 -69.2 Q 0 -67.4 3.2 -69.2 Q 0 -71.4 -3.2 -69.2 Z" fill={colors.snap.blush} />
+          <G transform={c.front ? 'translate(0 -71.5) scale(1.25) translate(0 71.5)' : undefined}>
+            <Path d="M -6 -72.6 Q 0 -65.6 6 -72.6 Z" fill={ink} />
+            <Path d="M -3.2 -69.2 Q 0 -67.4 3.2 -69.2 Q 0 -71.4 -3.2 -69.2 Z" fill={colors.snap.blush} />
+          </G>
           <Circle cx={-9.5} cy={-72.5} r={3} fill={colors.snap.blush} opacity={0.6} />
           <Circle cx={9.5} cy={-72.5} r={3} fill={colors.snap.blush} opacity={0.6} />
         </Svg>

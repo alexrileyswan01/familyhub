@@ -20,10 +20,10 @@ export type Win = readonly [number, number];
 export const SNAP = { delay: 300, duration: 5400 } as const;
 
 export const TIMING = {
-  couple: [0, 0.08], // the two people in the middle fade up
+  couple: [0, 0.001], // the two people in the middle are already standing there from the first frame
   run: [0.06, 0.5], // everyone else (and the dog) runs in together and arrives at the same moment
-  smile: [0.5, 0.58], // arms settle at their sides, everyone smiles at the camera...
-  // ...and holds the smile for a beat (0.58–0.655) before the shutter
+  smile: [0.43, 0.53], // arms settle at their sides, everyone smiles at the camera...
+  // ...and holds the smile for a beat (0.53–0.655, about 0.7 s) before the shutter
   corners: [0.5, 0.6], // viewfinder corners fade in...
   cornersOff: 0.69, // ...and go when the shutter closes
   shutterClose: [0.655, 0.7],
@@ -77,14 +77,20 @@ export type CastMember = {
 // Line-up, left to right: grandpa, the couple, grandma at the back; the two kids in front in the gaps; the dog
 // at their feet in the middle. Each person has a different silhouette (glasses, long hair, short hair, bun, curls, ponytail).
 export const CAST: readonly CastMember[] = [
-  { id: 'grandpa', x: 72, from: -60, ground: 206, s: 1.18, outfit: 0, skin: '#E3B48F', hair: 'side', hairColor: '#CFC8DD', glasses: true, runs: true },
-  { id: 'a', x: 124, from: 124, ground: 208, s: 1.26, outfit: 2, skin: '#F2CDB0', hair: 'long', hairColor: '#6B3F2A' },
-  { id: 'b', x: 176, from: 176, ground: 208, s: 1.3, outfit: 3, skin: '#8D5A41', hair: 'short', hairColor: '#1F1A2E' },
-  { id: 'grandma', x: 228, from: 360, ground: 206, s: 1.14, outfit: 5, skin: '#D9A27E', hair: 'bun', hairColor: '#D8D2E6', runs: true },
-  { id: 'kid1', x: 98, from: -40, ground: 240, s: 0.86, outfit: 1, skin: '#B97F5E', hair: 'curly', hairColor: '#2B2028', front: true, runs: true },
-  { id: 'kid2', x: 202, from: 340, ground: 240, s: 0.82, outfit: 4, skin: '#F2CDB0', hair: 'pony', hairColor: '#A0612F', front: true, runs: true },
+  { id: 'grandpa', x: 68, from: -60, ground: 206, s: 1.18, outfit: 0, skin: '#E3B48F', hair: 'side', hairColor: '#CFC8DD', glasses: true, runs: true },
+  { id: 'a', x: 120, from: 120, ground: 208, s: 1.26, outfit: 2, skin: '#F2CDB0', hair: 'long', hairColor: '#6B3F2A' },
+  { id: 'b', x: 180, from: 180, ground: 208, s: 1.3, outfit: 3, skin: '#8D5A41', hair: 'short', hairColor: '#1F1A2E' },
+  { id: 'grandma', x: 232, from: 360, ground: 206, s: 1.14, outfit: 5, skin: '#D9A27E', hair: 'bun', hairColor: '#D8D2E6', runs: true },
+  { id: 'kid1', x: 94, from: -40, ground: 241, s: 0.86, outfit: 1, skin: '#B97F5E', hair: 'curly', hairColor: '#2B2028', front: true, runs: true },
+  { id: 'kid2', x: 206, from: 340, ground: 241, s: 0.82, outfit: 4, skin: '#F2CDB0', hair: 'pony', hairColor: '#A0612F', front: true, runs: true },
 ];
 export const DOG = { x: 150, from: -50, ground: 238 } as const;
+
+/**
+ * Stride lengths (scene units per radian of the run cycle). Longer strides mean a calmer cadence: about 3 steps a
+ * second for people and about 6 for the dog at the fastest moment, so the run never reads as a buzz or shake.
+ */
+export const STRIDE = { person: 11, dog: 6.4 } as const;
 
 /** Arms in the photo: relaxed, hanging at the sides, a few degrees out. Never raised or reaching across anyone. */
 export const RELAXED_ARM = 7;
@@ -104,7 +110,7 @@ export function pose(t: number, c: CastMember): Pose {
   const dist = Math.abs(c.from - c.x);
   const dir = c.from < c.x ? 1 : -1;
   const rush = 1 - e; // how much of the run is left: lean and swing fade out smoothly as they arrive
-  const phase = (dist * e) / (6 * c.s); // the stride follows the distance covered, so feet never slide
+  const phase = (dist * e) / STRIDE.person / c.s; // the stride follows the distance covered, so feet never slide
   const swing = Math.sin(phase);
   const stride = 28 * rush * (m > 0 ? 1 : 0);
   const arm = 30 * rush;
@@ -115,7 +121,7 @@ export function pose(t: number, c: CastMember): Pose {
     armL: lerp(RELAXED_ARM + arm * swing, RELAXED_ARM, smile),
     armR: lerp(RELAXED_ARM - arm * swing, RELAXED_ARM, smile),
     legL: stride * swing,
-    legR: -stride * swing,
+    legR: stride * swing, // same phase value; the right leg view turns it the other way, so the legs step alternately
     opacity: 1,
     smile,
   };
@@ -127,7 +133,7 @@ export function dogPose(t: number) {
   const m = seg(t, TIMING.run);
   const e = easeOut(m);
   const rush = 1 - e;
-  const swing = Math.sin((Math.abs(DOG.from - DOG.x) * e) / 3.2);
+  const swing = Math.sin((Math.abs(DOG.from - DOG.x) * e) / STRIDE.dog);
   const legs = 30 * rush * (m > 0 ? 1 : 0);
   return { dx: (DOG.from - DOG.x) * rush, lean: 5 * rush, legA: legs * swing, legB: -legs * swing, tail: lerp(0, 18, easeInOut(seg(t, TIMING.smile))) };
 }
