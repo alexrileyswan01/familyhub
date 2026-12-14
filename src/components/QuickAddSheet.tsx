@@ -10,12 +10,12 @@ import { colors, fonts, radius, scheme, spacing } from '@/theme';
 
 type Action = { icon: keyof typeof Ionicons.glyphMap; title: string; sub: string; tint: string; href: string };
 
-// Soft sunset pastel tiles (peach, lavender, apricot, mint) keep dark ink in both modes.
+// The one place to add things. Soft sunset pastel tiles (lavender, peach, apricot, mint) keep dark ink in both modes.
 const ACTIONS: Action[] = [
-  { icon: 'alarm-outline', title: 'Reminder', sub: 'Ping someone later', tint: '#FFE2D8', href: '/reminders?new=1' },
-  { icon: 'calendar-outline', title: 'Event', sub: 'Add to the calendar', tint: '#E6E0FF', href: '/(tabs)/calendar?new=1' },
+  { icon: 'calendar-outline', title: 'Event', sub: 'Add to the family calendar', tint: '#E6E0FF', href: '/(tabs)/plan?new=event' },
+  { icon: 'alarm-outline', title: 'To-do', sub: 'Remind someone later', tint: '#FFE2D8', href: '/(tabs)/plan?new=todo' },
   { icon: 'heart-outline', title: 'Gift idea', sub: 'Save to a wishlist', tint: '#FFEBDD', href: '/(tabs)/gifting?new=idea' },
-  { icon: 'sync-circle-outline', title: 'Gift exchange', sub: 'Draw names', tint: '#D6F2E4', href: '/(tabs)/gifting?new=swap' },
+  { icon: 'sync-circle-outline', title: 'Gift exchange', sub: 'Draw names, for any occasion', tint: '#D6F2E4', href: '/(tabs)/gifting?new=swap' },
 ];
 const INK = '#2B2350';
 
@@ -36,24 +36,28 @@ export function QuickAddSheet({ visible, onClose }: { visible: boolean; onClose:
         <View style={{ padding: spacing.xl, paddingTop: spacing.md, paddingBottom: insets.bottom + spacing.xl }}>
           <View style={{ alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: colors.border, marginBottom: spacing.md }} />
           <Text textBreakStrategy="simple" style={{ fontFamily: fonts.display, fontSize: 22, color: colors.text, marginBottom: spacing.md }} accessibilityRole="header">Add something</Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-            {ACTIONS.map((a) => (
+          <View style={{ borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: scheme === 'dark' ? colors.surface : '#FFFFFF', paddingHorizontal: spacing.md }}>
+            {ACTIONS.map((a, i) => (
               <Pressable key={a.title} onPress={() => go(a.href)} accessibilityRole="button" accessibilityLabel={`${a.title}: ${a.sub}`}
-                style={({ pressed }) => ({ width: '48.5%', minHeight: 100, borderRadius: radius.md, padding: spacing.md, backgroundColor: a.tint,
-                  justifyContent: 'space-between', opacity: pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
-                <Ionicons name={a.icon} size={26} color={INK} />
-                <View>
-                  <Text textBreakStrategy="simple" style={{ fontFamily: fonts.bodyBold, fontSize: 16, color: INK }}>{a.title}</Text>
-                  <Text textBreakStrategy="simple" style={{ fontFamily: fonts.body, fontSize: 12, color: '#5A527A' }}>{a.sub}</Text>
+                style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 64, paddingVertical: 10, opacity: pressed ? 0.7 : 1,
+                  borderTopWidth: i ? 1 : 0, borderTopColor: colors.border })}>
+                <View style={{ width: 44, height: 44, borderRadius: 14, borderCurve: 'continuous', backgroundColor: a.tint, alignItems: 'center', justifyContent: 'center' }}>
+                  <Ionicons name={a.icon} size={22} color={INK} />
                 </View>
+                <View style={{ flex: 1 }}>
+                  <Text textBreakStrategy="simple" style={{ fontFamily: fonts.bodyBold, fontSize: 16, color: colors.text }}>{a.title}</Text>
+                  <Text textBreakStrategy="simple" style={{ fontFamily: fonts.body, fontSize: 13, color: colors.textMuted }}>{a.sub}</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
               </Pressable>
             ))}
           </View>
           <Pressable onPress={() => go('/(tabs)/assistant')} accessibilityRole="button"
-            style={({ pressed }) => ({ marginTop: 10, minHeight: 56, borderRadius: radius.md, backgroundColor: colors.accent, flexDirection: 'row',
+            style={({ pressed }) => ({ marginTop: 12, minHeight: 56, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border,
+              backgroundColor: scheme === 'dark' ? colors.surface : '#FFFFFF', flexDirection: 'row',
               alignItems: 'center', justifyContent: 'center', gap: spacing.sm, opacity: pressed ? 0.85 : 1 })}>
-            <Ionicons name="sparkles" size={20} color={colors.onAccent} />
-            <Text textBreakStrategy="simple" style={{ fontFamily: fonts.bodyBold, fontSize: 16, color: colors.onAccent }}>Ask the Family Helper</Text>
+            <Ionicons name="sparkles" size={20} color={colors.plum} />
+            <Text textBreakStrategy="simple" style={{ fontFamily: fonts.bodyBold, fontSize: 16, color: colors.text }}>Ask the Family Helper</Text>
           </Pressable>
         </View>
       </View>

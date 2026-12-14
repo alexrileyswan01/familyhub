@@ -44,7 +44,7 @@ export default function JoinScreen() {
         <Text style={[type.body, { textAlign: 'center', marginVertical: spacing.md }]}>Invite code <Text style={{ fontFamily: fonts.bodyBold }}>{code}</Text></Text>
         {!signedIn ? (
           <>
-            {/* Family-code sign-in: no email needed. They can add one later in Family & settings. */}
+            {/* Family-code sign-in: no email needed. They can add one later in Settings. */}
             <Field label="Your name" value={name} onChangeText={setName} placeholder="e.g. Dan" autoComplete="name" />
             <TurnstileCheck key={captchaKey} onToken={setCaptchaToken} onError={(m) => toast(m, 'warn')} />
             <Button label="Join this family" icon="people-outline" loading={busy} disabled={!name.trim() || !code || !captchaToken} onPress={joinAsGuest} />

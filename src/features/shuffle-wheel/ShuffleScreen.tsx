@@ -17,7 +17,8 @@ import { drawNames } from './derangement';
 import { MatchLinksSheet } from './MatchLinksSheet';
 import { SecretQuestions } from './SecretQuestions';
 import { ShoppingProgress } from './ShoppingProgress';
-import { CountdownBar, GlassButton, StatTile, SwapGift, swapHero, SwapSky, TagPill } from './SwapHero';
+import { clampStep, SWAP_STEPS } from '@/features/plan/planLogic';
+import { CountdownBar, GlassButton, SwapGift, swapHero, SwapSky, TagPill } from './SwapHero';
 import { isoToDay, SecretGiverCard, SwapSettings, swapDayLabel } from './SwapSettings';
 import { exchangeLabel } from './occasion';
 import { ShuffleWheel } from './ShuffleWheel';
@@ -39,6 +40,8 @@ export default function ShuffleScreen() {
   const [revealFor, setRevealFor] = useState<GiftAssignment | null>(null);
   const [sendingLinks, setSendingLinks] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [step, setStep] = useState(0); // before the draw: who's playing → rules → draw
+  const [tool, setTool] = useState<'progress' | 'settings' | null>(null); // organizer tools, opened from •••
   const [holding, setHolding] = useState(false); // press-and-hold on the big button shows your match
   const insets = useSafeAreaInsets();
   // Room for the keyboard, and scroll the secret-question box up above it while typing.
@@ -140,7 +143,7 @@ export default function ShuffleScreen() {
     : holding && receiverFirst ? `You’re gifting ${receiverFirst}`
     : canPeek ? 'Who did you get?' : 'Names are drawn';
   const sub = spinning ? 'Everyone gets a match at once.'
-    : !drawn ? (isOrganizer ? 'Tap the button and everyone gets a match at once.' : `${organizerName ?? 'The organizer'} will draw names soon.`)
+    : !drawn ? (isOrganizer ? 'Pick who’s playing, set the rules, then draw names below.' : `${organizerName ?? 'The organizer'} will draw names soon.`)
     : holding && receiverFirst ? (wishCount ? `Their wishlist has ${wishCount} idea${wishCount === 1 ? '' : 's'}.` : 'No wishlist yet. Try a secret question below!')
     : canPeek ? 'Press and hold the button to peek. Let go to hide it.'
     : isCloud ? 'You’re not in this gift exchange.' : 'Pass the phone around: tap your name below to peek.';
@@ -152,11 +155,18 @@ export default function ShuffleScreen() {
   const confirmDelete = () => Alert.alert('Delete this gift exchange?', 'The draw, questions and ideas in it will be removed for everyone.', [
     { text: 'Keep it', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => { deleteGroup(group.id); router.back(); } },
   ]);
-  // the ⋯ menu: a bottom sheet, because Android pop-ups only fit three buttons
+  // Draw from step 3: scroll up so everyone watches the wheel in the hero.
+  const startDraw = () => { keepVisible.ref.current?.scrollTo({ y: 0, animated: true }); spin(); };
+  // the ⋯ menu: a bottom sheet, because Android pop-ups only fit three buttons. Everyone gets the
+  // quick links; the organizer's tools (progress, match links, date, redraw, delete) live here too.
   const menu: { icon: keyof typeof Ionicons.glyphMap; label: string; danger?: boolean; onPress: () => void }[] = [
-    ...(isCloud && drawn ? [{ icon: 'link-outline' as const, label: 'Send match links', onPress: () => setSendingLinks(true) }] : []),
-    ...(drawn ? [{ icon: 'refresh' as const, label: 'Redraw names', danger: true, onPress: confirmRedraw }] : []),
-    { icon: 'trash-outline' as const, label: 'Delete this gift exchange', danger: true, onPress: confirmDelete },
+    { icon: 'people-outline', label: `Who’s in (${participants.length})`, onPress: showWho },
+    { icon: 'heart-outline', label: 'Wishlists', onPress: () => router.push('/(tabs)/gifting') },
+    ...(isCloud && isOrganizer && drawn ? [{ icon: 'bar-chart-outline' as const, label: 'Shopping progress', onPress: () => setTool('progress') }] : []),
+    ...(isCloud && isOrganizer && drawn ? [{ icon: 'link-outline' as const, label: 'Send match links', onPress: () => setSendingLinks(true) }] : []),
+    ...(isCloud && isOrganizer && drawn ? [{ icon: 'calendar-outline' as const, label: 'Exchange date and reveal', onPress: () => setTool('settings') }] : []),
+    ...(isOrganizer && drawn ? [{ icon: 'refresh' as const, label: 'Redraw names', danger: true, onPress: confirmRedraw }] : []),
+    ...(isOrganizer ? [{ icon: 'trash-outline' as const, label: 'Delete this gift exchange', danger: true, onPress: confirmDelete }] : []),
   ];
 
   return (
@@ -171,7 +181,7 @@ export default function ShuffleScreen() {
             <Text textBreakStrategy="simple" numberOfLines={1} style={{ flex: 1, textAlign: 'center', marginHorizontal: 10, fontFamily: fonts.displayMedium, fontSize: 16, color: swapHero.text }}>
               {group.emoji} {group.name}
             </Text>
-            {isOrganizer ? <GlassButton icon="ellipsis-horizontal" label="More options" onPress={() => setMenuOpen(true)} /> : <View style={{ width: 40 }} />}
+            <GlassButton icon="ellipsis-horizontal" label="More options" onPress={() => setMenuOpen(true)} />
           </View>
 
           {/* the "portrait": the lit gift, or the wheel while names are drawn */}
@@ -190,78 +200,104 @@ export default function ShuffleScreen() {
 
           {group.date && <CountdownBar swapDate={isoToDay(group.date)} buyByLabel={`Exchange ${swapDayLabel(group.date)}`} />}
 
-          <View style={{ flexDirection: 'row', gap: 10, marginTop: 18 }}>
-            {daysLeft !== undefined
-              ? <StatTile label="Exchange in" value={daysLeft === 0 ? 'Today!' : daysLeft === 1 ? '1 day' : `${daysLeft} days`} />
-              : <StatTile label="Playing" value={`${participants.length} people`} />}
-            <StatTile label="Spend up to" value={exchange.budgetCap ? `$${exchange.budgetCap}` : 'No limit'} />
-          </View>
+          <Text textBreakStrategy="simple" style={{ marginTop: 14, fontFamily: fonts.bodyBold, fontSize: 13, color: swapHero.muted }}>
+            {[`${participants.length} people`, exchange.budgetCap ? `up to $${exchange.budgetCap}` : 'no spending limit',
+              daysLeft !== undefined ? (daysLeft === 0 ? 'exchange today!' : `exchange in ${daysLeft} day${daysLeft === 1 ? '' : 's'}`) : ''].filter(Boolean).join(' · ')}
+          </Text>
 
-          {/* Who's in · big round action · Wishlists */}
-          <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'center', gap: 28, marginTop: 26 }}>
-            <ActionLabel text="Who’s in"><GlassButton icon="people-outline" label="Who’s in" onPress={showWho} size={50} /></ActionLabel>
-            <ActionLabel text={!drawn ? (isOrganizer ? 'Draw names' : 'Not drawn yet') : canPeek ? (holding ? 'Let go to hide' : 'Hold to peek') : 'Drawn'} main>
-            {!drawn ? (
-              <Pressable onPress={spin} disabled={spinning || participants.length < 2 || !isOrganizer}
-                accessibilityRole="button" accessibilityLabel={isOrganizer ? 'Draw names' : 'Only the organizer can draw names'}
-                style={({ pressed }) => ({ width: 76, height: 76, borderRadius: 38, backgroundColor: swapHero.text === '#FFFFFF' ? '#FFFFFF' : colors.accent, alignItems: 'center', justifyContent: 'center',
-                  opacity: spinning || participants.length < 2 || !isOrganizer ? 0.5 : pressed ? 0.88 : 1 })}>
-                <Ionicons name="shuffle" size={30} color={swapHero.text === '#FFFFFF' ? swapHero.ink : colors.onAccent} />
-              </Pressable>
-            ) : canPeek ? (
-              <Pressable onPressIn={() => { haptics.select(); setHolding(true); }} onPressOut={() => { setHolding(false); if (mine) useAppStore.getState().revealAssignment(mine.id); }}
-                accessibilityRole="button" accessibilityLabel={holding && receiverFirst ? `You’re gifting ${receiverFirst}` : 'Press and hold to see who you got'}
-                style={{ width: 76, height: 76, borderRadius: 38, backgroundColor: holding ? colors.primary : swapHero.text === '#FFFFFF' ? '#FFFFFF' : colors.accent, alignItems: 'center', justifyContent: 'center' }}>
-                <Ionicons name={holding ? 'eye' : 'eye-outline'} size={30} color={holding ? colors.onPrimary : swapHero.text === '#FFFFFF' ? swapHero.ink : colors.onAccent} />
-              </Pressable>
-            ) : (
-              <View style={{ width: 76, height: 76, borderRadius: 38, backgroundColor: swapHero.glass, alignItems: 'center', justifyContent: 'center' }}>
-                <Ionicons name="gift-outline" size={30} color={swapHero.text} />
-              </View>
-            )}
-            </ActionLabel>
-            <ActionLabel text="Wishlists"><GlassButton icon="heart-outline" label="Wishlists" onPress={() => router.push('/(tabs)/gifting')} size={50} /></ActionLabel>
-          </View>
+          {/* After the draw: one big button, press and hold to peek at your match. */}
+          {drawn && (
+            <View style={{ alignItems: 'center', marginTop: 22 }}>
+              <ActionLabel text={canPeek ? (holding ? 'Let go to hide' : 'Hold to peek') : 'Drawn'} main>
+              {canPeek ? (
+                <Pressable onPressIn={() => { haptics.select(); setHolding(true); }} onPressOut={() => { setHolding(false); if (mine) useAppStore.getState().revealAssignment(mine.id); }}
+                  accessibilityRole="button" accessibilityLabel={holding && receiverFirst ? `You’re gifting ${receiverFirst}` : 'Press and hold to see who you got'}
+                  style={{ width: 76, height: 76, borderRadius: 38, backgroundColor: holding ? colors.primary : swapHero.text === '#FFFFFF' ? '#FFFFFF' : colors.accent, alignItems: 'center', justifyContent: 'center' }}>
+                  <Ionicons name={holding ? 'eye' : 'eye-outline'} size={30} color={holding ? colors.onPrimary : swapHero.text === '#FFFFFF' ? swapHero.ink : colors.onAccent} />
+                </Pressable>
+              ) : (
+                <View style={{ width: 76, height: 76, borderRadius: 38, backgroundColor: swapHero.glass, alignItems: 'center', justifyContent: 'center' }}>
+                  <Ionicons name="gift-outline" size={30} color={swapHero.text} />
+                </View>
+              )}
+              </ActionLabel>
+            </View>
+          )}
         </View>
 
         {/* ---------- Everything else, on a paper sheet over the hero ---------- */}
         <View style={{ marginTop: -28, borderTopLeftRadius: 32, borderTopRightRadius: 32, borderCurve: 'continuous', backgroundColor: colors.bg, paddingHorizontal: spacing.lg, paddingTop: spacing.lg }}>
-          {participants.length < 2 && !drawn && (
-            <Text style={[type.small, { marginBottom: spacing.sm }]}>Add at least two people to draw names.</Text>
-          )}
           {!drawn ? (
             <>
-              <SectionHeader title="Who’s playing?" />
-              <ChipRow>{members.map((m) => <Chip key={m.id} label={`${m.avatarEmoji} ${m.name}`} selected={exchange.participantIds.includes(m.id)} onPress={() => toggleParticipant(m.id)} />)}</ChipRow>
+              {/* Before the draw: three short steps instead of one long page. */}
+              <Text textBreakStrategy="simple" accessibilityRole="header" accessibilityLiveRegion="polite"
+                style={{ marginTop: spacing.xs, marginLeft: 4, fontFamily: fonts.bodyBold, fontSize: 12, letterSpacing: 1, textTransform: 'uppercase', color: colors.textMuted }}>
+                {`Step ${step + 1} of ${SWAP_STEPS.length} · ${SWAP_STEPS[step]}`}
+              </Text>
+              <View style={{ height: 6, borderRadius: 3, backgroundColor: colors.surfaceAlt, marginTop: spacing.sm, marginBottom: spacing.lg, overflow: 'hidden' }}
+                accessibilityRole="progressbar" accessibilityValue={{ min: 1, max: SWAP_STEPS.length, now: step + 1 }}>
+                <View style={{ width: `${((step + 1) / SWAP_STEPS.length) * 100}%`, height: 6, borderRadius: 3, backgroundColor: colors.primary }} />
+              </View>
 
-              <SectionHeader title="House rules" />
-              <Card>
-                <Text style={type.label}>✓ Nobody draws themselves</Text>
-                {isCloud && (
-                  <Pressable onPress={() => { haptics.select(); setExchange({ avoidRepeats: !(exchange.avoidRepeats ?? true) }); }}
-                    accessibilityRole="switch" accessibilityState={{ checked: exchange.avoidRepeats ?? true }} hitSlop={6}
-                    style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginTop: spacing.md }}>
-                    <View style={{ flex: 1 }}>
-                      <Text textBreakStrategy="simple" style={type.label}>Avoid last year’s matches</Text>
-                      <Text textBreakStrategy="simple" style={type.small}>Nobody gets the same person as last time.</Text>
-                    </View>
-                    <Switch value={exchange.avoidRepeats ?? true} onValueChange={(v) => setExchange({ avoidRepeats: v })}
-                      trackColor={{ true: colors.primary, false: colors.border }} thumbColor="#fff" />
-                  </Pressable>
-                )}
-                <Text style={[type.label, { marginTop: spacing.md }]}>Don’t pair these people</Text>
-                <Text style={[type.small, { marginBottom: spacing.sm }]}>Great for couples. Tap two names to add a pair.</Text>
-                <ChipRow>{participants.map((p) => <Chip key={p.id} label={`${p.avatarEmoji} ${p.name}`} selected={pairPick === p.id} color={colors.plum} onPress={() => pickForPair(p.id)} />)}</ChipRow>
-                {exchange.exclusionPairs.map(([a, b]) => (
-                  <View key={`${a}-${b}`} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 4 }}>
-                    <Text style={type.body}>{users[a]?.name} 🚫 {users[b]?.name}</Text>
-                    <Button small variant="ghost" label="Remove" onPress={() => setExchange({ exclusionPairs: exchange.exclusionPairs.filter(([x, y]) => !(x === a && y === b)) })} />
-                  </View>
-                ))}
-                <Field label="Spending limit, $ (optional)" value={exchange.budgetCap ? String(exchange.budgetCap) : ''} keyboardType="number-pad" placeholder="40"
-                  onChangeText={(t) => setExchange({ budgetCap: Number(t) || undefined })} />
-              </Card>
-              {isCloud && isOrganizer && swapSettings}
+              {step === 0 && (
+                <>
+                  <Text style={[type.small, { marginBottom: spacing.sm }]}>Tap to add or remove people. Everyone in gets someone to gift.</Text>
+                  <ChipRow>{members.map((m) => <Chip key={m.id} label={`${m.avatarEmoji} ${m.name}`} selected={exchange.participantIds.includes(m.id)} onPress={() => toggleParticipant(m.id)} />)}</ChipRow>
+                  {participants.length < 2 && <Text style={[type.small, { marginBottom: spacing.sm }]}>Add at least two people to draw names.</Text>}
+                </>
+              )}
+
+              {step === 1 && (
+                <>
+                  <Card>
+                    <Text style={type.label}>✓ Nobody draws themselves</Text>
+                    {isCloud && (
+                      <Pressable onPress={() => { haptics.select(); setExchange({ avoidRepeats: !(exchange.avoidRepeats ?? true) }); }}
+                        accessibilityRole="switch" accessibilityState={{ checked: exchange.avoidRepeats ?? true }} hitSlop={6}
+                        style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginTop: spacing.md }}>
+                        <View style={{ flex: 1 }}>
+                          <Text textBreakStrategy="simple" style={type.label}>Avoid last time’s matches</Text>
+                          <Text textBreakStrategy="simple" style={type.small}>Nobody gets the same person as last time.</Text>
+                        </View>
+                        <Switch value={exchange.avoidRepeats ?? true} onValueChange={(v) => setExchange({ avoidRepeats: v })}
+                          trackColor={{ true: colors.primary, false: colors.border }} thumbColor="#fff" />
+                      </Pressable>
+                    )}
+                    <Text style={[type.label, { marginTop: spacing.md }]}>Don’t pair these people</Text>
+                    <Text style={[type.small, { marginBottom: spacing.sm }]}>Great for couples. Tap two names to add a pair.</Text>
+                    <ChipRow>{participants.map((p) => <Chip key={p.id} label={`${p.avatarEmoji} ${p.name}`} selected={pairPick === p.id} color={colors.plum} onPress={() => pickForPair(p.id)} />)}</ChipRow>
+                    {exchange.exclusionPairs.map(([a, b]) => (
+                      <View key={`${a}-${b}`} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 4 }}>
+                        <Text style={type.body}>{users[a]?.name} 🚫 {users[b]?.name}</Text>
+                        <Button small variant="ghost" label="Remove" onPress={() => setExchange({ exclusionPairs: exchange.exclusionPairs.filter(([x, y]) => !(x === a && y === b)) })} />
+                      </View>
+                    ))}
+                    <Field label="Spending limit, $ (optional)" value={exchange.budgetCap ? String(exchange.budgetCap) : ''} keyboardType="number-pad" placeholder="40"
+                      onChangeText={(t) => setExchange({ budgetCap: Number(t) || undefined })} />
+                  </Card>
+                  {isCloud && isOrganizer && swapSettings}
+                </>
+              )}
+
+              {step === 2 && (
+                <Card>
+                  <Text style={type.label}>{participants.length} people · {exchange.exclusionPairs.length ? `${exchange.exclusionPairs.length} pair${exchange.exclusionPairs.length === 1 ? '' : 's'} kept apart` : 'no pairs kept apart'}</Text>
+                  <Text style={[type.small, { marginTop: 2 }]}>{exchange.budgetCap ? `Spend up to $${exchange.budgetCap}` : 'No spending limit'}{group.date ? ` · exchange ${swapDayLabel(group.date)}` : ''}</Text>
+                  <Text style={[type.small, { marginTop: spacing.sm }]}>
+                    {isOrganizer ? 'Everyone gets a match at once, and only they can see who they got.' : `${organizerName ?? 'The organizer'} will draw names soon.`}
+                  </Text>
+                </Card>
+              )}
+
+              {step < 2 ? (
+                <Button label={step === 0 ? 'Next: rules' : 'Next: draw names'} icon="arrow-forward" onPress={() => setStep(clampStep(step + 1))}
+                  disabled={step === 0 && participants.length < 2} />
+              ) : (
+                <Button label={spinning ? 'Drawing names…' : 'Draw names'} icon="shuffle" loading={spinning} onPress={startDraw}
+                  disabled={spinning || participants.length < 2 || !isOrganizer} />
+              )}
+              {step > 0 && <Button small variant="ghost" label="Back" icon="chevron-back" onPress={() => setStep(clampStep(step - 1))} style={{ alignSelf: 'center', marginTop: spacing.xs }} />}
+              {step === 0 && isOrganizer && <Text style={[type.small, { textAlign: 'center', marginTop: spacing.sm }]}>Match links and redraw live under ••• once names are drawn.</Text>}
             </>
           ) : (
             <>
@@ -302,23 +338,12 @@ export default function ShuffleScreen() {
               )}
               {isCloud && mine && <SecretGiverCard key={`s-${exchange.drawnAt}`} groupId={group.id} liveKey={group} />}
               {isCloud && <SecretQuestions key={`q-${exchange.drawnAt}`} groupId={group.id} inSwap={Boolean(mine)} liveKey={group} />}
-              {isCloud && isOrganizer && <Overline first={!mine}>Organizer</Overline>}
-              {isCloud && isOrganizer && <ShoppingProgress key={exchange.drawnAt} groupId={group.id} groupName={group.name} date={group.date} refreshKey={String(mine?.bought)} liveKey={group} />}
-              {isCloud && isOrganizer && (
-                <Card style={{ marginTop: spacing.md }}>
-                  <Text style={type.label}>Someone not on the app?</Text>
-                  <Text style={[type.small, { marginTop: 2, marginBottom: spacing.md }]}>Text them a private link that shows only who they got, plus that person’s wishlist.</Text>
-                  <Button label="Send match links" icon="link-outline" onPress={() => setSendingLinks(true)} />
-                </Card>
-              )}
-              {isCloud && isOrganizer && swapSettings}
-              {isOrganizer && (
-                <Pressable onPress={confirmRedraw} accessibilityRole="button" hitSlop={8}
-                  style={({ pressed }) => ({ flexDirection: 'row', alignSelf: 'center', alignItems: 'center', gap: 6, marginTop: spacing.md, paddingVertical: 10, paddingHorizontal: 16, opacity: pressed ? 0.6 : 1 })}>
-                  <Ionicons name="refresh" size={16} color={colors.danger} />
-                  <Text textBreakStrategy="simple" style={{ fontFamily: fonts.semibold, fontSize: 14, color: colors.danger }}>Redraw names</Text>
-                </Pressable>
-              )}
+              <Pressable onPress={showWho} accessibilityRole="button" hitSlop={6}
+                style={({ pressed }) => ({ flexDirection: 'row', alignSelf: 'center', alignItems: 'center', gap: 6, marginTop: spacing.md, paddingVertical: 10, opacity: pressed ? 0.6 : 1 })}>
+                <Ionicons name="people-outline" size={16} color={colors.textMuted} />
+                <Text textBreakStrategy="simple" style={{ fontFamily: fonts.semibold, fontSize: 14, color: colors.textMuted }}>{`Who’s in · ${participants.length} people`}</Text>
+              </Pressable>
+              {isOrganizer && <Text style={[type.small, { textAlign: 'center' }]}>Organizer tools (progress, match links, redraw) are under •••.</Text>}
             </>
           )}
         </View>
@@ -333,6 +358,12 @@ export default function ShuffleScreen() {
             <Text textBreakStrategy="simple" style={[type.label, { color: m.danger ? colors.danger : colors.text }]}>{m.label}</Text>
           </Pressable>
         ))}
+      </Sheet>
+      <Sheet visible={tool === 'progress'} onClose={() => setTool(null)} title="Shopping progress">
+        {tool === 'progress' && <ShoppingProgress key={exchange.drawnAt} groupId={group.id} groupName={group.name} date={group.date} refreshKey={String(mine?.bought)} liveKey={group} />}
+      </Sheet>
+      <Sheet visible={tool === 'settings'} onClose={() => setTool(null)} title="Exchange date and reveal">
+        {tool === 'settings' && swapSettings}
       </Sheet>
       {sendingLinks && <MatchLinksSheet groupId={group.id} groupName={group.name} onClose={() => setSendingLinks(false)} />}
       {revealFor && <RevealModal assignment={revealFor} budget={exchange.budgetCap} onClose={() => setRevealFor(null)} />}

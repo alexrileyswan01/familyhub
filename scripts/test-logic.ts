@@ -11,6 +11,7 @@ import { canChangeItem, canToggleReminder, isLimitedEditor, isToggleOnlyPatch } 
 import { pickMembership } from '../src/services/cloud/pickFamily.ts';
 import { planReminderSync, reminderSignature, REMINDER_ALERT_KIND } from '../src/services/reminderAlerts.ts';
 import { createChunkedStorage, type KeyValueBackend } from '../src/services/cloud/chunkedStorage.ts';
+import { clampStep, filterTodos, homeFeed, legacyPlanParams, planIntent, SWAP_STEPS } from '../src/features/plan/planLogic.ts';
 import { cleanOccasionLabel, exchangeLabel, OCCASION_SUGGESTIONS } from '../src/features/shuffle-wheel/occasion.ts';
 
 let passed = 0;
@@ -267,6 +268,73 @@ test('edit rights: a kid or guest can tick a reminder assigned to them, nothing 
   assert.equal(isToggleOnlyPatch({ title: 'x' }), false);
   assert.equal(isToggleOnlyPatch({ completed: true, dueAt: 'x' }), false);
   assert.equal(isToggleOnlyPatch({}), true);
+});
+
+// ---- simplified layout: Plan links, old routes, Home summary, to-do filters ----
+test('plan: links pick the right view and editor, old ?new=1 still means a new event', () => {
+  assert.deepEqual(planIntent({}), { view: 'calendar', open: null });
+  assert.deepEqual(planIntent({ view: 'todos' }), { view: 'todos', open: null });
+  assert.deepEqual(planIntent({ new: 'todo' }), { view: 'todos', open: 'todo' });
+  assert.deepEqual(planIntent({ new: 'event' }), { view: 'calendar', open: 'event' });
+  assert.deepEqual(planIntent({ new: '1' }), { view: 'calendar', open: 'event' }); // the old + drawer / Home links
+  assert.deepEqual(planIntent({ new: 'todo', view: 'calendar' }), { view: 'todos', open: 'todo' }); // the editor wins
+  assert.deepEqual(planIntent({ view: ['todos', 'x'] }), { view: 'todos', open: null });
+  assert.deepEqual(planIntent({ new: 'nonsense' }), { view: 'calendar', open: null });
+});
+
+test('plan: old Reminders / Today / calendar links land on Plan with what they asked for', () => {
+  assert.deepEqual(legacyPlanParams('reminders', {}), { view: 'todos' });
+  assert.deepEqual(legacyPlanParams('reminders', { new: '1' }), { view: 'todos', new: 'todo' });
+  assert.deepEqual(legacyPlanParams('calendar', { new: '1', date: '2026-12-24T00:00:00.000Z', title: 'Dinner' }),
+    { view: 'calendar', new: 'event', date: '2026-12-24T00:00:00.000Z', title: 'Dinner' });
+  assert.deepEqual(legacyPlanParams('today', {}), { view: 'calendar' });
+  assert.deepEqual(legacyPlanParams('calendar', { date: '', new: undefined }), { view: 'calendar' }); // empty values dropped
+  // and the result reads back the same way on Plan
+  assert.deepEqual(planIntent(legacyPlanParams('reminders', { new: '1' })), { view: 'todos', open: 'todo' });
+  assert.deepEqual(planIntent(legacyPlanParams('calendar', { new: '1' })), { view: 'calendar', open: 'event' });
+});
+
+test('home: one thing up next, three more this week, holidays only fill in', () => {
+  const now = new Date('2026-12-14T09:00:00Z');
+  const at = (d: number) => new Date(now.getTime() + d * 864e5).toISOString();
+  const items = [
+    { id: 'h1', start: at(1), kind: 'holiday' }, { id: 'e1', start: at(1), kind: 'event' },
+    { id: 't1', start: at(-1), kind: 'todo' }, // overdue to-do stays on top
+    { id: 'h2', start: at(2), kind: 'holiday' }, { id: 'h3', start: at(3), kind: 'holiday' },
+    { id: 'b1', start: at(4), kind: 'birthday' }, { id: 'later', start: at(20), kind: 'event' },
+  ];
+  const f = homeFeed(items, now);
+  assert.equal(f.next?.id, 't1');
+  assert.deepEqual(f.thisWeek.map((e) => e.id), ['e1', 'h1', 'h2']); // same day: family plans before the holiday
+  assert.equal(f.thisWeek.length, 3);
+  assert.equal(f.weekCount, 5); // t1, e1, h1, h2, b1 (the third holiday is dropped, "later" is next month)
+  assert.ok(!f.thisWeek.some((e) => e.id === 'h3'));
+  const quiet = homeFeed([], now);
+  assert.equal(quiet.next, undefined);
+  assert.deepEqual(quiet.thisWeek, []);
+  assert.equal(homeFeed([{ id: 'x', start: at(30), kind: 'event' }], now).thisWeek.length, 0); // next is far off: nothing "this week"
+});
+
+test('to-dos: open / mine / done, personal ones stay private, soonest first', () => {
+  const rs = [
+    { id: 'a', createdBy: 'mom', shared: true, completed: false, dueAt: '2026-12-20' },
+    { id: 'b', createdBy: 'mom', shared: true, completed: false, assignedMemberId: 'kid', dueAt: '2026-12-15' },
+    { id: 'c', createdBy: 'mom', shared: false, completed: false, dueAt: '2026-12-10' }, // mom's personal one
+    { id: 'd', createdBy: 'kid', shared: false, completed: false }, // kid's personal one, no date
+    { id: 'e', createdBy: 'dad', shared: true, completed: true, dueAt: '2026-12-01' },
+  ];
+  assert.deepEqual(filterTodos(rs, 'kid', 'open').map((r) => r.id), ['b', 'a', 'd']);
+  assert.deepEqual(filterTodos(rs, 'kid', 'mine').map((r) => r.id), ['b', 'd']);
+  assert.deepEqual(filterTodos(rs, 'kid', 'done').map((r) => r.id), ['e']);
+  assert.deepEqual(filterTodos(rs, 'mom', 'open').map((r) => r.id), ['c', 'b', 'a']);
+  assert.deepEqual(filterTodos(rs, undefined, 'open').map((r) => r.id), ['b', 'a']);
+});
+
+test('gift exchange: three steps, and the step never runs off either end', () => {
+  assert.equal(SWAP_STEPS.length, 3);
+  assert.equal(clampStep(-1), 0);
+  assert.equal(clampStep(1), 1);
+  assert.equal(clampStep(7), 2);
 });
 
 test('gift exchange: occasion is optional and defaults to "Gift Exchange"', () => {

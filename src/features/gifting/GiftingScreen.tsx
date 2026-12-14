@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
-import { AvatarStack, Button, Card, Chip, ChipRow, EmptyState, Field, IconBadge, IconButton, PersonPicker, Screen, SectionHeader, Sheet } from '@/components/ui';
+import { AvatarStack, Button, Card, Chip, ChipRow, EmptyState, Field, IconBadge, PersonPicker, Screen, SectionHeader, Sheet } from '@/components/ui';
 import { relativeDay } from '@/features/calendar-reminders/agenda';
 import { haptics } from '@/services/haptics';
 import { useAppStore, useCurrentUser, useFamilyMembers } from '@/store/appStore';
@@ -35,12 +35,12 @@ export default function GiftingScreen() {
 
   const wishlist = ideas.filter((i) => !i.groupId && i.forMemberId === wishlistFor);
 
+  // Connected stores moved to Settings; adding a group or idea also works from the + in the tab bar.
   return (
-    <Screen title="Gifting" subtitle="Groups, wishlists and gift exchanges"
-      right={<IconButton icon="storefront-outline" label="Connected stores" onPress={() => router.push('/connected-accounts')} />}>
-      <SectionHeader title="Gifting groups" action="+ New group" onAction={() => setCreating(true)} />
+    <Screen title="Gifts" subtitle="Groups, wishlists and gift exchanges">
+      <SectionHeader title="Gift groups" action="+ New" onAction={() => setCreating(true)} />
       {groups.length === 0 ? (
-        <EmptyState emoji="🎁" title="No gifting groups yet" body="Make one for Mom’s birthday or a gift exchange for any occasion, and plan it together." actionLabel="Create a group" onAction={() => setCreating(true)} />
+        <EmptyState emoji="🎁" title="No gift groups yet" body="Make one for Mom’s birthday or a gift exchange for any occasion, and plan it together." actionLabel="Create a group" onAction={() => setCreating(true)} />
       ) : groups.map((g, i) => {
         const count = ideas.filter((x) => x.groupId === g.id).length;
         return (

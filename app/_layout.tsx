@@ -32,10 +32,11 @@ function useAuthGate(layoutSettled: boolean) {
     if (!hydrated || !navReady || !layoutSettled) return;
     const inAuth = segments[0] === '(auth)';
     const inJoin = segments[0] === 'join';
-    const inDelete = segments[0] === 'delete-account'; // reachable before joining a family too
+    // Settings (sign out, delete account) is reachable before joining a family too.
+    const inAccount = segments[0] === 'delete-account' || segments[0] === 'settings';
     const t = setTimeout(() => {
       if (!userId && !inAuth && !inJoin) router.replace('/(auth)/sign-in'); // a join link can sign in with its code
-      else if (userId && !hasFamily && !inJoin && !inDelete && (segments as string[])[1] !== 'family-setup') router.replace('/(auth)/family-setup');
+      else if (userId && !hasFamily && !inJoin && !inAccount && (segments as string[])[1] !== 'family-setup') router.replace('/(auth)/family-setup');
       else if (userId && hasFamily && inAuth) router.replace('/(tabs)');
     }, 0);
     return () => clearTimeout(t);
@@ -81,9 +82,13 @@ export default function RootLayout() {
           }}>
             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
             <Stack.Screen name="(auth)" options={{ headerShown: false }} />
-            <Stack.Screen name="family" options={{ title: 'Family & settings' }} />
+            <Stack.Screen name="family" options={{ title: '' }} />
+            <Stack.Screen name="settings" options={{ title: '' }} />
             <Stack.Screen name="delete-account" options={{ title: 'Delete account' }} />
-            <Stack.Screen name="reminders" options={{ title: 'Reminders' }} />
+            {/* old addresses that now open the Plan tab */}
+            <Stack.Screen name="reminders" options={{ headerShown: false, animation: 'none' }} />
+            <Stack.Screen name="calendar" options={{ headerShown: false, animation: 'none' }} />
+            <Stack.Screen name="today" options={{ headerShown: false, animation: 'none' }} />
             <Stack.Screen name="connected-accounts" options={{ title: 'Connected stores' }} />
             <Stack.Screen name="gifting/[groupId]" options={{ title: '' }} />
             <Stack.Screen name="shuffle/[groupId]" options={{ headerShown: false }} />

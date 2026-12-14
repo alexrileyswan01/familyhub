@@ -1,7 +1,6 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { Alert, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { AvatarStack, Button, Card, EmptyState, IconBadge, Screen, SectionHeader } from '@/components/ui';
 import { relativeDay } from '@/features/calendar-reminders/agenda';
 import { useAppStore, useCurrentUser, useFamilyMembers } from '@/store/appStore';
@@ -45,18 +44,9 @@ export default function GiftGroupScreen() {
         <View style={{ marginTop: spacing.md }}><AvatarStack users={members.filter((m) => group.memberIds.includes(m.id))} /></View>
       </Card>
 
+      {/* The gift exchange is promoted on Home and in Gifts; here it's just a quiet way back to the draw. */}
       {group.exchange && (
-        <Card style={{ backgroundColor: colors.primary }} onPress={() => router.push(`/shuffle/${group.id}`)}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-            <View style={{ flex: 1 }}>
-              <Text style={[type.label, { color: colors.onPrimary }]}>Open gift exchange</Text>
-              <Text style={[type.small, { color: colors.onPrimary, marginTop: 2 }]}>
-                {group.exchange.drawnAt ? 'Names are drawn. Peek privately at who you got.' : 'Set the rules and draw names.'}
-              </Text>
-            </View>
-            <Ionicons name="chevron-forward" size={20} color={colors.onPrimary} />
-          </View>
-        </Card>
+        <Button small variant="ghost" icon="sync-circle-outline" label="Open the gift exchange" onPress={() => router.push(`/shuffle/${group.id}`)} style={{ alignSelf: 'center', marginBottom: spacing.sm }} />
       )}
 
       {group.recipientIds.includes(me?.id ?? '') && hiddenCount > 0 && (
