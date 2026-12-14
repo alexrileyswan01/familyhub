@@ -7,7 +7,6 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { Easing, ReduceMotion, cancelAnimation, interpolate, runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBlur } from '@/components/ui';
-import { haptics } from '@/services/haptics';
 import { colors, fonts, radius, scheme, spacing } from '@/theme';
 
 type Action = { icon: keyof typeof Ionicons.glyphMap; title: string; sub: string; tint: string; href: string };
@@ -42,7 +41,7 @@ export function QuickAddSheet({ visible, onClose }: { visible: boolean; onClose:
   const drag = useSharedValue(0); // finger offset while swiping down
   const sheetH = useSharedValue(Math.round(screenH * 0.6));
 
-  const go = (href: string) => { haptics.tap(); onClose(); setTimeout(() => router.push(href as never), 180); };
+  const go = (href: string) => { onClose(); setTimeout(() => router.push(href as never), 180); };
 
   useEffect(() => {
     if (visible) {

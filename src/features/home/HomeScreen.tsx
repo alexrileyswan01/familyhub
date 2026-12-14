@@ -7,12 +7,14 @@ import { Avatar, balanced, Glass, GlowBackground } from '@/components/ui';
 import { AgendaItem, buildAgenda, kindStyle, relativeDay } from '@/features/calendar-reminders/agenda';
 import { needsAnswer } from '@/features/calendar-reminders/booking';
 import { canSeeTodo, homeFeed } from '@/features/plan/planLogic';
-import { haptics } from '@/services/haptics';
 import { useAppStore, useCurrentUser, useFamilyMembers } from '@/store/appStore';
 import { colors, fonts, radius, scheme, shadow, spacing } from '@/theme';
 import type { EventKind } from '@/types/models';
 import { HeroArt, hero } from './HomeHero';
+import { FamilyStrip } from './FamilyStrip';
+import { birthdaysSoon } from './homeStrip';
 import { NEEDS_ANSWER_CAP, NeedsAnswerCard } from './NeedsAnswerCard';
+import { WeekRibbon } from './WeekRibbon';
 
 type Kind = EventKind | 'todo';
 /** One line on Home: a calendar event, an automatic birthday, or an open to-do (reminder). */
@@ -28,7 +30,7 @@ const dayLabel = (iso: string) => {
 
 /**
  * Home, kept calm: a greeting and your avatar (it opens Family), the one thing up next with one
- * action, three rows for this week with a link to Plan, and at most one nudge (a gift exchange
+ * action, "Your family" faces (birthdays first), a 7-day ribbon and three rows for this week with a link to Plan, and at most one nudge (a gift exchange
  * waiting for its draw). Everything else lives in Plan, Gifts and Family.
  */
 export default function HomeScreen() {
@@ -67,6 +69,7 @@ export default function HomeScreen() {
   const needingShown = needing.slice(0, NEEDS_ANSWER_CAP);
   // Remember what was shown after the render commits, so answering keeps that row as a summary.
   useEffect(() => { needingShown.forEach((e) => shownIds.current.add(e.id)); });
+  const soon = useMemo(() => birthdaysSoon(items), [items]);
   const exchange = groups.find((g) => g.exchange && !g.exchange.drawnAt);
   const people = next ? members.filter((m) => next.assignedMemberIds.includes(m.id)) : [];
   const dateOf = (e: HomeItem) => encodeURIComponent(e.start);
@@ -112,7 +115,7 @@ export default function HomeScreen() {
             </Text>
           </View>
           {me && (
-            <Pressable onPress={() => { haptics.tap(); router.push('/family'); }} accessibilityRole="button" accessibilityLabel="Family, members and settings" hitSlop={6}
+            <Pressable onPress={() => { router.push('/family'); }} accessibilityRole="button" accessibilityLabel="Family, members and settings" hitSlop={6}
               style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}>
               <Avatar user={me} size={44} />
             </Pressable>
@@ -138,7 +141,7 @@ export default function HomeScreen() {
               </Text>
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 22 }}>
-              <Pressable onPress={() => { haptics.tap(); act(next); }} accessibilityRole="button"
+              <Pressable onPress={() => { act(next); }} accessibilityRole="button"
                 style={({ pressed }) => ({ height: 44, paddingLeft: 14, paddingRight: 18, borderRadius: 22, backgroundColor: hero.cta, flexDirection: 'row', alignItems: 'center', gap: 6, opacity: pressed ? 0.85 : 1 })}>
                 <Ionicons name={next ? action[next.kind].icon : 'add'} size={16} color={hero.ink} />
                 <Text textBreakStrategy="simple" style={{ fontFamily: fonts.bodyBold, fontSize: 14, color: hero.ink }}>{next ? action[next.kind].label : 'Add an event'}</Text>
@@ -161,16 +164,20 @@ export default function HomeScreen() {
           onOpen={(e) => router.push(`/(tabs)/plan?view=calendar&date=${encodeURIComponent(e.start)}` as never)}
           onSeeAll={() => router.push('/(tabs)/plan?view=calendar' as never)} />
 
-        {/* ---------- This week: three rows, the rest is in Plan ---------- */}
+        {/* ---------- Your family: faces at a glance, birthdays first ---------- */}
+        <FamilyStrip members={members} soon={soon} meId={me?.id} onOpen={() => router.push('/family')} />
+
+        {/* ---------- This week: the next 7 days, three rows, the rest is in Plan ---------- */}
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 22, marginBottom: 8 }}>
           <Text textBreakStrategy="simple" accessibilityRole="header" style={{ fontFamily: fonts.displayMedium, fontSize: 20, color: colors.text }}>This week</Text>
           <Pressable onPress={() => router.push('/(tabs)/plan' as never)} hitSlop={10} accessibilityRole="button" accessibilityLabel="See the whole plan" style={{ minHeight: 40, justifyContent: 'center' }}>
             <Text textBreakStrategy="simple" style={{ fontFamily: fonts.bodyBold, fontSize: 14, color: colors.primaryDark }}>See plan</Text>
           </Pressable>
         </View>
+        <WeekRibbon items={items} onDay={(d) => router.push(('/(tabs)/plan?view=calendar&date=' + encodeURIComponent(d.toISOString())) as never)} />
         <Glass rounded={24} style={{ paddingHorizontal: 16, paddingVertical: 4 }}>
           {thisWeek.map((e, i) => (
-            <Pressable key={e.id} onPress={() => { haptics.tap(); view(e); }} accessibilityRole="button"
+            <Pressable key={e.id} onPress={() => { view(e); }} accessibilityRole="button"
               style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, opacity: pressed ? 0.7 : 1,
                 borderTopWidth: i ? 1 : 0, borderTopColor: colors.border })}>
               <View style={{ width: 40, height: 40, borderRadius: 13, borderCurve: 'continuous', backgroundColor: tileTint[e.kind] + (scheme === 'dark' ? '30' : 'AA'), alignItems: 'center', justifyContent: 'center' }}>
@@ -194,7 +201,7 @@ export default function HomeScreen() {
 
         {/* ---------- One nudge: a gift exchange waiting for its draw ---------- */}
         {exchange && (
-          <Pressable onPress={() => { haptics.tap(); router.push(`/shuffle/${exchange.id}`); }} accessibilityRole="button"
+          <Pressable onPress={() => { router.push(`/shuffle/${exchange.id}`); }} accessibilityRole="button"
             style={({ pressed }) => ({ marginTop: 14, opacity: pressed ? 0.85 : 1 })}>
             <Glass tint="mint" rounded={24} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 }}>
               <View style={{ width: 44, height: 44, borderRadius: 14, borderCurve: 'continuous', backgroundColor: scheme === 'dark' ? colors.surfaceAlt : '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>

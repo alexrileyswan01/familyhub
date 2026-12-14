@@ -3,7 +3,6 @@ import React, { useState } from 'react';
 import { Alert, Pressable, Share, Text, View } from 'react-native';
 import { Button, Chip, ChipRow, Field, Sheet } from '@/components/ui';
 import { toast } from '@/components/Toast';
-import { haptics } from '@/services/haptics';
 import { dispatchZap } from '@/services/zapierService';
 import { sendInviteEmail } from '@/services/cloud';
 import { useAppStore, useCurrentUser } from '@/store/appStore';
@@ -61,7 +60,6 @@ export function InviteSheet({ visible, onClose }: { visible: boolean; onClose: (
         toast(r.data.note ?? 'Invite saved, but email isn’t on yet. Share the link instead.', 'warn');
         return Share.share({ message: `Join ${family.name} on Merrily 🏡\n${joinLink(r.data.code, family.name)}\nOr enter code: ${r.data.code}` });
       }
-      haptics.success();
       return toast(`Invite emailed to ${to} 💌`, 'success');
     }
 
@@ -75,7 +73,6 @@ export function InviteSheet({ visible, onClose }: { visible: boolean; onClose: (
     const r = await dispatchZap({ type: 'invite.send', invite, familyName: family.name, inviterName: me?.name ?? 'Your family', inviteUrl: joinLink(invite.code, family.name) });
     setSending(false);
     if (!r.ok) return toast(`Invite saved, but sending failed (${r.error}). You can share the link instead.`, 'warn');
-    haptics.success();
     setInviteTo('');
     toast(r.dryRun ? `Invite created (demo: no ${isEmail ? 'email' : 'text'} actually sent)` : 'Invite sent! 💌', 'success');
   };

@@ -4,7 +4,6 @@ import { ActivityIndicator, Pressable, Share, Text, View } from 'react-native';
 import { Button, Sheet } from '@/components/ui';
 import { toast } from '@/components/Toast';
 import { MatchLink, matchLinksFor } from '@/services/cloud';
-import { haptics } from '@/services/haptics';
 import { colors, fonts, radius, spacing, type } from '@/theme';
 
 /**
@@ -23,7 +22,6 @@ export function MatchLinksSheet({ groupId, groupName, onClose }: { groupId: stri
   useEffect(() => { load(); }, [load]);
 
   const send = async (l: MatchLink) => {
-    haptics.tap();
     const first = l.name.split(' ')[0];
     try {
       await Share.share({
