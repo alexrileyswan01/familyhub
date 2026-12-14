@@ -18,7 +18,7 @@ const tab = (icon: keyof typeof Ionicons.glyphMap, iconActive: keyof typeof Ioni
     </View>
   );
 
-// Our own tab label: Android measured the default one too narrow ("Ho…", "Tod…"), especially with
+// Our own tab label: Android measured the default one too narrow ("Ho…", "Gif…"), especially with
 // the phone's larger text setting. A fixed-width, centered label with capped text scaling always fits.
 const tabLabel = (title: string) => ({ color }: { color: string }) => (
   <Text numberOfLines={1} maxFontSizeMultiplier={1.2} adjustsFontSizeToFit minimumFontScale={0.85}
@@ -85,7 +85,7 @@ export default function TabsLayout() {
         screenOptions={{
           headerShown: false,
           animation: 'fade', // switching sections cross-fades quietly: no sliding or shaking
-          lazy: false, // build every section at launch so the first tap on Calendar or Gifting is instant
+          lazy: false, // build every section at launch so the first tap on Plan or Gifts is instant
           tabBarHideOnKeyboard: true, // get the floating bar out of the way while typing
           tabBarActiveTintColor: colors.tabActive,
           tabBarInactiveTintColor: colors.textMuted,
@@ -99,9 +99,9 @@ export default function TabsLayout() {
         }}
       >
         <Tabs.Screen name="index" options={{ title: 'Home', tabBarLabel: tabLabel('Home'), tabBarIcon: tab('home-outline', 'home') }} />
-        <Tabs.Screen name="calendar" options={{ title: 'Today', tabBarLabel: tabLabel('Today'), tabBarIcon: tab('calendar-outline', 'calendar') }} />
+        <Tabs.Screen name="plan" options={{ title: 'Plan', tabBarLabel: tabLabel('Plan'), tabBarIcon: tab('calendar-outline', 'calendar') }} />
         <Tabs.Screen name="add" options={{ title: 'Add', tabBarButton: () => <PlusButton open={sheetOpen} onPress={() => setSheetOpen(true)} /> }} />
-        <Tabs.Screen name="gifting" options={{ title: 'Gifting', tabBarLabel: tabLabel('Gifting'), tabBarIcon: tab('gift-outline', 'gift') }} />
+        <Tabs.Screen name="gifting" options={{ title: 'Gifts', tabBarLabel: tabLabel('Gifts'), tabBarIcon: tab('gift-outline', 'gift') }} />
         <Tabs.Screen name="games" options={{ title: 'Games', tabBarLabel: tabLabel('Games'), tabBarIcon: tab('game-controller-outline', 'game-controller') }} />
         {/* Helper lives in the + drawer now; the screen stays reachable, just not as a tab. */}
         <Tabs.Screen name="assistant" options={{ title: 'Helper', href: null }} />

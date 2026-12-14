@@ -1,19 +1,17 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { AvatarStack, Button, Card, Chip, ChipRow, EmptyState, Field, Glass, IconButton, Screen, SectionHeader, Sheet } from '@/components/ui';
+import { AvatarStack, Button, Card, Chip, ChipRow, EmptyState, Field, Glass, IconButton, SectionHeader, Sheet } from '@/components/ui';
 import { toast, undoToast } from '@/components/Toast';
 import { syncEventToDevice, removeEventFromDevice } from '@/services/calendarService';
 import { haptics } from '@/services/haptics';
 import { dispatchZap, isZapConfigured } from '@/services/zapierService';
-import { useAppStore, useCanChangeItem, useCanToggleReminder, useCurrentUser, useFamilyMembers } from '@/store/appStore';
+import { useAppStore, useCanChangeItem, useFamilyMembers } from '@/store/appStore';
 import { NOT_YOURS_MESSAGE } from '@/services/editRights';
 import { colors, fonts, radius, spacing, tabular, type } from '@/theme';
-import type { EventKind, FamilyEvent, ReminderItem } from '@/types/models';
+import type { EventKind, FamilyEvent } from '@/types/models';
 import { AgendaItem, buildAgenda, kindStyle, relativeDay } from './agenda';
-import { ReminderEditor } from './ReminderRow';
-import { TodayCards } from './TodayCards';
 import { WhenPicker } from './WhenPicker';
 
 const sameDay = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
@@ -26,23 +24,22 @@ const weekOf = (d: Date) => {
   return Array.from({ length: 7 }, (_, i) => new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i));
 };
 
+/** What Plan asked the calendar to do on arrival: jump to a day, and/or open a new event (optionally titled). */
+export type CalendarRequest = { key: number; newEvent: boolean; date?: string; title?: string };
+
 /**
- * Today (Merrily board): title + date with a round +, a week strip, the day's plans as cards with
- * time and people, and a to-do card with checkboxes. The month grid, highlight cards and the
- * upcoming list are all still here, below (the calendar button swaps the week strip for the month).
+ * Plan › Calendar: a week strip (or the whole month), the picked day's plans, then everything
+ * coming up. Adding happens through the + in the tab bar (or the empty state), so there's no
+ * second add button here. To-dos live in Plan › To-dos.
  */
-export default function CalendarScreen() {
+export function CalendarView({ showMonth, request }: { showMonth: boolean; request?: CalendarRequest | null }) {
   const members = useFamilyMembers();
-  const me = useCurrentUser();
   const events = useAppStore((s) => s.events);
   const groups = useAppStore((s) => s.groups);
-  const reminders = useAppStore((s) => s.reminders);
+  const router = useRouter();
   const [month, setMonth] = useState(() => { const d = new Date(); d.setDate(1); return d; });
   const [selected, setSelected] = useState(new Date());
   const [editing, setEditing] = useState<Partial<FamilyEvent> | null>(null);
-  const [showMonth, setShowMonth] = useState(false);
-  const [todoEditing, setTodoEditing] = useState<Partial<ReminderItem> | null>(null);
-  const [justDone, setJustDone] = useState<Set<string>>(new Set()); // ticked this visit: stay visible, struck through
 
   const all = useMemo(() => {
     // From the earlier of last month and the selected week, so the week strip's dots are right across month edges.
@@ -69,43 +66,25 @@ export default function CalendarScreen() {
   const selRel = relativeDay(selected.toISOString());
   const selDate = selected.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
   const dayTitle = selRel === 'Today' ? 'Today' : selRel === 'Tomorrow' ? `Tomorrow · ${selDate}` : selDate;
-  const longDate = selected.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
 
-  // Open to-dos I can see (shared, or mine), soonest first; ones ticked just now stay put so they can be unticked.
-  const todos = reminders
-    .filter((r) => (r.shared || r.createdBy === me?.id) && (!r.completed || justDone.has(r.id)))
-    .sort((a, b) => (a.dueAt ?? '9999').localeCompare(b.dueAt ?? '9999'))
-    .slice(0, 4);
-
-  const openNew = () => {
-    const d = new Date(selected); d.setHours(17, 0, 0, 0);
-    setEditing({ start: d.toISOString(), kind: 'event', allDay: false, assignedMemberIds: [] });
+  const openNew = (day = selected, title?: string) => {
+    const d = new Date(day); d.setHours(17, 0, 0, 0);
+    setEditing({ start: d.toISOString(), kind: 'event', allDay: false, assignedMemberIds: [], title });
   };
   const pick = (d: Date) => { haptics.select(); setSelected(d); setMonth(new Date(d.getFullYear(), d.getMonth(), 1)); };
   const shiftWeek = (n: number) => pick(new Date(selected.getFullYear(), selected.getMonth(), selected.getDate() + n * 7));
-  // Links from Home and the + drawer: ?date= jumps to a day, ?new=1 opens a new event (optionally on that day, with a title).
-  const { new: newParam, date: dateParam, title: titleParam } = useLocalSearchParams<{ new?: string; date?: string; title?: string }>();
-  const router = useRouter();
+  // Links from Home and the + drawer: jump to a day, and/or open a new event (optionally on that day, with a title).
   useEffect(() => {
-    if (!newParam && !dateParam) return;
-    const day = dateParam ? new Date(dateParam) : selected;
-    if (dateParam) { setSelected(day); setMonth(new Date(day.getFullYear(), day.getMonth(), 1)); }
-    if (newParam) {
-      const d = new Date(day); d.setHours(17, 0, 0, 0);
-      setEditing({ start: d.toISOString(), kind: 'event', allDay: false, assignedMemberIds: [], title: titleParam || undefined });
-    }
-    router.setParams({ new: undefined, date: undefined, title: undefined });
-  }, [newParam, dateParam]);
+    if (!request) return;
+    const day = request.date ? new Date(request.date) : selected;
+    if (request.date && !Number.isNaN(day.getTime())) { setSelected(day); setMonth(new Date(day.getFullYear(), day.getMonth(), 1)); }
+    if (request.newEvent) openNew(Number.isNaN(day.getTime()) ? selected : day, request.title || undefined);
+  }, [request?.key]);
 
   const openEvent = (e: AgendaItem) => (e.href ? router.push(e.href as never) : !e.virtual && setEditing(e));
 
   return (
-    <Screen title="Today" subtitle={longDate} right={
-      <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-        <RoundButton icon={showMonth ? 'calendar' : 'calendar-outline'} label={showMonth ? 'Show the week' : 'Show the whole month'} onPress={() => setShowMonth(!showMonth)} />
-        <RoundButton icon="add" label="Add event" onPress={openNew} />
-      </View>
-    }>
+    <>
       {showMonth ? (
         <Card>
           <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: spacing.sm }}>
@@ -145,20 +124,14 @@ export default function CalendarScreen() {
         <WeekStrip selected={selected} all={all} onPick={pick} onShift={shiftWeek} />
       )}
 
-      <SectionHeader title={dayTitle} action="+ Add" onAction={openNew} />
+      <SectionHeader title={dayTitle} />
       {dayEvents.length === 0
         ? <Text style={[type.small, { marginBottom: spacing.md }]}>Nothing planned. A free day! ☕</Text>
         : dayEvents.map((e, i) => <EventCard key={e.id} event={e} index={i} onPress={() => openEvent(e)} />)}
 
-      <SectionHeader title="To-dos" action="See all" onAction={() => router.push('/reminders')} />
-      <TodoCard todos={todos} onToggle={(id) => setJustDone((s) => new Set(s).add(id))} onEdit={(r) => setTodoEditing(r)} onAdd={() => setTodoEditing({})} />
-
-      <SectionHeader title="Highlights" />
-      <TodayCards heading={false} />
-
-      <SectionHeader title="Upcoming" />
+      <SectionHeader title="Coming up" />
       {upcoming.length === 0
-        ? <EmptyState emoji="🗓️" title="Your calendar is wide open" body="Add a birthday, holiday dinner or soccer game." actionLabel="Add event" onAction={openNew} />
+        ? <EmptyState emoji="🗓️" title="Your calendar is wide open" body="Add a birthday, a family dinner or a soccer game." actionLabel="Add event" onAction={() => openNew()} />
         : upcoming.map((e, i) => <EventCard key={e.id} event={e} index={i} showDate onPress={() => openEvent(e)} />)}
       {(moreHolidays || allHolidays) && (
         <Button small variant="ghost" label={allHolidays ? 'Show fewer holidays' : 'Show all holidays'} icon={allHolidays ? 'chevron-up' : 'chevron-down'}
@@ -166,13 +139,12 @@ export default function CalendarScreen() {
       )}
 
       {editing && <EventEditor initial={editing} onClose={() => setEditing(null)} />}
-      {todoEditing && <ReminderEditor visible initial={todoEditing.id ? todoEditing : undefined} onClose={() => setTodoEditing(null)} />}
-    </Screen>
+    </>
   );
 }
 
-/** 44pt glass circle in the header (the board's round +). */
-function RoundButton({ icon, label, onPress }: { icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void }) {
+/** 44pt glass circle in the header (the board's round buttons). */
+export function RoundButton({ icon, label, onPress }: { icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void }) {
   return (
     <Pressable onPress={() => { haptics.tap(); onPress(); }} accessibilityRole="button" accessibilityLabel={label} hitSlop={4}
       style={({ pressed }) => ({ opacity: pressed ? 0.75 : 1 })}>
@@ -228,58 +200,8 @@ function WeekStrip({ selected, all, onPick, onShift }: { selected: Date; all: Ag
   );
 }
 
-/** One glass card of to-dos with square checkboxes; tap the box to tick, the words to edit. */
-function TodoCard({ todos, onToggle, onEdit, onAdd }: { todos: ReminderItem[]; onToggle: (id: string) => void; onEdit: (r: ReminderItem) => void; onAdd: () => void }) {
-  const toggle = useAppStore((s) => s.toggleReminder);
-  const users = useAppStore((s) => s.users);
-  const canToggle = useCanToggleReminder();
-  if (todos.length === 0) {
-    return (
-      <Card onPress={onAdd} style={{ paddingVertical: 14 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-          <Ionicons name="checkmark-done-outline" size={22} color={colors.sage} />
-          <View style={{ flex: 1 }}>
-            <Text style={[type.label, { fontSize: 15 }]}>All caught up</Text>
-            <Text style={type.small}>Tap to add a to-do for the family</Text>
-          </View>
-          <Ionicons name="add" size={20} color={colors.primaryDark} />
-        </View>
-      </Card>
-    );
-  }
-  return (
-    <Glass rounded={radius.md} style={{ paddingHorizontal: spacing.lg, paddingVertical: 4, marginBottom: spacing.md }}>
-      {todos.map((r, i) => {
-        const done = r.completed;
-        const who = r.assignedMemberId ? users[r.assignedMemberId]?.name?.replace(/^(Grandma|Grandpa)\s+/, '') : undefined;
-        const overdue = !done && r.dueAt && new Date(r.dueAt) < new Date();
-        const when = r.dueAt ? `${relativeDay(r.dueAt)} · ${timeOf(r.dueAt)}` : 'No due date';
-        const sub = [when, r.recurrence !== 'none' ? `repeats ${r.recurrence}` : '', who, r.shared ? '' : '🔒 personal'].filter(Boolean).join(' · ');
-        return (
-          <View key={r.id} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: 10,
-            borderTopWidth: i ? 1 : 0, borderTopColor: colors.border }}>
-            <Pressable onPress={() => { if (!canToggle(r)) return toast(NOT_YOURS_MESSAGE, 'info'); done ? haptics.tap() : haptics.success(); onToggle(r.id); toggle(r.id); }} hitSlop={11}
-              accessibilityRole="checkbox" accessibilityState={{ checked: done, disabled: !canToggle(r) }} accessibilityLabel={r.title}
-              style={{ width: 26, height: 26, borderRadius: 8, borderWidth: 2, alignItems: 'center', justifyContent: 'center',
-                borderColor: done ? colors.sage : colors.textMuted, backgroundColor: done ? colors.sage : 'transparent' }}>
-              {done && <Ionicons name="checkmark" size={18} color={colors.white} />}
-            </Pressable>
-            <Pressable style={{ flex: 1 }} onPress={() => onEdit(r)} accessibilityRole="button" accessibilityHint="Edit this to-do">
-              <Text textBreakStrategy="simple" numberOfLines={2}
-                style={{ fontFamily: fonts.bodyBold, fontSize: 15, lineHeight: 20, color: done ? colors.textMuted : colors.text, textDecorationLine: done ? 'line-through' : 'none' }}>
-                {r.title}
-              </Text>
-              <Text textBreakStrategy="simple" numberOfLines={1} style={[type.small, { lineHeight: 18 }, overdue ? { color: colors.danger } : null]}>{sub}</Text>
-            </Pressable>
-          </View>
-        );
-      })}
-    </Glass>
-  );
-}
-
 /** Event card (board): soft tile with its icon, time in coral, title, a detail line, and who's going. */
-function EventCard({ event, index, onPress, showDate }: { event: AgendaItem; index: number; onPress: () => void; showDate?: boolean }) {
+export function EventCard({ event, index, onPress, showDate }: { event: AgendaItem; index: number; onPress: () => void; showDate?: boolean }) {
   const members = useFamilyMembers();
   const k = kindStyle[event.kind];
   const rel = relativeDay(event.start);
@@ -313,7 +235,7 @@ function EventCard({ event, index, onPress, showDate }: { event: AgendaItem; ind
 
 const KINDS: EventKind[] = ['event', 'birthday', 'holiday', 'gift-deadline'];
 
-function EventEditor({ initial, onClose }: { initial: Partial<FamilyEvent>; onClose: () => void }) {
+export function EventEditor({ initial, onClose }: { initial: Partial<FamilyEvent>; onClose: () => void }) {
   const members = useFamilyMembers();
   const { addEvent, updateEvent, deleteEvent, restoreEvent, family } = useAppStore();
   // Kids and guests can look at events others added, but not change or delete them.
