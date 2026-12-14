@@ -7,7 +7,7 @@
 | Navigation | `expo-router` (file-based) with a bottom tab group | Native stack/tab conventions on both platforms, deep links for invites |
 | State | `zustand` + `persist` → AsyncStorage | Small, typed, no boilerplate; easy to replace with a backend sync later |
 | Animation | `react-native-reanimated` + `react-native-svg` | 60fps wheel spin and card flips on the UI thread |
-| Device | `expo-calendar`, `expo-notifications`, `expo-haptics`, `expo-clipboard`, `expo-sharing` | Wrapped in `src/services/*` with permission flows and fallbacks |
+| Device | `expo-calendar`, `expo-notifications`, `expo-clipboard`, `expo-sharing` | Wrapped in `src/services/*` with permission flows and fallbacks |
 | Dates | `date-fns` | Tree-shakable, immutable |
 
 ## Folder structure
@@ -34,7 +34,6 @@ src/
     zapierService.ts         # Webhook dispatcher with dry-run fallback
     llmService.ts            # LLMProvider interface: SupabaseAIProvider (ai-proxy edge function) + MockProvider
     retailers/               # RetailerAdapter interface: amazon, target, mock sandbox
-    haptics.ts
   features/
     auth/  family/  home/  calendar-reminders/  gifting/
     shuffle-wheel/           # derangement.ts (pure), ShuffleWheel.tsx (SVG), ShuffleScreen.tsx
