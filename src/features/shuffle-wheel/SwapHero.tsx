@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Circle, Defs, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { colors, fonts, radius } from '@/theme';
 
 /**
@@ -59,25 +59,8 @@ export function SwapSky() {
   );
 }
 
-/** The softly lit gift box. */
-export function SwapGift({ size = 210 }: { size?: number }) {
-  return (
-    <Svg width={size} height={size * 0.92} viewBox="90 190 230 212" accessible={false}>
-      <Defs>
-        <LinearGradient id="sw-box" x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor={swapHero.box[0]} /><Stop offset="1" stopColor={swapHero.box[1]} /></LinearGradient>
-        <LinearGradient id="sw-side" x1="0" y1="0" x2="1" y2="0"><Stop offset="0" stopColor={swapHero.side[0]} /><Stop offset="1" stopColor={swapHero.side[1]} /></LinearGradient>
-      </Defs>
-      <Ellipse cx="205" cy="392" rx="110" ry="12" fill={swapHero.shadow} opacity={0.35} />
-      <G transform="rotate(-6 205 300)">
-        <Rect x="130" y="250" width="150" height="140" rx="16" fill="url(#sw-box)" />
-        <Rect x="250" y="250" width="30" height="140" rx="12" fill="url(#sw-side)" opacity={0.55} />
-        <Rect x="120" y="222" width="170" height="40" rx="14" fill={swapHero.lid} />
-        <Rect x="194" y="222" width="22" height="168" fill={swapHero.ribbon} />
-        <Path d="M205 222c-22-36-62-22-44-4s44 4 44 4zm0 0c22-36 62-22 44-4s-44 4-44 4z" fill="none" stroke={swapHero.ribbon} strokeWidth={9} strokeLinejoin="round" />
-      </G>
-    </Svg>
-  );
-}
+/** The softly lit gift box, now animated (bobs, lid rocks, lid pops on the draw). See AnimatedGift. */
+export { AnimatedGift as SwapGift } from './AnimatedGift';
 
 /** Frosted round button on the hero (back, more, who's in, wishlists). */
 export function GlassButton({ icon, label, onPress, size = 40 }: { icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void; size?: number }) {

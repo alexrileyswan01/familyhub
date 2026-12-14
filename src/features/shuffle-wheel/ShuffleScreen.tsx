@@ -18,6 +18,7 @@ import { MatchLinksSheet } from './MatchLinksSheet';
 import { SecretQuestions } from './SecretQuestions';
 import { ShoppingProgress } from './ShoppingProgress';
 import { clampStep, SWAP_STEPS } from '@/features/plan/planLogic';
+import { AnimatedGift } from './AnimatedGift';
 import { CountdownBar, GlassButton, SwapGift, swapHero, SwapSky, TagPill } from './SwapHero';
 import { isoToDay, SecretGiverCard, SwapSettings, swapDayLabel } from './SwapSettings';
 import { exchangeLabel } from './occasion';
@@ -48,6 +49,12 @@ export default function ShuffleScreen() {
   const keyboard = useKeyboardHeight();
   const keepVisible = useKeepFieldVisible();
   const repeatNote = useRef(false); // a ref, because the wheel calls onSpinEnd from its own animation
+  const wasSpinning = useRef(false);
+  const [celebrate, setCelebrate] = useState(0); // bumps when the wheel finishes, so the gift's lid pops
+  useEffect(() => {
+    if (wasSpinning.current && !spinning) setCelebrate((c) => c + 1);
+    wasSpinning.current = spinning;
+  }, [spinning]);
   const meId = me?.id;
   const amGiver = Boolean(group && meId && allAssignments.some((a) => a.groupId === group.id && a.giverId === meId));
   const swapDate = group?.date;
@@ -174,7 +181,7 @@ export default function ShuffleScreen() {
       <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top, backgroundColor: swapHero.sky[0], zIndex: 2 }} />
       <ScrollView {...keepVisible} contentContainerStyle={{ paddingBottom: (keyboard > 0 ? keyboard : insets.bottom) + 48 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets showsVerticalScrollIndicator={false}>
         {/* ---------- Sunset hero ---------- */}
-        <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 22, paddingBottom: 60, backgroundColor: swapHero.sky[1], overflow: 'hidden' }}>
+        <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 22, paddingBottom: 60, backgroundColor: swapHero.sky[1], overflow: 'visible' }}>
           <SwapSky />
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <GlassButton icon="chevron-back" label="Back" onPress={() => router.back()} />
@@ -191,7 +198,7 @@ export default function ShuffleScreen() {
                 <ShuffleWheel members={participants} spinKey={spinKey} onSpinEnd={onSpinEnd} size={236} />
               </View>
             )}
-            {!spinning && <SwapGift size={170} />}
+            {!spinning && <SwapGift size={170} celebrateKey={celebrate} open={holding} popScale={0.75} liftRoom={44} />}
           </View>
 
           <TagPill>{tag}</TagPill>
@@ -402,11 +409,15 @@ function RevealModal({ assignment, budget, onClose }: { assignment: GiftAssignme
                 style={{ width: 240, height: 240, borderRadius: 120, backgroundColor: holding ? colors.surface : colors.primary, alignItems: 'center', justifyContent: 'center' }}>
                 {holding ? (
                   <Animated.View entering={FadeIn.duration(180)} style={{ alignItems: 'center' }}>
-                    <Avatar user={receiver} size={88} />
+                    <AnimatedGift size={84} shadow={false} idle={false} open popScale={0.7} />
+                    <Avatar user={receiver} size={72} />
                     <Text style={[type.title, { marginTop: spacing.sm }]}>{receiver?.name}</Text>
                   </Animated.View>
                 ) : (
-                  <Text style={{ color: colors.onPrimary, fontSize: 20, fontFamily: fonts.bodyBold, textAlign: 'center' }}>🎁{'\n'}Press & hold{'\n'}to reveal</Text>
+                  <View style={{ alignItems: 'center' }}>
+                    <AnimatedGift size={96} shadow={false} />
+                    <Text style={{ color: colors.onPrimary, fontSize: 20, fontFamily: fonts.bodyBold, textAlign: 'center', marginTop: 4 }}>Press & hold{'\n'}to reveal</Text>
+                  </View>
                 )}
               </Pressable>
               <Text style={[type.small, { textAlign: 'center', marginTop: spacing.md }]}>

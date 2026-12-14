@@ -304,12 +304,12 @@ export function SectionHeader({ title, action, onAction }: { title: string; acti
   );
 }
 
-export function EmptyState({ emoji, title, body, actionLabel, onAction }: {
-  emoji: string; title: string; body?: string; actionLabel?: string; onAction?: () => void;
+export function EmptyState({ emoji, art, title, body, actionLabel, onAction }: {
+  emoji: string; art?: ReactNode; title: string; body?: string; actionLabel?: string; onAction?: () => void;
 }) {
   return (
     <Glass tint="lavender" rounded={radius.lg} style={{ alignItems: 'center', padding: spacing.xl, marginVertical: spacing.sm }}>
-      <Text style={{ fontSize: 48 }}>{emoji}</Text>
+      {art ?? <Text style={{ fontSize: 48 }}>{emoji}</Text>}
       <Text style={[type.h2, { textAlign: 'center', marginTop: spacing.sm }]} {...balanced}>{title}</Text>
       {body ? <Text style={[type.body, { textAlign: 'center', color: colors.textMuted, marginTop: 4 }]}>{body}</Text> : null}
       {actionLabel && onAction ? <Button label={actionLabel} onPress={onAction} style={{ marginTop: spacing.lg }} /> : null}
