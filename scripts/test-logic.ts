@@ -16,6 +16,9 @@ import {
   applyRsvp, bookingLine, isBookableKind, nextRsvp, parseSlotLabels, slotAction, slotsFor, summarizeRsvps, summarizeSlots,
 } from '../src/features/calendar-reminders/booking.ts';
 import { rsvpFromRow, rsvpToRow, slotFromRow, slotToRow } from '../src/services/cloud/mappers.ts';
+import {
+  applyQuietHours, DEFAULT_EVENT_ALERT_PREFS, diffEventAlerts, EVENT_ALERT_KIND, leadTime, planEventAlerts,
+} from '../src/services/eventAlerts.ts';
 import { cleanOccasionLabel, exchangeLabel, OCCASION_SUGGESTIONS } from '../src/features/shuffle-wheel/occasion.ts';
 
 let passed = 0;
@@ -458,6 +461,57 @@ test('cloud: rsvp and slot rows round trip, claims are never written directly', 
   assert.equal('claimed_by' in s, false);
   assert.deepEqual(slotFromRow({ ...s, claimed_by: null, created_by: 'h' }), { id: 's', eventId: 'e', label: 'Dessert', position: 2, claimedById: undefined, createdBy: 'h' });
   assert.deepEqual(Object.keys(slotToRow({ label: 'Pie' })).sort(), ['label', 'updated_at']); // a rename sends only the label
+});
+
+// ---- event alerts (reminders before events) ----
+test('event alerts: lead times, 1 day before is calendar-based across daylight saving', () => {
+  const e = { start: new Date(2027, 2, 14, 10, 0).toISOString(), allDay: false }; // US clocks change on Mar 14, 2027
+  assert.equal(leadTime(e, 'at').getTime(), new Date(2027, 2, 14, 10, 0).getTime());
+  assert.equal(leadTime(e, '1h').getTime(), new Date(2027, 2, 14, 9, 0).getTime());
+  assert.equal(leadTime(e, '1d').getTime(), new Date(2027, 2, 13, 10, 0).getTime()); // same wall-clock time, not minus 24h
+  const allDay = { start: new Date(2027, 0, 5).toISOString(), allDay: true };
+  assert.equal(leadTime(allDay, 'at').getTime(), new Date(2027, 0, 5, 9).getTime());
+  assert.equal(leadTime(allDay, '1d').getTime(), new Date(2027, 0, 4, 9).getTime());
+});
+
+test('event alerts: quiet hours shift to 7 AM, or drop if that is after the start', () => {
+  const q = { quiet: true, quietStart: 22, quietEnd: 7 };
+  const start = new Date(2026, 11, 20, 18);
+  assert.equal(applyQuietHours(new Date(2026, 11, 19, 23), start, q)!.getTime(), new Date(2026, 11, 20, 7).getTime()); // 11 PM -> next 7 AM
+  assert.equal(applyQuietHours(new Date(2026, 11, 20, 6, 30), start, q)!.getTime(), new Date(2026, 11, 20, 7).getTime()); // 6:30 -> 7
+  assert.equal(applyQuietHours(new Date(2026, 11, 20, 12), start, q)!.getTime(), new Date(2026, 11, 20, 12).getTime()); // daytime stays
+  assert.equal(applyQuietHours(new Date(2026, 11, 20, 6), new Date(2026, 11, 20, 7), q), null); // 7 AM would be at the start: dropped
+  assert.equal(applyQuietHours(new Date(2026, 11, 19, 23), start, { ...q, quiet: false })!.getHours(), 23);
+});
+
+test('event alerts: per person, Can’t go cancels, slots the evening before, generic text by default', () => {
+  const now = new Date(2026, 11, 14, 9).getTime();
+  const ev = (id: string, d: number, h = 18) => ({ id, familyId: 'f', title: 'Dinner ' + id, kind: 'event' as const, start: new Date(2026, 11, d, h).toISOString(), allDay: false, assignedMemberIds: [], createdBy: 'x' });
+  const events = [ev('a', 20), ev('b', 21), ev('past', 13), ev('far', 14 + 60)];
+  const prefs = { ...DEFAULT_EVENT_ALERT_PREFS, leads: { a: '1h' as const, b: '1d' as const, past: '1h' as const, far: '1d' as const } };
+  const slots = [{ id: 's1', eventId: 'a', label: 'Flan', position: 0, claimedById: 'me' }, { id: 's2', eventId: 'a', label: 'Ice', position: 1, claimedById: 'rosa' }];
+  let plan = planEventAlerts(events, [], slots, 'me', prefs, now);
+  assert.deepEqual(plan.map((p) => p.key), ['event:a:slot:s1', 'event:a:lead', 'event:b:lead']);
+  assert.equal(plan[0].at, new Date(2026, 11, 19, 18).getTime());
+  assert.equal(plan[0].body.includes('Flan'), false); // details off: nothing about the event on the lock screen
+  assert.equal(planEventAlerts(events, [], slots, 'me', { ...prefs, details: true }, now)[0].title, 'You’re bringing Flan tomorrow');
+  plan = planEventAlerts(events, [{ eventId: 'a', memberId: 'me', status: 'no' }], slots, 'me', prefs, now);
+  assert.deepEqual(plan.map((p) => p.key), ['event:b:lead']); // Can't go: no alerts for that event
+  assert.deepEqual(planEventAlerts(events, [], slots, 'me', { ...prefs, slots: false }, now).map((p) => p.key), ['event:a:lead', 'event:b:lead']);
+  assert.deepEqual(planEventAlerts(events, [], slots, null, prefs, now), []);
+  assert.equal(planEventAlerts(events, [], slots, 'me', prefs, now, 1).length, 1); // the iOS cap: soonest kept
+});
+
+test('event alerts: sync keeps matching alerts, replaces changed ones, never touches to-do alerts', () => {
+  const now = new Date(2026, 11, 14, 9).getTime();
+  const e = { id: 'a', familyId: 'f', title: 'Dinner', kind: 'event' as const, start: new Date(2026, 11, 20, 18).toISOString(), allDay: false, assignedMemberIds: [], createdBy: 'x' };
+  const prefs = { ...DEFAULT_EVENT_ALERT_PREFS, leads: { a: '1h' as const } };
+  const [want] = planEventAlerts([e], [], [], 'me', prefs, now);
+  const keep = { id: 'n1', kind: EVENT_ALERT_KIND, key: want.key, sig: want.sig };
+  assert.deepEqual(diffEventAlerts([want], [keep, { id: 'todo', kind: 'reminder' }, { id: 'swap', kind: 'swap' }]), { cancel: [], schedule: [] });
+  const moved = planEventAlerts([{ ...e, start: new Date(2026, 11, 20, 19).toISOString() }], [], [], 'me', prefs, now);
+  assert.deepEqual(diffEventAlerts(moved, [keep]), { cancel: ['n1'], schedule: moved }); // event moved: reschedule
+  assert.deepEqual(diffEventAlerts([], [keep, { ...keep, id: 'dup' }]).cancel, ['n1', 'dup']); // turned off: cancelled
 });
 
 await Promise.all(pending);

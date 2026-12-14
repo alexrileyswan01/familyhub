@@ -2,6 +2,10 @@ import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 import type { ID, Recurrence, ReminderItem } from '@/types/models';
 import { planReminderSync, REMINDER_ALERT_KIND, reminderSignature, type ScheduledAlert } from './reminderAlerts';
+import {
+  ALERT_LIMIT, diffEventAlerts, EVENT_ALERT_KIND, MAX_EVENT_ALERTS, planEventAlerts, type EventAlertPrefs, type ScheduledEventAlert,
+} from './eventAlerts';
+import type { EventRsvp, EventSlot, FamilyEvent } from '@/types/models';
 
 /**
  * Local reminders via expo-notifications.
@@ -142,6 +146,43 @@ export function syncReminderAlerts(
       console.warn('[notifications] reminder sync failed', e);
     }
     return changes;
+  });
+}
+
+/**
+ * Bring this phone's event alerts in line with the family's events, RSVPs and slots and this phone's choices.
+ * Never prompts for permission (the event sheet asks when someone first turns a reminder on). Uses inexact DATE
+ * triggers, so no exact-alarm permission on Android; alerts may be a few minutes late. To-do alerts keep priority:
+ * event alerts only use what's left under the iOS limit of 64 pending alerts.
+ */
+export function syncEventAlerts(current: () => {
+  events: FamilyEvent[]; rsvps: EventRsvp[]; slots: EventSlot[]; meId: string | null | undefined; prefs: EventAlertPrefs;
+}): Promise<void> {
+  if (Platform.OS === 'web') return Promise.resolve();
+  return enqueue(async () => {
+    try {
+      const all = await Notifications.getAllScheduledNotificationsAsync();
+      const scheduled: ScheduledEventAlert[] = all.map((x) => {
+        const data = (x.content.data ?? {}) as { kind?: string; key?: string; sig?: string };
+        return { id: x.identifier, kind: data.kind, key: data.key, sig: data.sig };
+      });
+      const others = scheduled.filter((a) => a.kind !== EVENT_ALERT_KIND).length;
+      const { events, rsvps, slots, meId, prefs } = current();
+      const granted = await Notifications.getPermissionsAsync().then((p) => p.granted).catch(() => false);
+      const desired = granted ? planEventAlerts(events, rsvps, slots, meId, prefs, Date.now(), Math.min(MAX_EVENT_ALERTS, ALERT_LIMIT - others)) : [];
+      const plan = diffEventAlerts(desired, scheduled);
+      await Promise.all(plan.cancel.map((id) => cancelReminder(id)));
+      if (!plan.schedule.length) return;
+      await initNotifications();
+      for (const d of plan.schedule) {
+        await Notifications.scheduleNotificationAsync({
+          content: { title: d.title, body: d.body, sound: true, data: { kind: EVENT_ALERT_KIND, key: d.key, sig: d.sig, url: '/(tabs)/plan?view=calendar' } },
+          trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(d.at), channelId: CHANNEL_ID },
+        }).catch((e) => console.warn('[notifications] event alert failed', e));
+      }
+    } catch (e) {
+      console.warn('[notifications] event alert sync failed', e);
+    }
   });
 }
 
