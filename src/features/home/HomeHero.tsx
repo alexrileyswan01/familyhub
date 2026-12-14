@@ -50,8 +50,13 @@ function useBreathe(ms: number) {
   return useAnimatedStyle(() => ({ opacity: 0.75 + t.value * 0.25 }));
 }
 
-/** The moving backdrop. Fills its parent; content goes on top. */
-export function HeroArt() {
+/**
+ * The moving backdrop. Fills its parent; content goes on top.
+ * sunScale shrinks the sun disc (the short sign-in hero uses a smaller sun so it stays clear of the title).
+ * hillsDrop moves the hills down by that fraction of the height, so on a short hero they don't swallow the sun
+ * and the title still sits on the sky.
+ */
+export function HeroArt({ sunScale = 1, hillsDrop = 0 }: { sunScale?: number; hillsDrop?: number } = {}) {
   const glow = useBreathe(6000);
   const near = useDrift(18, 6, 12000); // the far hill
   const far = useDrift(-22, 4, 16000); // the near hills, drifting the other way
@@ -79,14 +84,14 @@ export function HeroArt() {
         </Svg>
       </Animated.View>
       <Svg viewBox="0 0 350 286" preserveAspectRatio="xMaxYMin slice" style={StyleSheet.absoluteFill}>
-        <Circle cx="272" cy="86" r="26" fill={sun.sunDisc} />
+        <Circle cx="272" cy="86" r={26 * sunScale} fill={sun.sunDisc} />
       </Svg>
-      <Animated.View style={[{ position: 'absolute', left: -24, right: -24, top: 0, bottom: 0 }, near]}>
+      <Animated.View style={[{ position: 'absolute', left: -24, right: -24, top: `${hillsDrop * 100}%`, bottom: `${-hillsDrop * 100}%` }, near]}>
         <Svg {...box}>
           <Path d="M0 180 C70 150 130 175 190 160 C250 145 300 120 350 128 L350 286 L0 286 Z" fill={sun.hill1} />
         </Svg>
       </Animated.View>
-      <Animated.View style={[{ position: 'absolute', left: -24, right: -24, top: 0, bottom: 0 }, far]}>
+      <Animated.View style={[{ position: 'absolute', left: -24, right: -24, top: `${hillsDrop * 100}%`, bottom: `${-hillsDrop * 100}%` }, far]}>
         <Svg {...box}>
           <Path d="M0 214 C80 190 150 220 230 200 C290 186 320 178 350 182 L350 286 L0 286 Z" fill={sun.hill2} />
           <Path d="M0 246 C90 230 170 256 260 238 C300 230 330 228 350 230 L350 286 L0 286 Z" fill={sun.hill3} />
