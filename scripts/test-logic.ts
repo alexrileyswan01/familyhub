@@ -19,6 +19,7 @@ import {
 import { rsvpFromRow, rsvpToRow, slotFromRow, slotToRow } from '../src/services/cloud/mappers.ts';
 import { applyVote, buildSamplePoll, canManagePoll, isTie, isVotingOpen, leadingOptions, needsConfirm, nextVote, pollProblem, pollsNeedingMyVote, rankOptions, suggestedOption, tallyOption, waitingOn, yesVoters } from '../src/features/plan/pollLogic.ts';
 
+import { CHANNEL, CHANNEL_ID, movedContent, movedTrigger, needsMove, OLD_CHANNEL_ID } from '../src/services/notificationChannel.ts';
 import { camera, CAST, DOG, dogPose, pose, RELAXED_ARM, STRIDE, SWAY, TIMING, WAVE_FORE, WAVE_UPPER } from '../src/features/auth/familySnap/timing.ts';
 import { birthdayLabel, birthdaysSoon, nextSevenDays, stripMembers } from '../src/features/home/homeStrip.ts';
 import { boxesFit, formatWait, isRateLimit, otpLength, shouldAutoSubmit } from '../src/features/auth/otp.ts';
@@ -683,6 +684,26 @@ test('needs answer: slot nudge only for Going or unanswered, one claimable slot'
   assert.equal(slotNudge(slots, 'e', 'me', 'no'), undefined);
   assert.equal(slotNudge([...slots, { id: '3', eventId: 'e', label: 'Ice', position: 2, claimedById: 'me' }], 'e', 'me', 'going'), undefined); // already on one
   assert.equal(slotNudge(slots, 'e', undefined, undefined), undefined);
+});
+
+test('notification channel: new silent channel, and alerts on the old channel move over unchanged', () => {
+  assert.notEqual(CHANNEL_ID, OLD_CHANNEL_ID); // Android keeps a channel's vibration, so the id must change
+  assert.equal(CHANNEL.enableVibrate, false);
+  assert.equal(CHANNEL.vibrationPattern, null);
+  assert.equal(needsMove({ type: 'date', channelId: OLD_CHANNEL_ID }), true);
+  assert.equal(needsMove({ type: 'date' }), true); // scheduled without a channel: Android's default channel vibrates
+  assert.equal(needsMove({ type: 'date', channelId: CHANNEL_ID }), false);
+  const at = new Date(2026, 11, 20, 18).getTime();
+  assert.deepEqual(movedTrigger({ type: 'date', repeats: false, value: at, channelId: OLD_CHANNEL_ID }), { type: 'date', date: at, channelId: CHANNEL_ID });
+  assert.deepEqual(movedTrigger({ type: 'weekly', weekday: 2, hour: 9, minute: 30, channelId: OLD_CHANNEL_ID }), { type: 'weekly', weekday: 2, hour: 9, minute: 30, channelId: CHANNEL_ID });
+  assert.equal(movedTrigger({ type: 'push' }), null);
+  assert.equal(movedTrigger({ type: 'timeInterval', seconds: 60 }), null);
+  assert.deepEqual(movedTrigger({ type: 'monthly', day: 3, hour: 8, minute: 0, channelId: OLD_CHANNEL_ID }), { type: 'monthly', day: 3, hour: 8, minute: 0, channelId: CHANNEL_ID });
+  assert.deepEqual(movedTrigger({ type: 'yearly', month: 12, day: 25, hour: 9, minute: 0, channelId: OLD_CHANNEL_ID }), { type: 'yearly', month: 12, day: 25, hour: 9, minute: 0, channelId: CHANNEL_ID });
+  assert.equal(movedContent({ title: 'x', sound: 'chime.wav' }).sound, 'chime.wav');
+  assert.deepEqual(movedContent({ title: 'Merrily reminder', body: 'Call Grandpa Joe', sound: 'default', data: { kind: 'reminder' } }),
+    { title: 'Merrily reminder', body: 'Call Grandpa Joe', sound: true, data: { kind: 'reminder' } });
+  assert.equal(movedContent({ title: 'x', sound: null }).sound, false);
 });
 
 test('family snap: the family runs in from both sides in two waves, gathers in the huddle, a few wave, and everyone smiles', () => {

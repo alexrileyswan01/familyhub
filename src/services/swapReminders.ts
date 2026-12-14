@@ -1,6 +1,7 @@
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 import type { GiftAssignment, GiftingGroup, ID } from '@/types/models';
+import { CHANNEL_ID } from './notificationChannel';
 import { initNotifications } from './notificationService';
 
 /**
@@ -46,7 +47,7 @@ export async function syncSwapReminders(groups: GiftingGroup[], assignments: Gif
     for (const a of wantedSwapAlerts(groups, assignments, meId)) {
       await Notifications.scheduleNotificationAsync({
         content: { title: a.title, body: a.body, sound: true, data: { kind: KIND, url: `/shuffle/${a.groupId}` } },
-        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: a.when, channelId: 'family-reminders' },
+        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: a.when, channelId: CHANNEL_ID },
       });
     }
   } catch (e) {
