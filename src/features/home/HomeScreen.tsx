@@ -154,7 +154,7 @@ export default function HomeScreen() {
               <View style={{ flex: 1 }}>
                 <Text textBreakStrategy="simple" numberOfLines={1} style={{ fontFamily: fonts.bodyBold, fontSize: 15, color: colors.text }}>{e.title}</Text>
                 <Text textBreakStrategy="simple" numberOfLines={1} style={{ fontFamily: fonts.body, fontSize: 13, color: colors.textMuted }}>
-                  {relativeDay(e.start)}{e.allDay ? '' : ` · ${timeOf(e)}`}{e.kind === 'todo' ? ' · to-do' : ''}
+                  {relativeDay(e.start)}{e.allDay ? '' : ` · ${timeOf(e)}`}{e.kind === 'todo' ? ' · to-do' : e.href ? ' · gift exchange' : ''}
                 </Text>
               </View>
               <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />

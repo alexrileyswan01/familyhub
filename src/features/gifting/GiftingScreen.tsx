@@ -7,11 +7,13 @@ import { haptics } from '@/services/haptics';
 import { useAppStore, useCurrentUser, useFamilyMembers } from '@/store/appStore';
 import { colors, spacing, type, tabular } from '@/theme';
 import type { GiftIdea, Occasion } from '@/types/models';
+import { OccasionPicker } from '@/features/shuffle-wheel/OccasionPicker';
+import { cleanOccasionLabel, exchangeLabel } from '@/features/shuffle-wheel/occasion';
 import { IdeaCard, IdeaEditor } from './IdeaComponents';
 
 const OCCASIONS: { id: Occasion; label: string; emoji: string }[] = [
   { id: 'birthday', label: 'Birthday', emoji: '🎂' }, { id: 'holiday', label: 'Holiday', emoji: '🎄' },
-  { id: 'exchange', label: 'Gift swap / Secret Santa', emoji: '🎁' }, { id: 'other', label: 'Other', emoji: '✨' },
+  { id: 'exchange', label: 'Gift Exchange', emoji: '🎁' }, { id: 'other', label: 'Other', emoji: '✨' },
 ];
 
 export default function GiftingScreen() {
@@ -38,7 +40,7 @@ export default function GiftingScreen() {
     <Screen title="Gifts" subtitle="Groups, wishlists and gift exchanges">
       <SectionHeader title="Gift groups" action="+ New" onAction={() => setCreating(true)} />
       {groups.length === 0 ? (
-        <EmptyState emoji="🎁" title="No gift groups yet" body="Make one for Mom’s birthday or a holiday gift swap, and plan it together." actionLabel="Create a group" onAction={() => setCreating(true)} />
+        <EmptyState emoji="🎁" title="No gift groups yet" body="Make one for Mom’s birthday or a gift exchange for any occasion, and plan it together." actionLabel="Create a group" onAction={() => setCreating(true)} />
       ) : groups.map((g, i) => {
         const count = ideas.filter((x) => x.groupId === g.id).length;
         return (
@@ -78,13 +80,16 @@ function NewGroupSheet({ onClose, onCreated, startAsSwap }: { onClose: () => voi
   const [memberIds, setMemberIds] = useState(members.map((m) => m.id));
   const [recipientIds, setRecipientIds] = useState<string[]>([]);
   const [budget, setBudget] = useState('');
+  const [occasionLabel, setOccasionLabel] = useState<string | undefined>();
   const toggle = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
 
   const create = () => {
     const isSwap = occasion === 'exchange';
     const cap = Number(budget) || undefined;
     const g = addGroup({
-      name: name.trim() || (isSwap ? 'Gift Swap' : 'Gift Group'), occasion, emoji: OCCASIONS.find((o) => o.id === occasion)!.emoji,
+      name: name.trim() || (isSwap ? exchangeLabel(occasionLabel) : 'Gift Group'), occasion,
+      occasionLabel: isSwap ? cleanOccasionLabel(occasionLabel) : undefined,
+      emoji: OCCASIONS.find((o) => o.id === occasion)!.emoji,
       memberIds, recipientIds: isSwap ? [] : recipientIds, budgetCap: cap,
       exchange: isSwap ? { participantIds: memberIds, exclusionPairs: [], budgetCap: cap } : undefined,
     });
@@ -96,8 +101,9 @@ function NewGroupSheet({ onClose, onCreated, startAsSwap }: { onClose: () => voi
   return (
     <Sheet visible onClose={onClose} title="New gifting group">
       <ChipRow>{OCCASIONS.map((o) => <Chip key={o.id} label={`${o.emoji} ${o.label}`} selected={occasion === o.id} onPress={() => setOccasion(o.id)} />)}</ChipRow>
-      <Field label="Group name" value={name} onChangeText={setName} placeholder={occasion === 'exchange' ? 'Holiday 2026 Gift Swap' : "Mom's Birthday"} />
-      <Text style={[type.label, { marginBottom: 6 }]}>{occasion === 'exchange' ? 'Who’s in the swap?' : 'Who’s planning?'}</Text>
+      {occasion === 'exchange' && <OccasionPicker value={occasionLabel} onChange={setOccasionLabel} />}
+      <Field label="Group name" value={name} onChangeText={setName} placeholder={occasion === 'exchange' ? exchangeLabel(occasionLabel) : "Mom's Birthday"} />
+      <Text style={[type.label, { marginBottom: 6 }]}>{occasion === 'exchange' ? 'Who’s in the exchange?' : 'Who’s planning?'}</Text>
       <ChipRow>{members.map((m) => <Chip key={m.id} label={`${m.avatarEmoji} ${m.name}`} selected={memberIds.includes(m.id)} onPress={() => setMemberIds(toggle(memberIds, m.id))} />)}</ChipRow>
       {occasion !== 'exchange' && (
         <>

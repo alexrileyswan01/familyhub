@@ -27,7 +27,7 @@ export function buildSampleFamily() {
   const events: FamilyEvent[] = [
     { id: 'e1', familyId: family.id, title: "Maria's Birthday 🎂", kind: 'birthday', start: daysFromNow(9), allDay: true, assignedMemberIds: ['u_maria'], createdBy: 'u_dan' },
     { id: 'e2', familyId: family.id, title: 'Holiday dinner at Grandma’s', kind: 'holiday', start: daysFromNow(14, 17), allDay: false, assignedMemberIds: users.map((u) => u.id), notes: 'Bring the flan!', createdBy: 'u_rosa' },
-    { id: 'e3', familyId: family.id, title: 'Gift swap: buy by', kind: 'gift-deadline', start: daysFromNow(6), allDay: true, assignedMemberIds: users.map((u) => u.id), createdBy: 'u_maria' },
+    { id: 'e3', familyId: family.id, title: 'Gift exchange: buy by', kind: 'gift-deadline', start: daysFromNow(6), allDay: true, assignedMemberIds: users.map((u) => u.id), createdBy: 'u_maria' },
     { id: 'e4', familyId: family.id, title: 'Leo’s soccer game ⚽', kind: 'event', start: daysFromNow(2, 10), allDay: false, assignedMemberIds: ['u_leo', 'u_dan'], createdBy: 'u_dan' },
     { id: 'e5', familyId: family.id, title: "Grandma Rosa's Birthday 🌹", kind: 'birthday', start: daysFromNow(22), allDay: true, assignedMemberIds: ['u_rosa'], createdBy: 'u_maria' },
   ];
@@ -41,7 +41,7 @@ export function buildSampleFamily() {
 
   const groups: GiftingGroup[] = [
     { id: 'g_mom', familyId: family.id, name: "Mom's Birthday", occasion: 'birthday', emoji: '🎂', date: daysFromNow(9), memberIds: ['u_dan', 'u_ava', 'u_leo', 'u_rosa', 'u_joe'], recipientIds: ['u_maria'], budgetCap: 150, createdBy: 'u_dan' },
-    { id: 'g_swap', familyId: family.id, name: 'Holiday Gift Swap', occasion: 'exchange', emoji: '🎁', date: daysFromNow(14), memberIds: users.map((u) => u.id), recipientIds: [], budgetCap: 40,
+    { id: 'g_swap', familyId: family.id, name: 'Family Gift Exchange', occasion: 'exchange', emoji: '🎁', date: daysFromNow(14), memberIds: users.map((u) => u.id), recipientIds: [], budgetCap: 40,
       exchange: { participantIds: users.map((u) => u.id), exclusionPairs: [['u_maria', 'u_dan'], ['u_rosa', 'u_joe']], budgetCap: 40 }, createdBy: 'u_maria' },
   ];
 

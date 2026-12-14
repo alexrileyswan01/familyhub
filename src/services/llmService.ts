@@ -157,7 +157,7 @@ export function mockReply(input: string, ctx: AssistantContext): LLMReply {
 
   if (/group|swap|secret santa|exchange/.test(t)) {
     const occasion = /birthday/.test(t) ? 'birthday' : /swap|exchange|santa/.test(t) ? 'exchange' : 'holiday';
-    const name = member ? `${member.name}'s ${occasion === 'birthday' ? 'Birthday' : 'Gifts'}` : occasion === 'exchange' ? 'Holiday Gift Swap' : 'Holiday Gifts';
+    const name = member ? `${member.name}'s ${occasion === 'birthday' ? 'Birthday' : 'Gifts'}` : occasion === 'exchange' ? 'Gift Exchange' : 'Holiday Gifts';
     return { text: `Let’s set up **${name}**. Once it’s created, add ideas and invite the family.`, actions: [{ type: 'create_gift_group', name, occasion }] };
   }
 

@@ -32,7 +32,7 @@ export default function FamilyScreen() {
   if (!family) return null;
 
   const confirmRemove = (m: Partial<User>) => Alert.alert(`Remove ${m.name} from ${family.name}?`,
-    'They won’t see the family any more. Gift ideas they added, their claims and their gift-swap draws go too. ' +
+    'They won’t see the family any more. Gift ideas they added, their claims and their gift exchange draws go too. ' +
     'If they still have the family code, make a new code as well.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Remove', style: 'destructive', onPress: async () => {

@@ -19,7 +19,8 @@ import { SecretQuestions } from './SecretQuestions';
 import { ShoppingProgress } from './ShoppingProgress';
 import { clampStep, SWAP_STEPS } from '@/features/plan/planLogic';
 import { CountdownBar, GlassButton, SwapGift, swapHero, SwapSky, TagPill } from './SwapHero';
-import { isoToDay, SecretSantaCard, SwapSettings, swapDayLabel } from './SwapSettings';
+import { isoToDay, SecretGiverCard, SwapSettings, swapDayLabel } from './SwapSettings';
+import { exchangeLabel } from './occasion';
 import { ShuffleWheel } from './ShuffleWheel';
 
 export default function ShuffleScreen() {
@@ -81,7 +82,9 @@ export default function ShuffleScreen() {
   };
   const setExchange = (patch: Partial<typeof exchange>) => updateGroup(group.id, { exchange: { ...exchange, ...patch } });
   const swapSettings = (
-    <SwapSettings date={group.date} onDate={(iso) => updateGroup(group.id, { date: iso, ...(iso ? {} : { exchange: { ...exchange, earlyReveal: false } }) })}
+    <SwapSettings date={group.date} occasionLabel={group.occasionLabel}
+      onOccasionLabel={(label) => updateGroup(group.id, { occasionLabel: label })}
+      onDate={(iso) => updateGroup(group.id, { date: iso, ...(iso ? {} : { exchange: { ...exchange, earlyReveal: false } }) })}
       earlyReveal={Boolean(exchange.earlyReveal)} onEarlyReveal={(v) => setExchange({ earlyReveal: v })} />
   );
 
@@ -134,7 +137,7 @@ export default function ShuffleScreen() {
   const wishCount = receiver ? ideas.filter((i) => i.forMemberId === receiver.id && !i.groupId).length : 0;
   const organizerName = users[group.createdBy]?.name.split(' ')[0];
   const canPeek = drawn && Boolean(mine) && (isCloud || Boolean(receiver));
-  const tag = spinning ? 'Drawing names…' : !drawn ? `Secret Santa · ${participants.length} people` : holding ? 'Only you can see this' : 'Names are drawn 🤫';
+  const tag = spinning ? 'Drawing names…' : !drawn ? `${exchangeLabel(group.occasionLabel)} · ${participants.length} people` : holding ? 'Only you can see this' : 'Names are drawn 🤫';
   const title = spinning ? 'Spinning…'
     : !drawn ? 'Ready to draw names'
     : holding && receiverFirst ? `You’re gifting ${receiverFirst}`
@@ -143,13 +146,13 @@ export default function ShuffleScreen() {
     : !drawn ? (isOrganizer ? 'Pick who’s playing, set the rules, then draw names below.' : `${organizerName ?? 'The organizer'} will draw names soon.`)
     : holding && receiverFirst ? (wishCount ? `Their wishlist has ${wishCount} idea${wishCount === 1 ? '' : 's'}.` : 'No wishlist yet. Try a secret question below!')
     : canPeek ? 'Press and hold the button to peek. Let go to hide it.'
-    : isCloud ? 'You’re not in this swap.' : 'Pass the phone around: tap your name below to peek.';
+    : isCloud ? 'You’re not in this gift exchange.' : 'Pass the phone around: tap your name below to peek.';
   const daysLeft = group.date ? Math.max(0, Math.round((isoToDay(group.date).getTime() - new Date(new Date().toDateString()).getTime()) / 864e5)) : undefined;
   const showWho = () => Alert.alert(`Who’s in (${participants.length})`, participants.map((p) => `${p.avatarEmoji} ${p.name}`).join('\n') || 'Nobody yet.');
   const confirmRedraw = () => Alert.alert('Redraw everyone?', 'Everyone will get a new person. Anyone who already peeked will need to look again.', [
     { text: 'Keep current draw', style: 'cancel' }, { text: 'Redraw', style: 'destructive', onPress: () => clearAssignments(group.id) },
   ]);
-  const confirmDelete = () => Alert.alert('Delete this swap?', 'The draw, questions and ideas in it will be removed for everyone.', [
+  const confirmDelete = () => Alert.alert('Delete this gift exchange?', 'The draw, questions and ideas in it will be removed for everyone.', [
     { text: 'Keep it', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => { deleteGroup(group.id); router.back(); } },
   ]);
   // Draw from step 3: scroll up so everyone watches the wheel in the hero.
@@ -161,9 +164,9 @@ export default function ShuffleScreen() {
     { icon: 'heart-outline', label: 'Wishlists', onPress: () => router.push('/(tabs)/gifting') },
     ...(isCloud && isOrganizer && drawn ? [{ icon: 'bar-chart-outline' as const, label: 'Shopping progress', onPress: () => setTool('progress') }] : []),
     ...(isCloud && isOrganizer && drawn ? [{ icon: 'link-outline' as const, label: 'Send match links', onPress: () => setSendingLinks(true) }] : []),
-    ...(isCloud && isOrganizer && drawn ? [{ icon: 'calendar-outline' as const, label: 'Swap date and reveal', onPress: () => setTool('settings') }] : []),
+    ...(isCloud && isOrganizer && drawn ? [{ icon: 'calendar-outline' as const, label: 'Exchange date and reveal', onPress: () => setTool('settings') }] : []),
     ...(isOrganizer && drawn ? [{ icon: 'refresh' as const, label: 'Redraw names', danger: true, onPress: confirmRedraw }] : []),
-    ...(isOrganizer ? [{ icon: 'trash-outline' as const, label: 'Delete this exchange', danger: true, onPress: confirmDelete }] : []),
+    ...(isOrganizer ? [{ icon: 'trash-outline' as const, label: 'Delete this gift exchange', danger: true, onPress: confirmDelete }] : []),
   ];
 
   return (
@@ -195,11 +198,11 @@ export default function ShuffleScreen() {
           <Text textBreakStrategy="simple" accessibilityLiveRegion="polite" style={{ marginTop: 10, fontFamily: fonts.displayMedium, fontSize: 32, lineHeight: 36, letterSpacing: -0.5, color: swapHero.text }}>{title}</Text>
           <Text textBreakStrategy="simple" style={{ marginTop: 6, fontFamily: fonts.body, fontSize: 15, lineHeight: 21, color: swapHero.muted }}>{sub}</Text>
 
-          {group.date && <CountdownBar swapDate={isoToDay(group.date)} buyByLabel={`Swap ${swapDayLabel(group.date)}`} />}
+          {group.date && <CountdownBar swapDate={isoToDay(group.date)} buyByLabel={`Exchange ${swapDayLabel(group.date)}`} />}
 
           <Text textBreakStrategy="simple" style={{ marginTop: 14, fontFamily: fonts.bodyBold, fontSize: 13, color: swapHero.muted }}>
             {[`${participants.length} people`, exchange.budgetCap ? `up to $${exchange.budgetCap}` : 'no spending limit',
-              daysLeft !== undefined ? (daysLeft === 0 ? 'swap today!' : `swap in ${daysLeft} day${daysLeft === 1 ? '' : 's'}`) : ''].filter(Boolean).join(' · ')}
+              daysLeft !== undefined ? (daysLeft === 0 ? 'exchange today!' : `exchange in ${daysLeft} day${daysLeft === 1 ? '' : 's'}`) : ''].filter(Boolean).join(' · ')}
           </Text>
 
           {/* After the draw: one big button, press and hold to peek at your match. */}
@@ -279,7 +282,7 @@ export default function ShuffleScreen() {
               {step === 2 && (
                 <Card>
                   <Text style={type.label}>{participants.length} people · {exchange.exclusionPairs.length ? `${exchange.exclusionPairs.length} pair${exchange.exclusionPairs.length === 1 ? '' : 's'} kept apart` : 'no pairs kept apart'}</Text>
-                  <Text style={[type.small, { marginTop: 2 }]}>{exchange.budgetCap ? `Spend up to $${exchange.budgetCap}` : 'No spending limit'}{group.date ? ` · swap ${swapDayLabel(group.date)}` : ''}</Text>
+                  <Text style={[type.small, { marginTop: 2 }]}>{exchange.budgetCap ? `Spend up to $${exchange.budgetCap}` : 'No spending limit'}{group.date ? ` · exchange ${swapDayLabel(group.date)}` : ''}</Text>
                   <Text style={[type.small, { marginTop: spacing.sm }]}>
                     {isOrganizer ? 'Everyone gets a match at once, and only they can see who they got.' : `${organizerName ?? 'The organizer'} will draw names soon.`}
                   </Text>
@@ -333,7 +336,7 @@ export default function ShuffleScreen() {
                   </View>
                 </Pressable>
               )}
-              {isCloud && mine && <SecretSantaCard key={`s-${exchange.drawnAt}`} groupId={group.id} liveKey={group} />}
+              {isCloud && mine && <SecretGiverCard key={`s-${exchange.drawnAt}`} groupId={group.id} liveKey={group} />}
               {isCloud && <SecretQuestions key={`q-${exchange.drawnAt}`} groupId={group.id} inSwap={Boolean(mine)} liveKey={group} />}
               <Pressable onPress={showWho} accessibilityRole="button" hitSlop={6}
                 style={({ pressed }) => ({ flexDirection: 'row', alignSelf: 'center', alignItems: 'center', gap: 6, marginTop: spacing.md, paddingVertical: 10, opacity: pressed ? 0.6 : 1 })}>
@@ -359,7 +362,7 @@ export default function ShuffleScreen() {
       <Sheet visible={tool === 'progress'} onClose={() => setTool(null)} title="Shopping progress">
         {tool === 'progress' && <ShoppingProgress key={exchange.drawnAt} groupId={group.id} groupName={group.name} date={group.date} refreshKey={String(mine?.bought)} liveKey={group} />}
       </Sheet>
-      <Sheet visible={tool === 'settings'} onClose={() => setTool(null)} title="Swap date and reveal">
+      <Sheet visible={tool === 'settings'} onClose={() => setTool(null)} title="Exchange date and reveal">
         {tool === 'settings' && swapSettings}
       </Sheet>
       {sendingLinks && <MatchLinksSheet groupId={group.id} groupName={group.name} onClose={() => setSendingLinks(false)} />}

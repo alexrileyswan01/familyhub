@@ -210,7 +210,7 @@ export function EventCard({ event, index, onPress, showDate }: { event: AgendaIt
   const when = showDate ? [day, event.allDay && event.virtual ? '' : time].filter(Boolean).join(' · ') : time;
   const detail = [
     event.notes?.split('\n')[0],
-    event.virtual ? (event.kind === 'holiday' ? 'Holiday' : event.href ? 'Gift swap' : 'From their profile') : '',
+    event.virtual ? (event.kind === 'holiday' ? 'Holiday' : event.href ? 'Gift exchange' : 'From their profile') : '',
     event.deviceCalendarEventId ? '📱 synced' : '',
   ].filter(Boolean).join(' · ');
   // Plans alternate lavender / peach tiles like the board; birthdays, holidays and gift days are peach.

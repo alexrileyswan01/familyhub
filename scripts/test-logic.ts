@@ -12,6 +12,7 @@ import { pickMembership } from '../src/services/cloud/pickFamily.ts';
 import { planReminderSync, reminderSignature, REMINDER_ALERT_KIND } from '../src/services/reminderAlerts.ts';
 import { createChunkedStorage, type KeyValueBackend } from '../src/services/cloud/chunkedStorage.ts';
 import { clampStep, filterTodos, homeFeed, legacyPlanParams, planIntent, SWAP_STEPS } from '../src/features/plan/planLogic.ts';
+import { cleanOccasionLabel, exchangeLabel, OCCASION_SUGGESTIONS } from '../src/features/shuffle-wheel/occasion.ts';
 
 let passed = 0;
 const pending: Promise<void>[] = [];
@@ -334,6 +335,35 @@ test('gift exchange: three steps, and the step never runs off either end', () =>
   assert.equal(clampStep(-1), 0);
   assert.equal(clampStep(1), 1);
   assert.equal(clampStep(7), 2);
+});
+
+test('gift exchange: occasion is optional and defaults to "Gift Exchange"', () => {
+  assert.equal(exchangeLabel(undefined), 'Gift Exchange');
+  assert.equal(exchangeLabel(null), 'Gift Exchange');
+  assert.equal(exchangeLabel('   '), 'Gift Exchange');
+  assert.equal(exchangeLabel('Birthday'), 'Birthday Gift Exchange');
+  assert.equal(exchangeLabel('Office party'), 'Office party Gift Exchange');
+  assert.equal(exchangeLabel('  Baby   shower '), 'Baby shower Gift Exchange');
+  assert.equal(exchangeLabel('Graduation gift swap'), 'Graduation gift swap'); // don't repeat the words
+  assert.equal(cleanOccasionLabel(''), undefined);
+  assert.equal(cleanOccasionLabel('x'.repeat(60))!.length, 40);
+});
+test('gift exchange: occasion choices include Holiday, New Year’s and Secret Santa', () => {
+  assert.deepEqual([...OCCASION_SUGGESTIONS], ['Holiday', 'New Year’s', 'Secret Santa', 'Birthday', 'Baby shower', 'Office party']);
+  assert.equal(exchangeLabel('Holiday'), 'Holiday Gift Exchange');
+  assert.equal(exchangeLabel('New Year’s'), 'New Year’s Gift Exchange');
+  assert.equal(exchangeLabel('Secret Santa'), 'Secret Santa'); // already names the exchange
+  assert.equal(exchangeLabel(' secret santa '), 'secret santa');
+  assert.equal(exchangeLabel('Secret Santa party'), 'Secret Santa party Gift Exchange');
+});
+test('cloud: gift exchange occasion round trip', () => {
+  const g = { id: 'g1', familyId: 'f1', name: 'Birthday Gift Exchange', occasion: 'exchange' as const, occasionLabel: 'Birthday', emoji: '🎁', memberIds: ['a', 'b'], recipientIds: [], createdBy: 'a' };
+  const row = groupToRow(g);
+  assert.equal(row.occasion_label, 'Birthday');
+  assert.equal(groupFromRow({ ...row, member_ids: [], recipient_ids: [] }).occasionLabel, 'Birthday');
+  assert.equal(groupToRow({ occasionLabel: undefined }).occasion_label, null); // clearing it
+  assert.equal('occasion_label' in groupToRow({ name: 'Renamed' }), false); // other edits leave it alone
+  assert.equal(groupFromRow({ ...row, occasion_label: null, member_ids: [], recipient_ids: [] }).occasionLabel, undefined);
 });
 
 await Promise.all(pending);
