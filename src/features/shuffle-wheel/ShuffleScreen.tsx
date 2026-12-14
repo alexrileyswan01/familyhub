@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { ReactNode, useEffect, useRef, useState } from 'react';
-import { Alert, Modal, Pressable, ScrollView, Switch, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeIn } from 'react-native-reanimated';
@@ -22,6 +22,7 @@ import { CountdownBar, GlassButton, SwapGift, swapHero, SwapSky, TagPill } from 
 import { isoToDay, SecretGiverCard, SwapSettings, swapDayLabel } from './SwapSettings';
 import { exchangeLabel } from './occasion';
 import { ShuffleWheel } from './ShuffleWheel';
+import { Alert } from '@/utils/alert';
 
 export default function ShuffleScreen() {
   const { groupId } = useLocalSearchParams<{ groupId: string }>();

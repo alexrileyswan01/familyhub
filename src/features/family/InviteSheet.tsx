@@ -1,6 +1,6 @@
 import * as Clipboard from 'expo-clipboard';
 import React, { useState } from 'react';
-import { Alert, Pressable, Share, Text, View } from 'react-native';
+import { Pressable, Share, Text, View } from 'react-native';
 import { Button, Chip, ChipRow, Field, Sheet } from '@/components/ui';
 import { toast } from '@/components/Toast';
 import { dispatchZap } from '@/services/zapierService';
@@ -9,6 +9,7 @@ import { useAppStore, useCurrentUser } from '@/store/appStore';
 import { colors, fonts, radius, spacing, type } from '@/theme';
 import type { FamilyInvite, FamilyRole } from '@/types/models';
 import { makeId } from '@/utils/id';
+import { Alert } from '@/utils/alert';
 
 export const ROLES: { id: FamilyRole; label: string }[] = [
   { id: 'admin', label: 'Admin / Parent' }, { id: 'member', label: 'Member' }, { id: 'kid', label: 'Kid-friendly' },

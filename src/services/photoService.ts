@@ -1,5 +1,6 @@
 import * as ImagePicker from 'expo-image-picker';
-import { Alert } from 'react-native';
+import { Alert } from '@/utils/alert';
+import { Platform } from 'react-native';
 
 /**
  * Profile photos. Asks the person whether to take a photo or choose one, handles permissions,
@@ -23,6 +24,8 @@ async function fromCamera(): Promise<string | null> {
 }
 
 export function pickProfilePhoto(opts: { hasPhoto: boolean; onPicked: (uri: string) => void; onRemove: () => void }) {
+  // A browser has no camera sheet or action list: go straight to choosing a file.
+  if (Platform.OS === 'web') { fromLibrary().then((uri) => uri && opts.onPicked(uri)).catch(() => undefined); return; }
   const run = (fn: () => Promise<string | null>) => () => { fn().then((uri) => uri && opts.onPicked(uri)).catch(() => undefined); };
   Alert.alert('Profile photo', undefined, [
     { text: 'Take a photo', onPress: run(fromCamera) },

@@ -1,12 +1,13 @@
 import * as Clipboard from 'expo-clipboard';
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, Pressable, Share, Text, View } from 'react-native';
+import { Pressable, Share, Text, View } from 'react-native';
 import { Button, Chip } from '@/components/ui';
 import { toast } from '@/components/Toast';
 import * as cloud from '@/services/cloud';
 import { colors, fonts, radius, spacing, type } from '@/theme';
 import type { ID } from '@/types/models';
 import { RSVP_OPTIONS } from './booking';
+import { Alert } from '@/utils/alert';
 
 /**
  * Host only, signed-in families only: share one event with people who don't have Merrily (migration 0022).

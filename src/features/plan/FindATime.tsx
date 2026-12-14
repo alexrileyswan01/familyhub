@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { Button, Chip, ChipRow, Field, Glass, Sheet } from '@/components/ui';
 import { toast } from '@/components/Toast';
 import { WhenPicker } from '@/features/calendar-reminders/WhenPicker';
@@ -11,6 +11,7 @@ import { useAppStore } from '@/store/appStore';
 import { usePollStore } from '@/store/pollStore';
 import { colors, fonts, radius, spacing, type } from '@/theme';
 import type { EventPoll, PollOption } from '@/types/models';
+import { Alert } from '@/utils/alert';
 import {
   canManagePoll, isTie, isVotingOpen, leadingOptions, MAX_OPTIONS, myVote, needsConfirm, nextVote, openPolls, optionsOf,
   pollProblem, pollsNeedingMyVote, POLL_MINUTES, suggestedOption, tallyOption, waitingOn, yesVoters,
