@@ -709,6 +709,17 @@ test('home strip: birthdays first, capped at 6 with +N, labels; ribbon = next 7 
   assert.deepEqual(days[1].items.map((i) => i.id), ['b2']);
   assert.deepEqual(days[6].items.map((i) => i.id), ['e2']);
   assert.ok(!days.some((d) => d.items.some((i) => i.id === 'e3')));
+  // members with no birthday sort after You; exactly 6 people (one birthday) all show with no +N
+  assert.deepEqual(stripMembers(['me', 'x', 'y'].map((id) => ({ id })), {}, 'y').shown.map((m) => m.id), ['y', 'me', 'x']);
+  const six = stripMembers(['a', 'b', 'c', 'd', 'e', 'f'].map((id) => ({ id })), { f: 3 }, 'a');
+  assert.equal(six.extra, 0); assert.equal(six.shown[0].id, 'f');
+  // like the rows: at most two generic holidays, and an overdue to-do counts on today
+  const hol = (id: string, d: number) => ({ id, kind: 'holiday', start: at(d), assignedMemberIds: [] as string[] });
+  const capped = nextSevenDays([hol('h1', 15), hol('h2', 16), hol('h3', 17), { id: 'late', kind: 'todo', start: at(12), assignedMemberIds: [] }], now);
+  assert.equal(capped.flatMap((d) => d.items).filter((i) => i.kind === 'holiday').length, 2);
+  assert.deepEqual(capped[0].items.map((i) => i.id), ['late']);
+  // a week across the DST change still lands each day once
+  assert.equal(new Set(nextSevenDays([], new Date(2026, 2, 6, 9)).map((d) => d.date.getDate())).size, 7);
 });
 
 await Promise.all(pending);
