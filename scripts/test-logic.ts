@@ -13,7 +13,8 @@ import { planReminderSync, reminderSignature, REMINDER_ALERT_KIND } from '../src
 import { createChunkedStorage, type KeyValueBackend } from '../src/services/cloud/chunkedStorage.ts';
 import { clampStep, filterTodos, homeFeed, isGenericHoliday, legacyPlanParams, planIntent, SWAP_STEPS } from '../src/features/plan/planLogic.ts';
 import {
-  applyRsvp, bookingLine, isBookableKind, nextRsvp, parseSlotLabels, slotAction, slotsFor, summarizeRsvps, summarizeSlots,
+  applyRsvp, bookingLine, eventEndsAt, isBookableKind, needsAnswer, nextRsvp, parseSlotLabels, slotAction, slotNudge, slotsFor, summarizeRsvps,
+  summarizeSlots,
 } from '../src/features/calendar-reminders/booking.ts';
 import { rsvpFromRow, rsvpToRow, slotFromRow, slotToRow } from '../src/services/cloud/mappers.ts';
 import { cleanOccasionLabel, exchangeLabel, OCCASION_SUGGESTIONS } from '../src/features/shuffle-wheel/occasion.ts';
@@ -458,6 +459,49 @@ test('cloud: rsvp and slot rows round trip, claims are never written directly', 
   assert.equal('claimed_by' in s, false);
   assert.deepEqual(slotFromRow({ ...s, claimed_by: null, created_by: 'h' }), { id: 's', eventId: 'e', label: 'Dessert', position: 2, claimedById: undefined, createdBy: 'h' });
   assert.deepEqual(Object.keys(slotToRow({ label: 'Pie' })).sort(), ['label', 'updated_at']); // a rename sends only the label
+});
+
+// ---- Home: "Needs your answer" ----
+test('needs answer: unanswered, upcoming, bookable events, soonest then title', () => {
+  const now = new Date(2026, 11, 14, 9, 0);
+  const at = (d: number, h = 18) => new Date(2026, 11, d, h, 0).toISOString();
+  const ev = (id: string, title: string, start: string, kind = 'event', extra = {}) => ({ id, title, kind, start, allDay: false, ...extra });
+  const events = [
+    ev('b', 'Bake-off', at(20)), ev('a', 'Art night', at(20)), ev('soon', 'Dinner', at(15)),
+    ev('past', 'Lunch', at(13)), ev('gift', 'Swap day', at(16), 'gift-deadline'), ev('far', 'Trip', at(14 + 70)),
+    ev('bday', 'Rosa turns 9', at(17), 'birthday'), ev('hol', 'New Year party', at(31), 'holiday'),
+    ev('done', 'Movie', at(18)), ev('running', 'Fair', at(14, 8), 'event', { end: at(14, 12) }),
+  ];
+  const rsvps = [{ eventId: 'done', memberId: 'me', status: 'going' as const }, { eventId: 'hol', memberId: 'rosa', status: 'going' as const }];
+  const ids = (xs: { id: string }[]) => xs.map((x) => x.id);
+  // running (still on), soon, the two at the same time by title, holiday with RSVPs set up. Not: past, gift deadline,
+  // beyond 60 days, a birthday with no RSVP set up, or an event I already answered.
+  assert.deepEqual(ids(needsAnswer(events, rsvps, [], 'me', now)), ['running', 'soon', 'a', 'b', 'hol']);
+  assert.deepEqual(ids(needsAnswer(events, rsvps, [], 'me', now, { excludeId: 'soon', keepIds: ['done'] })), ['running', 'done', 'a', 'b', 'hol']);
+  assert.deepEqual(needsAnswer(events, rsvps, [], undefined, now), []); // nobody signed in: no card
+  // a birthday with a slot set up counts
+  assert.ok(ids(needsAnswer(events, rsvps, [{ id: 's', eventId: 'bday', label: 'Cake', position: 0 }], 'me', now)).includes('bday'));
+});
+
+test('needs answer: all-day events last until the end of their day', () => {
+  const d = new Date(2026, 11, 14).toISOString();
+  assert.equal(eventEndsAt({ start: d, allDay: true }), new Date(2026, 11, 15).getTime());
+  const ev = [{ id: 'x', title: 'Picnic', kind: 'event', start: d, allDay: true }];
+  assert.equal(needsAnswer(ev, [], [], 'me', new Date(2026, 11, 14, 20)).length, 1);
+  assert.equal(needsAnswer(ev, [], [], 'me', new Date(2026, 11, 15, 0, 1)).length, 0);
+});
+
+test('needs answer: slot nudge only for Going or unanswered, one claimable slot', () => {
+  const slots = [
+    { id: '2', eventId: 'e', label: 'Drinks', position: 1 },
+    { id: '1', eventId: 'e', label: 'Drive home', position: 0, claimedById: 'rosa' },
+  ];
+  assert.equal(slotNudge(slots, 'e', 'me', undefined)?.id, '2');
+  assert.equal(slotNudge(slots, 'e', 'me', 'going')?.id, '2');
+  assert.equal(slotNudge(slots, 'e', 'me', 'maybe'), undefined);
+  assert.equal(slotNudge(slots, 'e', 'me', 'no'), undefined);
+  assert.equal(slotNudge([...slots, { id: '3', eventId: 'e', label: 'Ice', position: 2, claimedById: 'me' }], 'e', 'me', 'going'), undefined); // already on one
+  assert.equal(slotNudge(slots, 'e', undefined, undefined), undefined);
 });
 
 await Promise.all(pending);
