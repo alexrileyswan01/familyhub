@@ -37,6 +37,15 @@ select 'TEST creator can change occasion', pg_temp.changed($$update gift_groups 
 select 'TEST custom occasion saved', occasion_label = 'Office party' as pass from gift_groups where name = 'Gift Exchange';
 select 'TEST creator can clear occasion', pg_temp.changed($$update gift_groups set occasion_label = null where name = 'Gift Exchange'$$) = 1 as pass;
 
+-- every suggested occasion can be saved, including New Year’s (with its apostrophe) and Secret Santa
+select 'TEST creator can set New Year’s occasion', pg_temp.changed($$update gift_groups set occasion_label = 'New Year’s' where name = 'Gift Exchange'$$) = 1 as pass;
+select 'TEST New Year’s occasion saved', occasion_label = 'New Year’s' as pass from gift_groups where name = 'Gift Exchange';
+select 'TEST creator can set Secret Santa occasion', pg_temp.changed($$update gift_groups set occasion_label = 'Secret Santa' where name = 'Gift Exchange'$$) = 1 as pass;
+select 'TEST Secret Santa occasion saved', occasion_label = 'Secret Santa' as pass from gift_groups where name = 'Gift Exchange';
+select 'TEST creator can set Holiday occasion', pg_temp.changed($$update gift_groups set occasion_label = 'Holiday' where name = 'Gift Exchange'$$) = 1 as pass;
+select 'TEST Holiday occasion saved', occasion_label = 'Holiday' as pass from gift_groups where name = 'Gift Exchange';
+update gift_groups set occasion_label = null where name = 'Gift Exchange';
+
 -- length limit
 do $$ begin
   begin

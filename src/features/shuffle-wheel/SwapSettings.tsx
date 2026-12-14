@@ -24,7 +24,7 @@ const comingSaturday = (weeksAhead = 0) => {
 
 /**
  * Organizer card: the swap day (shows on everyone's calendar and drives the "buy your gift" alerts)
- * the optional occasion (Birthday, Office party…), and the optional day-before reveal of who's buying for you.
+ * the optional occasion (Holiday, New Year’s, Secret Santa, Birthday…), and the optional day-before reveal of who's buying for you.
  */
 export function SwapSettings({ date, onDate, earlyReveal, onEarlyReveal, occasionLabel, onOccasionLabel }: {
   date?: string; onDate: (iso: string | undefined) => void; earlyReveal: boolean; onEarlyReveal: (v: boolean) => void;

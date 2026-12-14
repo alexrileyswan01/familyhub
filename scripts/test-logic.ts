@@ -11,7 +11,7 @@ import { canChangeItem, canToggleReminder, isLimitedEditor, isToggleOnlyPatch } 
 import { pickMembership } from '../src/services/cloud/pickFamily.ts';
 import { planReminderSync, reminderSignature, REMINDER_ALERT_KIND } from '../src/services/reminderAlerts.ts';
 import { createChunkedStorage, type KeyValueBackend } from '../src/services/cloud/chunkedStorage.ts';
-import { cleanOccasionLabel, exchangeLabel } from '../src/features/shuffle-wheel/occasion.ts';
+import { cleanOccasionLabel, exchangeLabel, OCCASION_SUGGESTIONS } from '../src/features/shuffle-wheel/occasion.ts';
 
 let passed = 0;
 const pending: Promise<void>[] = [];
@@ -279,6 +279,14 @@ test('gift exchange: occasion is optional and defaults to "Gift Exchange"', () =
   assert.equal(exchangeLabel('Graduation gift swap'), 'Graduation gift swap'); // don't repeat the words
   assert.equal(cleanOccasionLabel(''), undefined);
   assert.equal(cleanOccasionLabel('x'.repeat(60))!.length, 40);
+});
+test('gift exchange: occasion choices include Holiday, New Year’s and Secret Santa', () => {
+  assert.deepEqual([...OCCASION_SUGGESTIONS], ['Holiday', 'New Year’s', 'Secret Santa', 'Birthday', 'Baby shower', 'Office party']);
+  assert.equal(exchangeLabel('Holiday'), 'Holiday Gift Exchange');
+  assert.equal(exchangeLabel('New Year’s'), 'New Year’s Gift Exchange');
+  assert.equal(exchangeLabel('Secret Santa'), 'Secret Santa'); // already names the exchange
+  assert.equal(exchangeLabel(' secret santa '), 'secret santa');
+  assert.equal(exchangeLabel('Secret Santa party'), 'Secret Santa party Gift Exchange');
 });
 test('cloud: gift exchange occasion round trip', () => {
   const g = { id: 'g1', familyId: 'f1', name: 'Birthday Gift Exchange', occasion: 'exchange' as const, occasionLabel: 'Birthday', emoji: '🎁', memberIds: ['a', 'b'], recipientIds: [], createdBy: 'a' };

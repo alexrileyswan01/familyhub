@@ -5,7 +5,7 @@ import { spacing, type } from '@/theme';
 import { cleanOccasionLabel, OCCASION_LABEL_MAX, OCCASION_SUGGESTIONS } from './occasion';
 
 /**
- * Optional "Occasion" for a gift exchange: suggestion chips (Holiday, Birthday, Baby shower, Office party)
+ * Optional "Occasion" for a gift exchange: suggestion chips (Holiday, New Year’s, Secret Santa, Birthday, Baby shower, Office party)
  * plus "Other" to type your own. Tapping the chosen chip again clears it, back to plain "Gift Exchange".
  */
 export function OccasionPicker({ value, onChange, onCommit }: {
