@@ -43,7 +43,7 @@ export function ToastHost() {
             onPress={() => { useToastStore.setState({ msg: null, action: undefined }); action.onPress(); }}
             hitSlop={12} accessibilityRole="button" accessibilityLabel={action.label}
             style={({ pressed }) => [styles.action, { borderColor: fg, opacity: pressed ? 0.6 : 1 }]}>
-            <Text textBreakStrategy="simple" style={[styles.text, { color: fg, flex: 0 }]}>{action.label}</Text>
+            <Text textBreakStrategy="simple" style={[styles.actionText, { color: fg }]}>{action.label}</Text>
           </Pressable>
         ) : null}
       </View>
@@ -55,5 +55,7 @@ const styles = StyleSheet.create({
   toast: { position: 'absolute', left: spacing.lg, right: spacing.lg, padding: spacing.md, borderRadius: radius.md, borderCurve: 'continuous', ...shadow, zIndex: 999 },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   text: { fontSize: 15, fontFamily: fonts.bodyBold, textAlign: 'center', flex: 1 },
-  action: { minHeight: 36, paddingHorizontal: spacing.md, borderRadius: radius.pill, borderWidth: 1.5, justifyContent: 'center', flex: 0 },
+  action: { minHeight: 36, paddingHorizontal: spacing.md, borderRadius: radius.pill, borderWidth: 1.5, justifyContent: 'center', flexShrink: 0 },
+  // no flex here: on web "flex: 0" squeezed the Undo label into one letter per line
+  actionText: { fontSize: 15, fontFamily: fonts.bodyBold, textAlign: 'center' },
 });

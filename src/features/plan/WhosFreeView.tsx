@@ -4,17 +4,23 @@ import { Pressable, Text, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { Avatar, Button, Glass, Segmented } from '@/components/ui';
 import { isLimitedEditor } from '@/services/editRights';
-import { useAppStore, useFamilyMembers } from '@/store/appStore';
+import { toast, undoToast } from '@/components/Toast';
+import { markBusyEnabled, useAppStore, useFamilyMembers } from '@/store/appStore';
+import type { BusyMark } from '@/types/models';
 import { merrily } from '@/components/MerrilyLogo';
 import { colors, fonts, radius, scheme, spacing, type } from '@/theme';
-import { AVAIL_LABEL, AVAIL_MARK, availabilityGrid, everyoneFree, visibleMemberIds, weekDays, type Avail } from './availability';
+import { AVAIL_LABEL, AVAIL_MARK, availabilityGrid, dayKey, everyoneFree, markOn, rangeText, visibleMemberIds, weekDays, type Avail } from './availability';
+import { MarkBusySheet, type MarkBusyRequest } from './MarkBusySheet';
 
+const NO_MARKS: BusyMark[] = [];
 const tint = (a: Avail) => ({ free: colors.sage, maybe: merrily.honey, busy: colors.primary }[a]);
 
 /**
  * Plan → Who's free?: a calm 7-day grid with one row per person (✓ free, ~ maybe, ✕ busy, so colour is never
  * the only signal), and an "Everyone's free" callout that starts a new event on that day.
  * Built on the phone from events everyone in the family can already see; titles are never shown.
+ * "Mark myself busy" (issue #59): tap a day in your own row, or the button under the grid. A violet dot marks your
+ * own marks and only you see it. On in the sample family; shared families wait for migration 0023.
  */
 export function WhosFreeView({ onPlanDay }: { onPlanDay: (day: Date) => void }) {
   const members = useFamilyMembers();
@@ -23,15 +29,51 @@ export function WhosFreeView({ onPlanDay }: { onPlanDay: (day: Date) => void }) 
   const meId = useAppStore((s) => s.currentUserId ?? undefined);
   const limited = useAppStore((s) => isLimitedEditor(s.currentUserId ? s.users[s.currentUserId] : undefined, s.isGuest, s.mode));
   const [week, setWeek] = useState<'this' | 'next'>('this');
+  const marks = useAppStore((s) => s.busy) ?? NO_MARKS; // older saved data has no busy list
+  const canMark = useAppStore((s) => markBusyEnabled(s) && Boolean(s.currentUserId));
+  const saveBusyMark = useAppStore((s) => s.saveBusyMark);
+  const removeBusyMark = useAppStore((s) => s.removeBusyMark);
+  const restoreBusyMark = useAppStore((s) => s.restoreBusyMark);
+  const [request, setRequestState] = useState<MarkBusyRequest | null>(null);
+  // the last request stays on screen while the sheet slides closed; a new key on each open refills it
+  const [shown, setShown] = useState<{ req: MarkBusyRequest; key: number } | null>(null);
+  const setRequest = (r: MarkBusyRequest | null) => {
+    setRequestState(r);
+    if (r) setShown((p) => ({ req: r, key: (p?.key ?? 0) + 1 }));
+  };
 
   const days = useMemo(() => weekDays(new Date(), week === 'next' ? 1 : 0), [week]);
   const rows = useMemo(() => {
     const ids = visibleMemberIds(members.map((m) => m.id), meId, limited);
     return members.filter((m) => ids.includes(m.id));
   }, [members, meId, limited]);
-  const grid = useMemo(() => availabilityGrid(events, rsvps, rows.map((m) => m.id), days), [events, rsvps, rows, days]);
+  const grid = useMemo(() => availabilityGrid(events, rsvps, rows.map((m) => m.id), days, marks), [events, rsvps, rows, days, marks]);
   const free = everyoneFree(grid);
   const dayName = (d: Date) => d.toLocaleDateString([], { weekday: 'short' });
+  const longName = (d: Date) => d.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
+
+  const openDay = (d: Date) => { const key = dayKey(d); setRequest({ day: key, mark: markOn(marks, meId, key) }); };
+  const save = (input: Pick<BusyMark, 'fromDay' | 'toDay' | 'status'> & { id?: string }) => {
+    const before = input.id ? marks.find((x) => x.id === input.id) : undefined;
+    const saved = saveBusyMark(input);
+    if (!saved) return toast('Couldn’t save those days. You can have up to 100 upcoming busy marks.', 'warn');
+    setRequest(null);
+    const what = (saved.status === 'busy' ? 'Busy ' : 'Maybe busy ') + rangeText(saved);
+    if (before) undoToast('Changed: ' + what, () => restoreBusyMark(before));
+    else toast('Marked: ' + what, 'success');
+  };
+  const remove = (mark: BusyMark) => {
+    const removed = removeBusyMark(mark.id);
+    setRequest(null);
+    if (removed) undoToast('Busy mark removed', () => restoreBusyMark(removed));
+  };
+  const cell = (a: Avail, dot: boolean) => (
+    <View style={{ width: 30, height: 30, borderRadius: 10, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center',
+      backgroundColor: tint(a) + (scheme === 'dark' ? '40' : '2E'), borderWidth: 1, borderColor: tint(a) + '66' }}>
+      <Text style={{ fontFamily: fonts.bodyBold, fontSize: 14, color: scheme === 'dark' ? colors.text : tint(a) }}>{AVAIL_MARK[a]}</Text>
+      {dot && <View style={{ position: 'absolute', top: -3, right: -3, width: 9, height: 9, borderRadius: 5, backgroundColor: colors.plum, borderWidth: 1.5, borderColor: colors.bg }} />}
+    </View>
+  );
 
   return (
     <View style={{ marginTop: spacing.md }}>
@@ -48,25 +90,44 @@ export function WhosFreeView({ onPlanDay }: { onPlanDay: (day: Date) => void }) 
               </View>
             ))}
           </View>
-          {rows.map((m) => (
-            <View key={m.id} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 5, borderTopWidth: 1, borderTopColor: colors.border }}
-              accessible accessibilityLabel={m.name + ': ' + days.map((d, i) => dayName(d) + ' ' + AVAIL_LABEL[grid[m.id][i]]).join(', ')}>
-              <View style={{ width: 76, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Avatar user={m} size={26} />
-                <Text numberOfLines={1} style={{ flex: 1, fontFamily: fonts.bodyBold, fontSize: 13, color: colors.text }}>{m.name.split(' ')[0]}</Text>
-              </View>
-              {grid[m.id].map((a, i) => (
-                <View key={i} style={{ flex: 1, alignItems: 'center' }}>
-                  <View style={{ width: 30, height: 30, borderRadius: 10, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center',
-                    backgroundColor: tint(a) + (scheme === 'dark' ? '40' : '2E'), borderWidth: 1, borderColor: tint(a) + '66' }}>
-                    <Text style={{ fontFamily: fonts.bodyBold, fontSize: 14, color: scheme === 'dark' ? colors.text : tint(a) }}>{AVAIL_MARK[a]}</Text>
+          {rows.map((m) => {
+            const mine = canMark && m.id === meId;
+            return (
+              <View key={m.id} style={[{ flexDirection: 'row', alignItems: 'center', paddingVertical: 5, borderTopWidth: 1, borderTopColor: colors.border },
+                mine && { paddingVertical: 0, borderWidth: 1.5, borderColor: colors.plum + '88', borderRadius: 16, marginHorizontal: -6, paddingHorizontal: 5, marginVertical: 2 }]}
+                accessible={!mine} accessibilityLabel={mine ? undefined : m.name + ': ' + days.map((d, i) => dayName(d) + ' ' + AVAIL_LABEL[grid[m.id][i]]).join(', ')}>
+                <View style={{ width: mine ? 71 : 76, flexDirection: 'row', alignItems: 'center', gap: 6 }} accessible={mine} accessibilityLabel={mine ? m.name + ', your row' : undefined}>
+                  <Avatar user={m} size={26} />
+                  <View style={{ flex: 1 }}>
+                    <Text numberOfLines={1} style={{ fontFamily: fonts.bodyBold, fontSize: 13, color: colors.text }}>{m.name.split(' ')[0]}</Text>
+                    {mine && <Text style={{ fontFamily: fonts.body, fontSize: 10, color: colors.textMuted, marginTop: -2 }}>you</Text>}
                   </View>
                 </View>
-              ))}
-            </View>
-          ))}
+                {grid[m.id].map((a, i) => {
+                  if (!mine) return <View key={i} style={{ flex: 1, alignItems: 'center' }}>{cell(a, false)}</View>;
+                  const marked = Boolean(markOn(marks, meId, dayKey(days[i])));
+                  return (
+                    // the whole column, 48 high, is the tap target; the cell itself looks the same as everyone else's
+                    <Pressable key={i} onPress={() => openDay(days[i])} accessibilityRole="button"
+                      accessibilityLabel={longName(days[i]) + ', you are ' + AVAIL_LABEL[a].toLowerCase() + (marked ? ', marked by you. Tap to change or remove.' : '. Tap to mark busy.')}
+                      style={({ pressed }) => ({ flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
+                      {cell(a, marked)}
+                    </Pressable>
+                  );
+                })}
+              </View>
+            );
+          })}
           <Text style={[type.small, { marginTop: spacing.sm }]}>✓ free · ~ maybe · ✕ busy. All-day events count for the whole day. Only free or busy shows, never what the plan is.</Text>
           {limited && <Text style={[type.small, { marginTop: 4 }]}>You see your own row. Grown-ups and admins see the whole family.</Text>}
+          {canMark && (
+            <View style={{ marginTop: spacing.md }}>
+              <Text style={[type.small, { marginBottom: spacing.sm }]}>
+                <Text style={{ color: colors.plum, fontFamily: fonts.bodyBold }}>●</Text> marked by you (only you see the dot). Tap a day in your row to mark it busy.
+              </Text>
+              <Button label="Mark myself busy" icon="moon-outline" variant="secondary" small onPress={() => setRequest({ day: dayKey(days[0]) })} />
+            </View>
+          )}
         </Glass>
 
         {free.length > 0 && (
@@ -91,6 +152,7 @@ export function WhosFreeView({ onPlanDay }: { onPlanDay: (day: Date) => void }) 
           <Text style={[type.small, { marginTop: spacing.md, textAlign: 'center' }]}>No day in these 7 days where everyone’s free.</Text>
         )}
       </Animated.View>
+      {canMark && shown && <MarkBusySheet key={shown.key} visible={request !== null} request={shown.req} onClose={() => setRequest(null)} onSave={save} onRemove={remove} />}
     </View>
   );
 }
