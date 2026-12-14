@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { Text } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { Button, Card, Field, Screen } from '@/components/ui';
-import { haptics } from '@/services/haptics';
 import { useAppStore, useCurrentUser, useFamilyMembers } from '@/store/appStore';
 import { colors, spacing, type } from '@/theme';
 import { PlayerPicker, Scoreboard, TurnBanner } from './PlayerPicker';
@@ -32,11 +31,9 @@ export default function EmojiGuess() {
 
   const check = () => {
     if (normalize(guess) === normalize(p.answer)) {
-      haptics.success();
       setResult('right');
       if (current) setScores((s) => ({ ...s, [current.id]: (s[current.id] ?? 0) + (hint ? 1 : 2) }));
     } else {
-      haptics.warn();
       setWrongTry(true);
     }
   };

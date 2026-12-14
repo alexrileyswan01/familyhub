@@ -7,7 +7,6 @@ import { Avatar, balanced, Glass, GlowBackground } from '@/components/ui';
 import { AgendaItem, buildAgenda, kindStyle, relativeDay } from '@/features/calendar-reminders/agenda';
 import { needsAnswer } from '@/features/calendar-reminders/booking';
 import { canSeeTodo, homeFeed } from '@/features/plan/planLogic';
-import { haptics } from '@/services/haptics';
 import { useAppStore, useCurrentUser, useFamilyMembers } from '@/store/appStore';
 import { colors, fonts, radius, scheme, shadow, spacing } from '@/theme';
 import type { EventKind } from '@/types/models';
@@ -112,7 +111,7 @@ export default function HomeScreen() {
             </Text>
           </View>
           {me && (
-            <Pressable onPress={() => { haptics.tap(); router.push('/family'); }} accessibilityRole="button" accessibilityLabel="Family, members and settings" hitSlop={6}
+            <Pressable onPress={() => { router.push('/family'); }} accessibilityRole="button" accessibilityLabel="Family, members and settings" hitSlop={6}
               style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}>
               <Avatar user={me} size={44} />
             </Pressable>
@@ -138,7 +137,7 @@ export default function HomeScreen() {
               </Text>
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 22 }}>
-              <Pressable onPress={() => { haptics.tap(); act(next); }} accessibilityRole="button"
+              <Pressable onPress={() => { act(next); }} accessibilityRole="button"
                 style={({ pressed }) => ({ height: 44, paddingLeft: 14, paddingRight: 18, borderRadius: 22, backgroundColor: hero.cta, flexDirection: 'row', alignItems: 'center', gap: 6, opacity: pressed ? 0.85 : 1 })}>
                 <Ionicons name={next ? action[next.kind].icon : 'add'} size={16} color={hero.ink} />
                 <Text textBreakStrategy="simple" style={{ fontFamily: fonts.bodyBold, fontSize: 14, color: hero.ink }}>{next ? action[next.kind].label : 'Add an event'}</Text>
@@ -170,7 +169,7 @@ export default function HomeScreen() {
         </View>
         <Glass rounded={24} style={{ paddingHorizontal: 16, paddingVertical: 4 }}>
           {thisWeek.map((e, i) => (
-            <Pressable key={e.id} onPress={() => { haptics.tap(); view(e); }} accessibilityRole="button"
+            <Pressable key={e.id} onPress={() => { view(e); }} accessibilityRole="button"
               style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, opacity: pressed ? 0.7 : 1,
                 borderTopWidth: i ? 1 : 0, borderTopColor: colors.border })}>
               <View style={{ width: 40, height: 40, borderRadius: 13, borderCurve: 'continuous', backgroundColor: tileTint[e.kind] + (scheme === 'dark' ? '30' : 'AA'), alignItems: 'center', justifyContent: 'center' }}>
@@ -194,7 +193,7 @@ export default function HomeScreen() {
 
         {/* ---------- One nudge: a gift exchange waiting for its draw ---------- */}
         {exchange && (
-          <Pressable onPress={() => { haptics.tap(); router.push(`/shuffle/${exchange.id}`); }} accessibilityRole="button"
+          <Pressable onPress={() => { router.push(`/shuffle/${exchange.id}`); }} accessibilityRole="button"
             style={({ pressed }) => ({ marginTop: 14, opacity: pressed ? 0.85 : 1 })}>
             <Glass tint="mint" rounded={24} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 }}>
               <View style={{ width: 44, height: 44, borderRadius: 14, borderCurve: 'continuous', backgroundColor: scheme === 'dark' ? colors.surfaceAlt : '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>

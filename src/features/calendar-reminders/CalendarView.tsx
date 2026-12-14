@@ -5,7 +5,6 @@ import { Pressable, Text, View } from 'react-native';
 import { AvatarStack, Button, Card, Chip, ChipRow, EmptyState, Field, Glass, IconButton, SectionHeader, Sheet } from '@/components/ui';
 import { toast, undoToast } from '@/components/Toast';
 import { syncEventToDevice, removeEventFromDevice } from '@/services/calendarService';
-import { haptics } from '@/services/haptics';
 import { dispatchZap, isZapConfigured } from '@/services/zapierService';
 import { useAppStore, useCanChangeItem, useFamilyMembers } from '@/store/appStore';
 import { NOT_YOURS_MESSAGE } from '@/services/editRights';
@@ -77,7 +76,7 @@ export function CalendarView({ showMonth, request }: { showMonth: boolean; reque
     const d = new Date(day); d.setHours(17, 0, 0, 0);
     setEditing({ start: d.toISOString(), kind: 'event', allDay: false, assignedMemberIds: [], title });
   };
-  const pick = (d: Date) => { haptics.select(); setSelected(d); setMonth(new Date(d.getFullYear(), d.getMonth(), 1)); };
+  const pick = (d: Date) => { setSelected(d); setMonth(new Date(d.getFullYear(), d.getMonth(), 1)); };
   const shiftWeek = (n: number) => pick(new Date(selected.getFullYear(), selected.getMonth(), selected.getDate() + n * 7));
   // Links from Home and the + drawer: jump to a day, and/or open a new event (optionally on that day, with a title).
   useEffect(() => {
@@ -110,7 +109,7 @@ export function CalendarView({ showMonth, request }: { showMonth: boolean; reque
               const isSel = sameDay(d, selected);
               const isToday = sameDay(d, new Date());
               return (
-                <Pressable key={d.toISOString()} onPress={() => { haptics.select(); setSelected(d); }}
+                <Pressable key={d.toISOString()} onPress={() => { setSelected(d); }}
                   accessibilityRole="button" accessibilityLabel={`${d.toDateString()}, ${evts.length} events`}
                   style={{ flex: 1, aspectRatio: 1, alignItems: 'center', justifyContent: 'center' }}>
                   <View style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center',
@@ -141,7 +140,7 @@ export function CalendarView({ showMonth, request }: { showMonth: boolean; reque
         : upcoming.map((e, i) => <EventCard key={e.id} event={e} index={i} showDate onPress={() => openEvent(e)} />)}
       {(moreHolidays || allHolidays) && (
         <Button small variant="ghost" label={allHolidays ? 'Show fewer holidays' : 'Show all holidays'} icon={allHolidays ? 'chevron-up' : 'chevron-down'}
-          onPress={() => { haptics.select(); setAllHolidays(!allHolidays); }} style={{ alignSelf: 'center' }} />
+          onPress={() => { setAllHolidays(!allHolidays); }} style={{ alignSelf: 'center' }} />
       )}
 
       {editing && <EventEditor initial={editing} onClose={() => setEditing(null)} />}
@@ -152,7 +151,7 @@ export function CalendarView({ showMonth, request }: { showMonth: boolean; reque
 /** 44pt glass circle in the header (the board's round buttons). */
 export function RoundButton({ icon, label, onPress }: { icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void }) {
   return (
-    <Pressable onPress={() => { haptics.tap(); onPress(); }} accessibilityRole="button" accessibilityLabel={label} hitSlop={4}
+    <Pressable onPress={() => { onPress(); }} accessibilityRole="button" accessibilityLabel={label} hitSlop={4}
       style={({ pressed }) => ({ opacity: pressed ? 0.75 : 1 })}>
       <Glass rounded={22} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
         <Ionicons name={icon} size={20} color={colors.text} />
@@ -286,7 +285,6 @@ export function EventEditor({ initial, onClose }: { initial: Partial<FamilyEvent
     }
     if (isZapConfigured('event.sync')) dispatchZap({ type: 'event.sync', event: saved, familyName: family?.name ?? '' });
     setBusy(false);
-    haptics.success();
     toast('Event saved! 📅', 'success');
     onClose();
   };

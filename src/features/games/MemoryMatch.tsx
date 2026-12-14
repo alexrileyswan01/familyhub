@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { interpolate, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { Button, Chip, ChipRow, Screen, Segmented } from '@/components/ui';
-import { haptics } from '@/services/haptics';
 import { useAppStore, useCurrentUser, useFamilyMembers } from '@/store/appStore';
 import { colors, radius, spacing, type, tabular } from '@/theme';
 import { PlayerPicker, Scoreboard, TurnBanner } from './PlayerPicker';
@@ -62,14 +61,12 @@ export default function MemoryMatch() {
 
   const flip = (id: number) => {
     if (!cards || open.length === 2) return;
-    haptics.tap();
     const nextOpen = [...open, id];
     setOpen(nextOpen);
     if (nextOpen.length < 2) return;
     setMoves((m) => m + 1);
     const [a, b] = nextOpen.map((i) => cards.find((c) => c.id === i)!);
     if (a.face === b.face) {
-      haptics.success();
       setTimeout(() => {
         setCards((cs) => cs!.map((c) => (c.id === a.id || c.id === b.id ? { ...c, matched: true } : c)));
         if (current) setScores((s) => ({ ...s, [current.id]: (s[current.id] ?? 0) + 1 }));

@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { EmptyState } from '@/components/ui';
-import { haptics } from '@/services/haptics';
 import { useAppStore, useCurrentUser } from '@/store/appStore';
 import { colors, fonts, spacing, type } from '@/theme';
 import type { ReminderItem } from '@/types/models';
@@ -34,7 +33,7 @@ export function TodosView({ request }: { request?: { key: number } | null }) {
         {options.map((o) => {
           const on = o.id === filter;
           return (
-            <Pressable key={o.id} onPress={() => { haptics.select(); setFilter(o.id); }} accessibilityRole="tab" accessibilityState={{ selected: on }} hitSlop={4}
+            <Pressable key={o.id} onPress={() => { setFilter(o.id); }} accessibilityRole="tab" accessibilityState={{ selected: on }} hitSlop={4}
               style={({ pressed }) => ({ minHeight: 36, paddingHorizontal: 16, borderRadius: 18, justifyContent: 'center', opacity: pressed ? 0.7 : 1,
                 backgroundColor: on ? colors.accent : colors.surfaceAlt })}>
               <Text textBreakStrategy="simple" numberOfLines={1} style={{ fontFamily: fonts.bodyBold, fontSize: 14, color: on ? colors.onAccent : colors.textMuted }}>{o.label}</Text>

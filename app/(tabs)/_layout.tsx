@@ -11,7 +11,6 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { QuickAddSheet } from '@/components/QuickAddSheet';
 import { BouncyTabIcon, GlidingPill, MeasuredTabButton, PillTarget, PlusButton, TabPillProvider, tabFadeOptions, useTabBarRef } from '@/components/TabMotion';
 import { useBlur } from '@/components/ui';
-import { haptics } from '@/services/haptics';
 import { colors, fonts, scheme } from '@/theme';
 
 // The selected tab sits on a soft lavender pill that glides between tabs (see TabMotion).
@@ -81,7 +80,6 @@ export default function TabsLayout() {
             </>
           );
         }}
-        screenListeners={{ tabPress: () => haptics.select() }}
         screenOptions={{
           headerShown: false,
           // Switching sections: a ~300ms fade with a small rise (see tabFadeOptions). It also runs with the

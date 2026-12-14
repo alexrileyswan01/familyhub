@@ -9,7 +9,6 @@ import Animated, {
   type AnimatedStyle,
 } from 'react-native-reanimated';
 import type { ViewStyle } from 'react-native';
-import { haptics } from '@/services/haptics';
 import { colors } from '@/theme';
 
 /**
@@ -188,7 +187,6 @@ export function PlusButton({ open, onPress }: { open: boolean; onPress: () => vo
     <View style={{ flex: 1, alignItems: 'center' }}>
       <Pressable
         onPress={() => {
-          haptics.tap();
           if (!reduced) bounce.value = withSequence(withSpring(1.12, BOUNCE_UP), withSpring(1, BOUNCE_BACK));
           onPress();
         }}
