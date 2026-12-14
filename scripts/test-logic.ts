@@ -963,6 +963,14 @@ test('web alert: confirm runs the action on OK and Cancel on decline; info-only 
   webAlert({ alert: () => undefined, confirm: () => ans.shift()! }, 'T', 'M', [
     { text: 'Cancel', style: 'cancel', onPress: () => l5.push('cancelled') }, { text: 'Turn off', onPress: () => l5.push('off') }, { text: 'Delete answers', style: 'destructive', onPress: () => l5.push('delete') }]);
   assert.deepEqual(l5, ['delete']);
+  // destructive options are asked last; a lone destructive button with no Cancel still asks first
+  const l7: string[] = []; const asked: string[] = [];
+  webAlert({ alert: () => undefined, confirm: (m) => { asked.push(m.split('\n').pop()!); return false; } }, 'T', 'M', [
+    { text: 'Delete', style: 'destructive', onPress: () => l7.push('delete') }, { text: 'Keep', onPress: () => l7.push('keep') }, { text: 'Cancel', style: 'cancel' }]);
+  assert.deepEqual(asked, ['Keep?', 'Delete?']); assert.deepEqual(l7, []);
+  const l8: string[] = []; let confirms = 0;
+  webAlert({ alert: () => l8.push('alert'), confirm: () => { confirms++; return false; } }, 'T', 'M', [{ text: 'Delete', style: 'destructive', onPress: () => l8.push('delete') }]);
+  assert.equal(confirms, 1); assert.deepEqual(l8, []);
   const l6: string[] = []; webAlert({ alert: () => undefined, confirm: () => false }, 'T', 'M', [
     { text: 'Cancel', style: 'cancel', onPress: () => l6.push('cancelled') }, { text: 'Turn off', onPress: () => l6.push('off') }, { text: 'Delete answers', style: 'destructive', onPress: () => l6.push('delete') }]);
   assert.deepEqual(l6, ['cancelled']);
