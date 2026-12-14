@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { Button, Field } from '@/components/ui';
 import { toast } from '@/components/Toast';
 import { TurnstileCheck } from '@/components/TurnstileCheck';
 import { cloudAuth } from '@/services/cloud';
 import { useAppStore } from '@/store/appStore';
 import { cleanCode } from '@/utils/id';
-import { colors, spacing, type } from '@/theme';
+import { colors, fonts, spacing, type } from '@/theme';
 import { AuthLayout, SheetTitle } from './AuthLayout';
 
 const validEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.trim());
@@ -16,7 +16,7 @@ const ROBOT_WAIT = 'One moment: we’re checking you’re not a robot.';
  * Passwordless sign-in: we email a one-time code (6–10 digits, set in Supabase). New emails get an account automatically,
  * so there's no separate "sign up" and nothing to forget.
  * Or "Have a family code?": the family code plus a name, no email. That makes a guest account on this phone,
- * which can add an email later in Family & settings.
+ * which can add an email later in Settings.
  * Every code request and guest sign-in carries a Cloudflare Turnstile token (Supabase CAPTCHA protection).
  */
 export default function SignInScreen() {
@@ -100,7 +100,7 @@ export default function SignInScreen() {
           <Button label="Join my family" icon="people-outline" onPress={joinWithCode} loading={busy}
             disabled={familyCode.length < 6 || !myName.trim() || !captchaToken} />
           <Text textBreakStrategy="simple" style={[type.small, { marginTop: spacing.sm }]}>
-            You’ll stay signed in on this phone. Add your email later in Family & settings so you can sign in on a new phone too.
+            You’ll stay signed in on this phone. Add your email later in Settings so you can sign in on a new phone too.
           </Text>
           <Button small variant="ghost" label="Sign in with email instead" onPress={() => switchTo(false)} style={{ marginTop: spacing.sm }} />
         </>
@@ -112,7 +112,7 @@ export default function SignInScreen() {
           {check}
           {error ? <Text textBreakStrategy="simple" style={{ color: colors.danger, marginBottom: spacing.md }}>{error}</Text> : null}
           <Button label="Email me a code" icon="mail-outline" onPress={sendCode} loading={busy} disabled={!captchaToken} />
-          <Button variant="secondary" label="Have a family code?" icon="key-outline" onPress={() => switchTo(true)} style={{ marginTop: spacing.sm }} />
+          <Button variant="ghost" label="I have a family code" onPress={() => switchTo(true)} style={{ marginTop: spacing.sm }} />
         </>
       ) : (
         <>
@@ -130,14 +130,15 @@ export default function SignInScreen() {
         </>
       )}
 
-      {/* Quiet way in for people who just want to look around */}
-      <View style={{ marginTop: spacing.xl, paddingTop: spacing.lg, borderTopWidth: 1, borderTopColor: colors.border }}>
-        <Text textBreakStrategy="simple" style={type.label}>Just looking around?</Text>
-        <Text textBreakStrategy="simple" style={[type.small, { marginTop: 4, marginBottom: spacing.md }]}>
-          Try the Rivera family: six members, events, gift groups and a gift swap ready to draw. It stays on this phone only.
-        </Text>
-        <Button label="Explore the sample family" icon="sparkles-outline" variant="secondary" onPress={loadSample} />
-      </View>
+      {/* Quiet way in for people who just want to look around: one line, not a second form. */}
+      {!sentTo && (
+        <Pressable onPress={loadSample} accessibilityRole="button" accessibilityHint="Opens the Rivera family demo. It stays on this phone only."
+          hitSlop={6} style={({ pressed }) => ({ minHeight: 48, marginTop: spacing.md, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
+          <Text textBreakStrategy="simple" style={[type.small, { fontSize: 14 }]}>
+            Just looking? <Text style={{ fontFamily: fonts.bodyBold, color: colors.primaryDark }}>Try the sample family →</Text>
+          </Text>
+        </Pressable>
+      )}
     </AuthLayout>
   );
 }
