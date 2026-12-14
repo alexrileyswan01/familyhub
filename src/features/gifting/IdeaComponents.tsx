@@ -5,7 +5,7 @@ import { Pressable, Text, View } from 'react-native';
 import { Avatar, Button, Card, Chip, ChipRow, Field, Sheet } from '@/components/ui';
 import { toast, undoToast } from '@/components/Toast';
 import { haptics } from '@/services/haptics';
-import { parseProductUrl, retailerLabel } from '@/services/retailers';
+import { parseProductUrl, retailerLabel, safeWebUrl } from '@/services/retailers';
 import { useAppStore, useCurrentUser, useFamilyMembers } from '@/store/appStore';
 import { colors, radius, spacing, type } from '@/theme';
 import type { GiftIdea, Priority } from '@/types/models';
@@ -44,7 +44,12 @@ export function IdeaCard({ idea, index, onEdit }: { idea: GiftIdea; index: numbe
           {idea.notes ? <Text style={[type.small, { marginTop: 2, fontStyle: 'italic' }]}>{idea.notes}</Text> : null}
         </View>
         {idea.link ? (
-          <Pressable onPress={() => Linking.openURL(idea.link!).catch(() => toast('Couldn’t open that link.', 'warn'))}
+          <Pressable onPress={() => {
+            // Re-checked here: the link comes from the shared database, so only plain web links are opened.
+            const url = safeWebUrl(idea.link);
+            if (!url) return toast('That link isn’t a web address, so Merrily won’t open it.', 'warn');
+            Linking.openURL(url).catch(() => toast('Couldn’t open that link.', 'warn'));
+          }}
             accessibilityLabel="Open product link" hitSlop={10} style={{ padding: 6 }}>
             <Ionicons name="open-outline" size={22} color={colors.primaryDark} />
           </Pressable>

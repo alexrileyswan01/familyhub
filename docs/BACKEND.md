@@ -5,7 +5,7 @@ The sample Rivera family is a separate **demo mode** that stays on one phone and
 
 ## How data flows
 - `src/services/cloud/` is the only code that talks to Supabase.
-  - `client.ts` — the Supabase client (sign-in kept in AsyncStorage).
+  - `client.ts` — the Supabase client (the sign-in is kept in the phone’s secure storage: Keychain/Keystore via expo-secure-store).
   - `index.ts` — sign-in by emailed code, loading a family snapshot, saving changes, photo upload, the gift draw, live updates.
   - `mappers.ts` — database rows ⇄ app models (`src/types/models.ts`). Tested in `scripts/test-logic.ts`.
   - `useCloudSync.ts` — mounted in `app/_layout.tsx`; refreshes on launch/foreground and listens for changes from other phones.

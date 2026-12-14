@@ -2,7 +2,7 @@ import type { ConnectedRetailerAccount, ID, Priority, RetailerId } from '@/types
 import { makeId, nowISO } from '@/utils/id';
 import { amazonProductUrl, parseProductUrl, targetProductUrl } from './parse';
 
-export { parseProductUrl } from './parse';
+export { parseProductUrl, safeWebUrl } from './parse';
 
 /**
  * Retailer integrations behind one adapter interface.
