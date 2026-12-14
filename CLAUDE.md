@@ -10,10 +10,10 @@ Merrily (repo `familyhub`) is a family organizer app for iOS and Android built w
 
 ## Hard rules (always)
 
-1. **Never merge a pull request.**
+1. **Claude never merges a pull request.** Grok Bot may merge a PR only after Alex has approved it and explicitly says "merge". It never merges on its own initiative.
 2. **Never force-push, and don't push or commit unless Alex explicitly asks you to in that comment.** By default, you review and suggest. You don't change code.
 3. **Never change the live Supabase project** (migrations, data, auth settings, secrets, edge functions).
-4. Merging and any live change need Alex's explicit OK, and Alex does them himself.
+4. Any live change needs Alex's explicit OK, and Alex does it himself.
 
 ## When a PR comment tags @claude
 
