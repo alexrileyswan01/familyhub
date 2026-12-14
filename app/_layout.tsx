@@ -13,6 +13,7 @@ import { ToastHost } from '@/components/Toast';
 import { MerrilyIntro } from '@/components/MerrilyLogo';
 import { useCloudSync } from '@/services/cloud/useCloudSync';
 import { initNotifications } from '@/services/notificationService';
+import { useEventAlerts } from '@/services/useEventAlerts';
 import { useAppStore, useThemePreference } from '@/store/appStore';
 import { applyTheme, colors, resolveScheme } from '@/theme';
 
@@ -49,6 +50,7 @@ export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({ Fredoka_600SemiBold, Fredoka_700Bold, Nunito_300Light, Nunito_400Regular, Nunito_600SemiBold, Nunito_700Bold, Nunito_800ExtraBold });
   const ready = useAuthGate(fontsLoaded || Boolean(fontError));
   useCloudSync();
+  useEventAlerts();
   const pref = useThemePreference();
   const scheme = resolveScheme(pref, useColorScheme());
   applyTheme(scheme); // swap the live palette before any child renders
