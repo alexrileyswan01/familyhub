@@ -47,6 +47,13 @@ const light = {
     ink: '#2B2350', muted: '#4A3F96', pill: 'rgba(255,255,255,0.7)', glass: 'rgba(255,255,255,0.6)',
     cta: '#2B2350', ctaInk: '#FFFFFF', track: 'rgba(43,35,80,0.15)', shadow: 'rgba(110,80,170,0.20)',
   },
+  // the "family snap" on the welcome screen: outfits (grandpa, kid, the couple, kid, grandma), the dog and the polaroid
+  snap: {
+    outfits: ['#3B2F7A', '#C63F22', '#FFB38A', '#7C6BD6', '#2E8F69', '#F6B29A'],
+    legs: '#2B2350', ink: '#2B2350', blush: '#FF8F7A',
+    dog: '#D9A23A', dogEar: '#A8742A', dogSnout: '#F3D49B', collar: '#C63F22',
+    paper: '#FFFFFF', caption: '#2B2350', shutter: '#1E1838',
+  },
 };
 
 const dark: typeof light = {
@@ -80,6 +87,13 @@ const dark: typeof light = {
     hill1: '#4E3363', hill2: '#5B2F3E', hill3: '#2B4A40',
     ink: '#FFFFFF', muted: 'rgba(255,255,255,0.78)', pill: 'rgba(255,255,255,0.16)', glass: 'rgba(255,255,255,0.14)',
     cta: '#FFFFFF', ctaInk: '#2B2350', track: 'rgba(255,255,255,0.22)', shadow: 'rgba(0,0,0,0.45)',
+  },
+  // brighter outfits so the family stands out on the dusk sky
+  snap: {
+    outfits: ['#9B8BE8', '#E5603F', '#FFB38A', '#CDB4FF', '#5BC99A', '#F6B29A'],
+    legs: '#1E1838', ink: '#1E1838', blush: '#FF8F7A',
+    dog: '#E8B36A', dogEar: '#B5803A', dogSnout: '#F7DDAE', collar: '#E5603F',
+    paper: '#F6F2FF', caption: '#2B2350', shutter: '#0E0C16',
   },
 };
 

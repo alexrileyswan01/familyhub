@@ -19,6 +19,7 @@ import {
 import { rsvpFromRow, rsvpToRow, slotFromRow, slotToRow } from '../src/services/cloud/mappers.ts';
 import { applyVote, buildSamplePoll, canManagePoll, isTie, isVotingOpen, leadingOptions, needsConfirm, nextVote, pollProblem, pollsNeedingMyVote, rankOptions, suggestedOption, tallyOption, waitingOn, yesVoters } from '../src/features/plan/pollLogic.ts';
 
+import { camera, CAST, dogPose, pose, TIMING } from '../src/features/auth/familySnap/timing.ts';
 import { availabilityGrid, everyoneFree, statusFor, touchesDay, visibleMemberIds, weekDays } from '../src/features/plan/availability.ts';
 
 import {
@@ -680,6 +681,31 @@ test('needs answer: slot nudge only for Going or unanswered, one claimable slot'
   assert.equal(slotNudge(slots, 'e', 'me', 'no'), undefined);
   assert.equal(slotNudge([...slots, { id: '3', eventId: 'e', label: 'Ice', position: 2, claimedById: 'me' }], 'e', 'me', 'going'), undefined); // already on one
   assert.equal(slotNudge(slots, 'e', undefined, undefined), undefined);
+});
+
+test('family snap: everyone ends exactly in place, glides in without overshoot, and the snap comes after the arrivals', () => {
+  for (const c of CAST) {
+    const end = pose(1, c);
+    assert.ok(end.dx === 0 && end.dy === 0, c.id + ' ends in place'); assert.equal(end.opacity, 1);
+    assert.ok(Math.abs(end.lean) <= 2, c.id + ' settles upright (only a small lean-in)');
+    let last = Infinity;
+    for (let i = 0; i <= 400; i++) {
+      const d = Math.abs(pose(i / 400, c).dx);
+      assert.ok(d <= last + 1e-9, c.id + ' never moves back out (no overshoot or bounce)');
+      last = d;
+    }
+    if (c.win) assert.ok(c.win[1] <= TIMING.shutterClose[0], c.id + ' arrives before the shutter');
+  }
+  assert.equal(pose(0, CAST.find((c) => c.id === 'a')!).opacity, 0); // the couple fades up from nothing
+  assert.ok(dogPose(1).dx === 0);
+  assert.ok(TIMING.dog[1] <= TIMING.shutterClose[0]);
+  const at = (t: number) => camera(t);
+  assert.equal(at(0).flash, 0); assert.equal(at(TIMING.flash[0] - 0.001).flash, 0); // no flash before the shutter closes
+  assert.ok(at(TIMING.flash[0]).flash > 0.8);
+  const e = at(1); assert.ok(e.flash === 0 && e.shutter === 0 && e.develop === 0 && e.frame === 1 && e.caption === 1);
+  assert.ok(e.corners === 0);
+  // values stay within 0..1 the whole way (no overshooting easing)
+  for (let i = 0; i <= 200; i++) { const c = at(i / 200); for (const v of Object.values(c)) assert.ok(v >= 0 && v <= 1); }
 });
 
 await Promise.all(pending);

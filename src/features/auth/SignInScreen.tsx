@@ -1,3 +1,4 @@
+import { useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { Button, Field } from '@/components/ui';
@@ -23,7 +24,9 @@ export default function SignInScreen() {
   const startCloudSession = useAppStore((s) => s.startCloudSession);
   const loadSample = useAppStore((s) => s.loadSampleFamily);
   const joinWithFamilyCode = useAppStore((s) => s.joinWithFamilyCode);
-  const [useFamilyCode, setUseFamilyCode] = useState(false);
+  // The welcome screen's "I have a family code" opens this form on the family-code side.
+  const { mode } = useLocalSearchParams<{ mode?: string }>();
+  const [useFamilyCode, setUseFamilyCode] = useState(mode === 'family-code');
   const [familyCode, setFamilyCode] = useState('');
   const [myName, setMyName] = useState('');
   const [email, setEmail] = useState('');
