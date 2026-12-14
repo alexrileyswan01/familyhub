@@ -1,7 +1,7 @@
 // Run: npm run test:logic   (Node 22+, uses --experimental-strip-types)
 import assert from 'node:assert/strict';
 import { drawNames, isValidDraw } from '../src/features/shuffle-wheel/derangement.ts';
-import { parseProductUrl } from '../src/services/retailers/parse.ts';
+import { parseProductUrl, safeWebUrl } from '../src/services/retailers/parse.ts';
 import { mockReply, parseWhen } from '../src/services/llmService.ts';
 import {
   eventFromRow, eventToRow, groupFromRow, groupToRow, ideaFromRow, ideaToRow, memberToRow, reminderFromRow, reminderToRow,
@@ -85,6 +85,19 @@ test('parse: Target TCIN', () => {
 test('parse: other + junk', () => {
   assert.equal(parseProductUrl('https://etsy.com/listing/123')?.retailer, 'other');
   assert.equal(parseProductUrl('not a url'), null);
+});
+
+test('links: only plain web addresses are accepted or opened', () => {
+  // typed-in links: odd schemes can't pass as a product link
+  for (const bad of ['javascript:alert(1)', 'intent://scan/#Intent;scheme=zxing;end', 'tel:5551234', 'http-x://shop.example/a', 'httpx://shop.example', 'file:///etc/passwd', 'market://details?id=com.x'])
+    assert.equal(parseProductUrl(bad), null, bad);
+  assert.equal(parseProductUrl('httpbin.org/get')?.retailer, 'other'); // starts with "http" but is a bare address
+  assert.equal(parseProductUrl('HTTPS://Etsy.com/listing/1')?.retailer, 'other');
+  // links read back from the shared database are checked again before they are opened
+  assert.equal(safeWebUrl('https://www.target.com/p/x/-/A-12345678'), 'https://www.target.com/p/x/-/A-12345678');
+  assert.equal(safeWebUrl('  http://shop.example/a  '), 'http://shop.example/a');
+  for (const bad of [undefined, null, '', 'javascript:alert(1)', 'intent://x#Intent;end', 'sms:5551234', 'market://x', 'http-x://shop.example', 'https://localhost', 'https://'])
+    assert.equal(safeWebUrl(bad as string | null | undefined), null, String(bad));
 });
 
 // ---- assistant mock ----
