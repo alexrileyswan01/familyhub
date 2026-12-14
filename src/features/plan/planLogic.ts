@@ -40,7 +40,14 @@ export function legacyPlanParams(from: LegacyRoute, params: Params): Record<stri
 }
 
 /** Anything Home can list: an event, a birthday, a holiday, a gift-exchange day or an open to-do. */
-export interface FeedItem { id: string; start: string; kind: string }
+export interface FeedItem { id: string; start: string; kind: string; createdBy?: string }
+
+/**
+ * A calendar holiday the app fills in (Christmas, July 4th...), as opposed to a holiday gathering the
+ * family added themselves ("Holiday dinner at Grandma's"). Only the generic ones are capped, so a real
+ * family plan is never hidden behind them.
+ */
+export const isGenericHoliday = (e: FeedItem) => e.kind === 'holiday' && (!e.createdBy || e.createdBy === 'system');
 
 /**
  * Home's calm summary: the very next thing ("Up next"), then up to three more in the next 7 days
@@ -49,8 +56,8 @@ export interface FeedItem { id: string; start: string; kind: string }
 export function homeFeed<T extends FeedItem>(items: T[], now = new Date(), rows = 3): { next?: T; thisWeek: T[]; weekCount: number } {
   let holidays = 0;
   const sorted = [...items]
-    .sort((a, b) => a.start.localeCompare(b.start) || (a.kind === 'holiday' ? 1 : 0) - (b.kind === 'holiday' ? 1 : 0))
-    .filter((e) => e.kind !== 'holiday' || ++holidays <= 2);
+    .sort((a, b) => a.start.localeCompare(b.start) || (isGenericHoliday(a) ? 1 : 0) - (isGenericHoliday(b) ? 1 : 0))
+    .filter((e) => !isGenericHoliday(e) || ++holidays <= 2);
   const weekEnd = now.getTime() + 7 * 864e5;
   const inWeek = sorted.filter((e) => new Date(e.start).getTime() <= weekEnd);
   return { next: sorted[0], thisWeek: inWeek.slice(1, 1 + rows), weekCount: inWeek.length };

@@ -1,7 +1,7 @@
 // Translate between database rows (snake_case, Supabase) and the app's models (src/types/models.ts).
 // Pure functions with no React Native imports, so scripts/test-logic.ts can check them in Node.
 import type {
-  FamilyEvent, FamilyInvite, FamilySpace, GiftAssignment, GiftIdea, GiftingGroup, ReminderItem, User,
+  EventRsvp, EventSlot, FamilyEvent, FamilyInvite, FamilySpace, GiftAssignment, GiftIdea, GiftingGroup, ReminderItem, User,
 } from '../../types/models';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -58,6 +58,26 @@ export const eventToRow = (e: Partial<FamilyEvent>): Row => {
   if ('createdBy' in e) row.created_by = e.createdBy;
   if (Object.keys(row).length) row.updated_at = new Date().toISOString();
   return row; // deviceCalendarEventId stays on this phone only
+};
+
+// ---------- RSVPs & sign-up slots (migration 0020) ----------
+export const rsvpFromRow = (r: Row): EventRsvp => ({ eventId: r.event_id, memberId: r.member_id, status: r.status });
+export const rsvpToRow = (x: EventRsvp, familyId: string): Row => ({
+  event_id: x.eventId, family_id: familyId, member_id: x.memberId, status: x.status, updated_at: new Date().toISOString(),
+});
+export const slotFromRow = (r: Row): EventSlot => ({
+  id: r.id, eventId: r.event_id, label: r.label, position: r.position ?? 0, claimedById: opt(r.claimed_by), createdBy: opt(r.created_by),
+});
+/** New or edited slots. claimed_by is never sent: claims go through claim_event_slot(). */
+export const slotToRow = (s: Partial<EventSlot>, familyId?: string): Row => {
+  const row: Row = {};
+  if ('id' in s) row.id = s.id;
+  if (familyId) row.family_id = familyId;
+  if ('eventId' in s) row.event_id = s.eventId;
+  if ('label' in s) row.label = s.label?.trim();
+  if ('position' in s) row.position = s.position ?? 0;
+  if (Object.keys(row).length) row.updated_at = new Date().toISOString();
+  return row;
 };
 
 export const reminderFromRow = (r: Row): ReminderItem => ({

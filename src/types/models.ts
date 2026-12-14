@@ -56,6 +56,28 @@ export interface FamilyEvent {
   createdBy: ID;
 }
 
+/** RSVP on an event: one answer per person per event. */
+export type RsvpStatus = 'going' | 'maybe' | 'no';
+
+export interface EventRsvp {
+  eventId: ID;
+  memberId: ID;
+  status: RsvpStatus;
+}
+
+/**
+ * A sign-up slot on an event: something one person can claim, like a carpool turn, a potluck dish
+ * or a 15-minute 1:1. The host adds them; anyone in the family claims an open one.
+ */
+export interface EventSlot {
+  id: ID;
+  eventId: ID;
+  label: string;
+  position: number;
+  claimedById?: ID;
+  createdBy?: ID;
+}
+
 export type Recurrence = 'none' | 'daily' | 'weekly' | 'monthly' | 'yearly';
 
 export interface ReminderItem {

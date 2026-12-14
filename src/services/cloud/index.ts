@@ -1,10 +1,10 @@
 import { supabase } from './client';
 import { pickMembership, type MembershipRow } from './pickFamily';
 import {
-  assignmentFromRow, eventFromRow, familyFromRow, groupFromRow, ideaFromRow, inviteFromRow, memberFromRow, reminderFromRow,
+  assignmentFromRow, eventFromRow, rsvpFromRow, slotFromRow, familyFromRow, groupFromRow, ideaFromRow, inviteFromRow, memberFromRow, reminderFromRow,
 } from './mappers';
 import type {
-  FamilyEvent, FamilyInvite, FamilyRole, FamilySpace, GiftAssignment, GiftIdea, GiftingGroup, ID, InviteChannel, ReminderItem, User,
+  EventRsvp, EventSlot, FamilyEvent, FamilyInvite, FamilyRole, FamilySpace, GiftAssignment, GiftIdea, GiftingGroup, ID, InviteChannel, ReminderItem, User,
 } from '@/types/models';
 
 /**
@@ -158,6 +158,10 @@ export interface Snapshot {
   groups: GiftingGroup[];
   ideas: GiftIdea[];
   assignments: GiftAssignment[];
+  rsvps: EventRsvp[];
+  slots: EventSlot[];
+  /** False until migration 0020 (RSVPs and sign-up slots) is applied to this database. */
+  bookingReady: boolean;
 }
 
 const PHOTO_URL_SECONDS = 60 * 60 * 24 * 7;
@@ -187,6 +191,13 @@ export const fetchSnapshot = (preferFamilyId?: ID | null) => wrap<Snapshot | nul
     supabase.from('gift_claims').select('*').eq('family_id', fam), // the database hides claims on your own gifts
     supabase.from('gift_assignments').select('*').eq('family_id', fam), // only your own draw comes back
   ]);
+  // RSVPs and slots arrived with migration 0020. Until it's applied these tables don't exist yet:
+  // then the app just hides RSVPs and slots instead of failing to load the family.
+  const [rsvpRes, slotRes] = await Promise.all([
+    supabase.from('event_rsvps').select('event_id, member_id, status').eq('family_id', fam),
+    supabase.from('event_slots').select('*').eq('family_id', fam).order('position'),
+  ]);
+  const bookingReady = !rsvpRes.error && !slotRes.error;
   const memberRows: Row[] = must(members);
 
   // Profile photos are private; signed links let the family's phones show them for a week.
@@ -209,6 +220,9 @@ export const fetchSnapshot = (preferFamilyId?: ID | null) => wrap<Snapshot | nul
     groups: must(groups).map(groupFromRow),
     ideas: (must(ideas) as Row[]).map((i) => ideaFromRow(i, claimByIdea[i.id])),
     assignments: must(assignments).map(assignmentFromRow),
+    rsvps: bookingReady ? ((rsvpRes.data ?? []) as Row[]).map(rsvpFromRow) : [],
+    slots: bookingReady ? ((slotRes.data ?? []) as Row[]).map(slotFromRow) : [],
+    bookingReady,
   };
 });
 
@@ -286,17 +300,37 @@ export const mySecretSanta = (groupId: ID, reveal: boolean) => wrap(async () => 
   return { enabled: r.enabled, opensOn: r.opens_on, available: r.available, name: r.name, emoji: r.emoji } as SantaStatus;
 });
 
+// ---------- RSVPs & sign-up slots (migration 0020) ----------
+/** Your own RSVP on an event; null clears it. The database only lets you answer for yourself. */
+export const setMyRsvp = (familyId: ID, eventId: ID, memberId: ID, status: EventRsvp['status'] | null) => wrap(async () => {
+  if (status) {
+    must(await supabase.from('event_rsvps').upsert(
+      { event_id: eventId, family_id: familyId, member_id: memberId, status, updated_at: new Date().toISOString() },
+      { onConflict: 'event_id,member_id' },
+    ));
+  } else {
+    must(await supabase.from('event_rsvps').delete().eq('event_id', eventId).eq('member_id', memberId));
+  }
+});
+
+/**
+ * Claim an open slot for yourself (take = true) or let one go (take = false; the host can free anyone's).
+ * Returns false when someone else claimed it first.
+ */
+export const claimEventSlot = (slotId: ID, take: boolean) =>
+  wrap(async () => Boolean(must(await supabase.rpc('claim_event_slot', { slot_id: slotId, take }))));
+
 // ---------- saving changes ----------
-type Table = 'members' | 'invites' | 'events' | 'reminders' | 'gift_groups' | 'gift_ideas' | 'gift_claims';
+type Table = 'members' | 'invites' | 'events' | 'reminders' | 'gift_groups' | 'gift_ideas' | 'gift_claims' | 'event_slots';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Row = Record<string, any>;
 
 // Events and reminders: kids and guests may only change their own (migration 0018).
-const OWNED_TABLES: Table[] = ['events', 'reminders'];
+const OWNED_TABLES: Table[] = ['events', 'reminders', 'event_slots'];
 const NOT_SAVED = 'that change wasn’t allowed. Kids and guests can only change events and reminders they added themselves.';
 
 export const cloudWrite = {
-  insert: (table: Table, row: Row) => wrap(async () => { must(await supabase.from(table).insert(row)); }),
+  insert: (table: Table, row: Row | Row[]) => wrap(async () => { must(await supabase.from(table).insert(row)); }),
   update: (table: Table, id: ID, row: Row, key = 'id') => wrap(async () => {
     if (!Object.keys(row).length) return;
     // Ask for the changed rows back: row-level security refuses an edit by matching no rows, without an error.
@@ -327,7 +361,7 @@ export const removePhoto = (familyId: ID, memberId: ID) => wrap(async () => {
 
 // ---------- live updates ----------
 /** Calls onChange (debounced) whenever anything in this family changes on any phone. */
-export const subscribeToFamily = (familyId: ID, onChange: () => void) => {
+export const subscribeToFamily = (familyId: ID, onChange: () => void, opts: { booking?: boolean } = {}) => {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const poke = () => { clearTimeout(timer); timer = setTimeout(onChange, 400); };
   const channel = supabase.channel(`family-${familyId}`);
@@ -340,5 +374,15 @@ export const subscribeToFamily = (familyId: ID, onChange: () => void) => {
   // The same listener also covers family renames and new family codes.
   channel.on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'families', filter: `id=eq.${familyId}` }, poke);
   channel.subscribe();
-  return () => { clearTimeout(timer); supabase.removeChannel(channel); };
+  // RSVPs and slots (migration 0020) get their own channel, only once the tables exist, so a database
+  // without them can never stop the main channel from connecting.
+  const booking = opts.booking ? supabase.channel(`family-booking-${familyId}`) : null;
+  if (booking) {
+    for (const table of ['event_rsvps', 'event_slots']) {
+      booking.on('postgres_changes', { event: 'INSERT', schema: 'public', table, filter: `family_id=eq.${familyId}` }, poke);
+      booking.on('postgres_changes', { event: 'UPDATE', schema: 'public', table, filter: `family_id=eq.${familyId}` }, poke);
+    }
+    booking.subscribe();
+  }
+  return () => { clearTimeout(timer); supabase.removeChannel(channel); if (booking) supabase.removeChannel(booking); };
 };

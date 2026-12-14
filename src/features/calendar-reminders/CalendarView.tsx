@@ -9,10 +9,13 @@ import { haptics } from '@/services/haptics';
 import { dispatchZap, isZapConfigured } from '@/services/zapierService';
 import { useAppStore, useCanChangeItem, useFamilyMembers } from '@/store/appStore';
 import { NOT_YOURS_MESSAGE } from '@/services/editRights';
+import { isGenericHoliday } from '@/features/plan/planLogic';
 import { colors, fonts, radius, spacing, tabular, type } from '@/theme';
 import type { EventKind, FamilyEvent } from '@/types/models';
 import { AgendaItem, buildAgenda, kindStyle, relativeDay } from './agenda';
 import { WhenPicker } from './WhenPicker';
+import { EventBooking } from './EventBooking';
+import { bookingLine, isBookableKind, summarizeRsvps, summarizeSlots } from './booking';
 
 const sameDay = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 const WEEK = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
@@ -60,9 +63,9 @@ export function CalendarView({ showMonth, request }: { showMonth: boolean; reque
   // The family's own plans first in mind: holidays only fill in (the next two), unless asked for all of them.
   const upcoming = (() => {
     let h = 0;
-    return ahead.filter((e) => e.kind !== 'holiday' || allHolidays || ++h <= 2).slice(0, allHolidays ? 30 : 8);
+    return ahead.filter((e) => !isGenericHoliday(e) || allHolidays || ++h <= 2).slice(0, allHolidays ? 30 : 8);
   })();
-  const moreHolidays = !allHolidays && ahead.filter((e) => e.kind === 'holiday').length > 2;
+  const moreHolidays = !allHolidays && ahead.filter(isGenericHoliday).length > 2;
   const selRel = relativeDay(selected.toISOString());
   const selDate = selected.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
   const dayTitle = selRel === 'Today' ? 'Today' : selRel === 'Tomorrow' ? `Tomorrow · ${selDate}` : selDate;
@@ -203,12 +206,20 @@ function WeekStrip({ selected, all, onPick, onShift }: { selected: Date; all: Ag
 /** Event card (board): soft tile with its icon, time in coral, title, a detail line, and who's going. */
 export function EventCard({ event, index, onPress, showDate }: { event: AgendaItem; index: number; onPress: () => void; showDate?: boolean }) {
   const members = useFamilyMembers();
+  const rsvps = useAppStore((s) => s.rsvps);
+  const slots = useAppStore((s) => s.slots);
+  const meId = useAppStore((s) => s.currentUserId ?? undefined);
+  const rsvp = event.virtual ? null : summarizeRsvps(rsvps, event.id, meId, members.map((m) => m.id));
+  const booking = rsvp ? bookingLine(rsvp, summarizeSlots(slots, event.id, meId)) : '';
+  // Once people have said they're going, the faces are the ones coming; until then, who it's for.
+  const faces = rsvp && rsvp.going.length ? members.filter((m) => rsvp.going.includes(m.id)) : members.filter((m) => event.assignedMemberIds.includes(m.id));
   const k = kindStyle[event.kind];
   const rel = relativeDay(event.start);
   const day = rel === 'Today' || rel === 'Tomorrow' ? rel : new Date(event.start).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
   const time = event.allDay ? 'All day' : timeOf(event.start);
   const when = showDate ? [day, event.allDay && event.virtual ? '' : time].filter(Boolean).join(' · ') : time;
   const detail = [
+    booking,
     event.notes?.split('\n')[0],
     event.virtual ? (event.kind === 'holiday' ? 'Holiday' : event.href ? 'Gift exchange' : 'From their profile') : '',
     event.deviceCalendarEventId ? '📱 synced' : '',
@@ -226,7 +237,7 @@ export function EventCard({ event, index, onPress, showDate }: { event: AgendaIt
           <Text textBreakStrategy="simple" numberOfLines={2} style={{ fontFamily: fonts.bodyBold, fontSize: 15, lineHeight: 20, color: colors.text }}>{event.title}</Text>
           {detail ? <Text textBreakStrategy="simple" numberOfLines={1} style={[type.small, { lineHeight: 18 }]}>{detail}</Text> : null}
         </View>
-        <AvatarStack users={members.filter((m) => event.assignedMemberIds.includes(m.id))} size={26} />
+        <AvatarStack users={faces} size={26} />
       </View>
     </Card>
   );
@@ -249,6 +260,9 @@ export function EventEditor({ initial, onClose }: { initial: Partial<FamilyEvent
   const [notes, setNotes] = useState(initial.notes ?? '');
   const [syncDevice, setSyncDevice] = useState(Boolean(initial.deviceCalendarEventId));
   const [busy, setBusy] = useState(false);
+  const bookingReady = useAppStore((s) => s.bookingReady);
+  const [draftSlots, setDraftSlots] = useState<string[]>([]);
+  const showBooking = bookingReady && isBookableKind(kind);
 
   const save = async () => {
     if (!title.trim()) return toast('What should we call this event?', 'warn');
@@ -256,6 +270,7 @@ export function EventEditor({ initial, onClose }: { initial: Partial<FamilyEvent
     const data = { title: title.trim(), kind, start: start.toISOString(), allDay, assignedMemberIds: assigned, notes: notes || undefined };
     const saved: FamilyEvent = initial.id ? { ...(initial as FamilyEvent), ...data } : addEvent(data);
     if (initial.id) updateEvent(initial.id, data);
+    if (!initial.id && showBooking && draftSlots.length) useAppStore.getState().addSlots(saved.id, draftSlots);
 
     if (syncDevice) {
       const r = await syncEventToDevice(saved);
@@ -290,6 +305,8 @@ export function EventEditor({ initial, onClose }: { initial: Partial<FamilyEvent
         <Chip label={syncDevice ? '📱 Also on my phone’s calendar ✓' : '📱 Also add to my phone’s calendar'} selected={syncDevice} onPress={() => setSyncDevice(!syncDevice)} color={colors.sage} />
       </View>
       </View>
+      {/* Outside the read-only wrapper: anyone can RSVP and claim a slot, even on an event they can't edit. */}
+      {showBooking && <EventBooking eventId={initial.id} canHost={!readOnly} draft={draftSlots} onDraftChange={setDraftSlots} />}
       {!readOnly && <Button label="Save event" onPress={save} loading={busy} />}
       {initial.id && !readOnly && <Button label="Delete event" variant="danger" style={{ marginTop: spacing.sm }}
         onPress={() => {

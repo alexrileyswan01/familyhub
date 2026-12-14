@@ -1,5 +1,5 @@
 import type {
-  ConnectedRetailerAccount, FamilyEvent, FamilySpace, GiftIdea, GiftingGroup, ReminderItem, User,
+  ConnectedRetailerAccount, EventRsvp, EventSlot, FamilyEvent, FamilySpace, GiftIdea, GiftingGroup, ReminderItem, User,
 } from '@/types/models';
 import { daysFromNow, nowISO } from '@/utils/id';
 
@@ -32,6 +32,26 @@ export function buildSampleFamily() {
     { id: 'e5', familyId: family.id, title: "Grandma Rosa's Birthday 🌹", kind: 'birthday', start: daysFromNow(22), allDay: true, assignedMemberIds: ['u_rosa'], createdBy: 'u_maria' },
   ];
 
+  // The holiday dinner shows off the bookable calendar: who's coming, and who's bringing what.
+  const rsvps: EventRsvp[] = [
+    { eventId: 'e2', memberId: 'u_rosa', status: 'going' },
+    { eventId: 'e2', memberId: 'u_joe', status: 'going' },
+    { eventId: 'e2', memberId: 'u_dan', status: 'going' },
+    { eventId: 'e2', memberId: 'u_ava', status: 'maybe' },
+    { eventId: 'e4', memberId: 'u_dan', status: 'going' },
+    { eventId: 'e4', memberId: 'u_rosa', status: 'no' },
+  ];
+  const slots: EventSlot[] = [
+    { id: 's1', eventId: 'e2', label: 'Turkey', position: 0, claimedById: 'u_rosa', createdBy: 'u_rosa' },
+    { id: 's2', eventId: 'e2', label: 'Flan', position: 1, claimedById: 'u_maria', createdBy: 'u_rosa' },
+    { id: 's3', eventId: 'e2', label: 'Tamales', position: 2, claimedById: 'u_joe', createdBy: 'u_rosa' },
+    { id: 's4', eventId: 'e2', label: 'Drinks', position: 3, createdBy: 'u_rosa' },
+    { id: 's5', eventId: 'e2', label: 'Dinner rolls', position: 4, createdBy: 'u_rosa' },
+    { id: 's6', eventId: 'e4', label: 'Drive there', position: 0, claimedById: 'u_dan', createdBy: 'u_dan' },
+    { id: 's7', eventId: 'e4', label: 'Drive home', position: 1, createdBy: 'u_dan' },
+    { id: 's8', eventId: 'e4', label: 'Orange slices', position: 2, createdBy: 'u_dan' },
+  ];
+
   const reminders: ReminderItem[] = [
     { id: 'r1', familyId: family.id, title: 'Order Grandma’s birthday flowers', dueAt: daysFromNow(18), recurrence: 'none', assignedMemberId: 'u_dan', shared: true, completed: false, createdBy: 'u_maria' },
     { id: 'r2', familyId: family.id, title: 'RSVP to the Chen holiday party', dueAt: daysFromNow(1, 18), recurrence: 'none', assignedMemberId: 'u_maria', shared: true, completed: false, createdBy: 'u_maria' },
@@ -57,5 +77,5 @@ export function buildSampleFamily() {
     { id: 'acc_amz', userId: 'u_maria', retailer: 'amazon', displayName: 'Amazon (sandbox)', status: 'sandbox', connectedAt: nowISO() },
   ];
 
-  return { users, family, events, reminders, groups, ideas, accounts, currentUserId: 'u_maria' };
+  return { users, family, events, reminders, rsvps, slots, groups, ideas, accounts, currentUserId: 'u_maria' };
 }

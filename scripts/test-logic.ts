@@ -11,7 +11,11 @@ import { canChangeItem, canToggleReminder, isLimitedEditor, isToggleOnlyPatch } 
 import { pickMembership } from '../src/services/cloud/pickFamily.ts';
 import { planReminderSync, reminderSignature, REMINDER_ALERT_KIND } from '../src/services/reminderAlerts.ts';
 import { createChunkedStorage, type KeyValueBackend } from '../src/services/cloud/chunkedStorage.ts';
-import { clampStep, filterTodos, homeFeed, legacyPlanParams, planIntent, SWAP_STEPS } from '../src/features/plan/planLogic.ts';
+import { clampStep, filterTodos, homeFeed, isGenericHoliday, legacyPlanParams, planIntent, SWAP_STEPS } from '../src/features/plan/planLogic.ts';
+import {
+  applyRsvp, bookingLine, isBookableKind, nextRsvp, parseSlotLabels, slotAction, slotsFor, summarizeRsvps, summarizeSlots,
+} from '../src/features/calendar-reminders/booking.ts';
+import { rsvpFromRow, rsvpToRow, slotFromRow, slotToRow } from '../src/services/cloud/mappers.ts';
 import { cleanOccasionLabel, exchangeLabel, OCCASION_SUGGESTIONS } from '../src/features/shuffle-wheel/occasion.ts';
 
 let passed = 0;
@@ -309,6 +313,10 @@ test('home: one thing up next, three more this week, holidays only fill in', () 
   assert.equal(f.thisWeek.length, 3);
   assert.equal(f.weekCount, 5); // t1, e1, h1, h2, b1 (the third holiday is dropped, "later" is next month)
   assert.ok(!f.thisWeek.some((e) => e.id === 'h3'));
+  // a holiday gathering the family added is their own plan: never capped behind generic holidays
+  const own = homeFeed([...items, { id: 'dinner', start: at(5), kind: 'holiday', createdBy: 'rosa' }], now, 10);
+  assert.ok(own.thisWeek.some((e) => e.id === 'dinner'));
+  assert.equal(isGenericHoliday({ id: 'x', start: at(1), kind: 'holiday', createdBy: 'system' }), true);
   const quiet = homeFeed([], now);
   assert.equal(quiet.next, undefined);
   assert.deepEqual(quiet.thisWeek, []);
@@ -364,6 +372,79 @@ test('cloud: gift exchange occasion round trip', () => {
   assert.equal(groupToRow({ occasionLabel: undefined }).occasion_label, null); // clearing it
   assert.equal('occasion_label' in groupToRow({ name: 'Renamed' }), false); // other edits leave it alone
   assert.equal(groupFromRow({ ...row, occasion_label: null, member_ids: [], recipient_ids: [] }).occasionLabel, undefined);
+});
+
+// ---- bookable calendar: RSVPs and sign-up slots (migration 0020) ----
+test('rsvp: one answer per person, tap again to clear, others untouched', () => {
+  let r = applyRsvp([], 'e1', 'maria', 'going');
+  r = applyRsvp(r, 'e1', 'dan', 'maybe');
+  r = applyRsvp(r, 'e2', 'maria', 'no');
+  r = applyRsvp(r, 'e1', 'maria', 'no'); // switch
+  const s = summarizeRsvps(r, 'e1', 'maria', ['dan', 'maria']);
+  assert.deepEqual(s, { going: [], maybe: ['dan'], no: ['maria'], mine: 'no' });
+  assert.equal(nextRsvp('going', 'going'), null);
+  assert.equal(nextRsvp('going', 'maybe'), 'maybe');
+  assert.equal(nextRsvp(undefined, 'going'), 'going');
+  r = applyRsvp(r, 'e1', 'maria', null);
+  assert.equal(summarizeRsvps(r, 'e1', 'maria').mine, undefined);
+  assert.equal(summarizeRsvps(r, 'e2', 'maria').mine, 'no'); // the other event keeps its answer
+});
+
+test('rsvp: listed in family order', () => {
+  const r = [{ eventId: 'e', memberId: 'c', status: 'going' as const }, { eventId: 'e', memberId: 'a', status: 'going' as const }, { eventId: 'e', memberId: 'x', status: 'going' as const }];
+  assert.deepEqual(summarizeRsvps(r, 'e', undefined, ['a', 'b', 'c']).going, ['a', 'c', 'x']);
+});
+
+test('slots: claim open, release mine, host frees others, otherwise nothing', () => {
+  const open = { id: 's', eventId: 'e', label: 'Dessert', position: 0 };
+  const mine = { ...open, claimedById: 'leo' };
+  const theirs = { ...open, claimedById: 'rosa' };
+  assert.equal(slotAction(open, 'leo', false), 'claim');
+  assert.equal(slotAction(mine, 'leo', false), 'release');
+  assert.equal(slotAction(theirs, 'leo', false), 'none');
+  assert.equal(slotAction(theirs, 'maria', true), 'free');
+  assert.equal(slotAction(open, undefined, true), 'none');
+});
+
+test('slots: order, counts and the card line', () => {
+  const slots = [
+    { id: '2', eventId: 'e', label: 'Drinks', position: 1 },
+    { id: '1', eventId: 'e', label: 'Main', position: 0, claimedById: 'me' },
+    { id: '3', eventId: 'other', label: 'x', position: 0 },
+  ];
+  assert.deepEqual(slotsFor(slots, 'e').map((s) => s.id), ['1', '2']);
+  const sum = summarizeSlots(slots, 'e', 'me');
+  assert.deepEqual(sum, { total: 2, open: 1, mine: 1 });
+  const r = { going: ['a', 'b', 'c'], maybe: ['d'], no: [] };
+  assert.equal(bookingLine(r, sum), '3 going · 1 maybe · 1 slot open');
+  assert.equal(bookingLine(r, { total: 5, open: 2, mine: 0 }), '3 going · 1 maybe · 2 slots open');
+  assert.equal(bookingLine({ going: [], maybe: [], no: ['a'] }, { total: 2, open: 0, mine: 0 }), 'all slots taken');
+  assert.equal(bookingLine({ going: [], maybe: [], no: [] }, { total: 0, open: 0, mine: 0 }), '');
+});
+
+test('slots: pasted lists become clean labels, no blanks or repeats', () => {
+  assert.deepEqual(parseSlotLabels('Main dish, Dessert\n- Drinks\n\n1. Salad; dessert', ['Plates']), ['Main dish', 'Dessert', 'Drinks', 'Salad']);
+  assert.deepEqual(parseSlotLabels('Plates', ['plates']), []);
+  assert.deepEqual(parseSlotLabels('9:00\n9:15\n10:00\n2) Pick-up 3pm'), ['9:00', '9:15', '10:00', 'Pick-up 3pm']); // times keep their numbers
+  assert.equal(parseSlotLabels('x'.repeat(200))[0].length, 80);
+});
+
+test('bookable: plans, birthdays and holiday gatherings, not gift deadlines', () => {
+  assert.equal(isBookableKind('event'), true);
+  assert.equal(isBookableKind('holiday'), true);
+  assert.equal(isBookableKind('birthday'), true);
+  assert.equal(isBookableKind('gift-deadline'), false);
+});
+
+test('cloud: rsvp and slot rows round trip, claims are never written directly', () => {
+  const row = rsvpToRow({ eventId: 'e', memberId: 'm', status: 'maybe' }, 'f');
+  assert.deepEqual({ ...row, updated_at: undefined }, { event_id: 'e', family_id: 'f', member_id: 'm', status: 'maybe', updated_at: undefined });
+  assert.deepEqual(rsvpFromRow(row), { eventId: 'e', memberId: 'm', status: 'maybe' });
+  const s = slotToRow({ id: 's', eventId: 'e', label: '  Dessert ', position: 2, claimedById: 'm' }, 'f');
+  assert.equal(s.label, 'Dessert');
+  assert.equal('claimed_by' in s, false);
+  assert.deepEqual(slotFromRow({ ...s, claimed_by: null, created_by: 'h' }), { id: 's', eventId: 'e', label: 'Dessert', position: 2, claimedById: undefined, createdBy: 'h' });
+  assert.deepEqual(Object.keys(slotToRow({ label: 'Pie' })).sort(), ['label', 'updated_at']); // a rename sends only the label
 });
 
 await Promise.all(pending);
