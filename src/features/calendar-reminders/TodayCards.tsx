@@ -34,7 +34,7 @@ type Kind = keyof typeof LIGHT;
 const CHIPS: { label: string; kinds: Kind[] }[] = [
   { label: 'All', kinds: ['birthday', 'swap', 'game'] },
   { label: 'Birthdays', kinds: ['birthday'] },
-  { label: 'Swaps', kinds: ['swap'] },
+  { label: 'Exchanges', kinds: ['swap'] },
   { label: 'Games', kinds: ['game'] },
   { label: 'To-dos', kinds: ['todo'] },
 ];
@@ -137,11 +137,11 @@ export function TodayCards({ heading = true }: { heading?: boolean } = {}) {
         sub={`${new Date(birthday.start).toLocaleDateString([], { month: 'short', day: 'numeric' })} · ${n === 0 ? 'today!' : n === 1 ? 'tomorrow' : `in ${n} days`}`} />;
     }
     if (kind === 'swap') {
-      if (!swap) return <TodayCard key={kind} kind={kind} title={'Start a\ngift swap'} sub="Secret Santa for the whole family" icon="add" label="Start a gift swap" onPress={() => router.push('/(tabs)/gifting')} />;
+      if (!swap) return <TodayCard key={kind} kind={kind} title={'Start a\ngift exchange'} sub="Draw names for any occasion" icon="add" label="Start a gift exchange" onPress={() => router.push('/(tabs)/gifting')} />;
       const n = swap.exchange!.participantIds.length;
-      const status = !swap.exchange!.drawnAt ? 'ready to draw names' : swap.date ? `swap ${relativeDay(swap.date).toLowerCase() === 'today' ? 'is today!' : `on ${new Date(swap.date).toLocaleDateString([], { month: 'short', day: 'numeric' })}`}` : 'names drawn';
+      const status = !swap.exchange!.drawnAt ? 'ready to draw names' : swap.date ? `exchange ${relativeDay(swap.date).toLowerCase() === 'today' ? 'is today!' : `on ${new Date(swap.date).toLocaleDateString([], { month: 'short', day: 'numeric' })}`}` : 'names drawn';
       return <TodayCard key={kind} kind={kind} title={swap.name.length > 18 ? swap.name : swap.name.replace(/ (\S+)$/, '\n$1')} sub={`${n} people · ${status}`}
-        icon="arrow-forward" label="Open gift swap" onPress={() => router.push(`/shuffle/${swap.id}`)} />;
+        icon="arrow-forward" label="Open gift exchange" onPress={() => router.push(`/shuffle/${swap.id}`)} />;
     }
     if (kind === 'game') {
       return <TodayCard key={kind} kind={kind} title={'Family\ngame night'} sub="Trivia · 10 min · everyone" icon="play" label="Play family trivia" onPress={() => router.push('/games/trivia')} />;

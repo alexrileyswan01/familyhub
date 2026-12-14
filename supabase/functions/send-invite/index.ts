@@ -111,7 +111,7 @@ Deno.serve(async (req) => {
       reply_to: user.email ?? undefined,
       subject: `${inviterName} invited you to join ${familyName} on Merrily`,
       html: inviteHtml({ inviter: inviterName, familyName, code: invite.code, link, expires }),
-      text: `${inviterName} invited you to join ${familyName} on Merrily, the app for family calendars, reminders and gift swaps.\n\n` +
+      text: `${inviterName} invited you to join ${familyName} on Merrily, the app for family calendars, reminders and gift exchanges.\n\n` +
         `Join here: ${link}\nOr open Merrily, sign in with this email, and enter the code ${invite.code}.\n\n` +
         `This invite works until ${expires}. If you weren’t expecting it, you can ignore this email.`,
       tags: [{ name: 'type', value: 'invite' }],
@@ -136,7 +136,7 @@ function inviteHtml(p: { inviter: string; familyName: string; code: string; link
   <div style="font-size:26px;line-height:1.25;font-weight:300;margin-top:14px">You’re invited to join<br><b style="font-weight:700">${fam}</b></div>
 </td></tr>
 <tr><td style="padding:28px 28px 8px;font-size:16px;line-height:1.55">
-  <p style="margin:0 0 14px"><b>${inviter}</b> added you to the family on Merrily, a shared space for calendars, reminders and gift swaps.</p>
+  <p style="margin:0 0 14px"><b>${inviter}</b> added you to the family on Merrily, a shared space for calendars, reminders and gift exchanges.</p>
 </td></tr>
 <tr><td align="center" style="padding:6px 28px 4px">
   <a href="${link}" style="display:inline-block;background:#D28517;color:#16191F;text-decoration:none;font-weight:700;font-size:17px;padding:15px 34px;border-radius:16px">Join ${fam}</a>
