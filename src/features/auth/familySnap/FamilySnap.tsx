@@ -5,11 +5,12 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { colors, fonts } from '@/theme';
-import { camera, CAST, CastMember, DOG, dogPose, GROUND, Hair, lerp, pose, SNAP } from './timing';
+import { camera, CAST, CastMember, DOG, dogPose, Hair, lerp, pose, SNAP } from './timing';
 
 /**
- * The "family snap": two people stand in the middle, the family (and the dog) ease in from both sides,
- * then a shutter, one soft flash, and the moment settles into a polaroid with a caption.
+ * The "family snap": two people stand in the middle, the family runs in from both sides (legs and arms swinging,
+ * the dog trotting), everyone huddles with arms around each other's shoulders, kids in front and the dog at their feet,
+ * then a shutter, one soft flash, and the moment settles into a polaroid with a caption. It plays on its own, once.
  * - One shared progress value drives every layer through the pure functions in ./timing (one timing table).
  * - Reduce Motion shows the finished photo straight away. No haptics, no sound.
  * - Colors come from the theme (colors.snap and colors.sunset), so light and dark both work.
@@ -54,7 +55,7 @@ export function FamilySnap({ width = 292, caption = 'Everyone’s here.', at }: 
           shadowColor: colors.shadowColor, shadowRadius: 22, shadowOffset: { width: 0, height: 12 }, elevation: 0 }, paper]} />
         <Animated.View style={[{ width: photoW, height: photoH, overflow: 'hidden' }, photo]}>
           <Scene w={photoW} h={photoH} />
-          {CAST.map((c) => <Person key={c.id} c={c} t={t} k={k} />)}
+          <Family t={t} k={k} />
           <Dog t={t} k={k} />
           <Animated.View style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }, corners]}>
             {[0, 1, 2, 3].map((i) => (
@@ -111,36 +112,47 @@ function HairShape({ hair, color }: { hair: Hair; color: string }) {
 
 // Figure art box (figure units): x -40..40, y -110..2, feet at y = 0.
 const BOX = { x: -40, y: -110, w: 80, h: 112 };
-// One arm (figure units): hangs from the shoulder at (0, 0); box x -5..5, y -4..31.
-const ARM = { y: -4, w: 10, h: 35, len: 26 };
+// One limb (figure units), drawn hanging from its pivot at (0, 0) so it can swing: box x -5..5, y -4..31.
+const LIMB = { y: -4, w: 10, h: 35 };
+const ARM_LEN = 26;
+const LEG_LEN = 22;
+const HIP_Y = -26;
+const SHOULDER_Y = -56;
+const origin = (box: { y: number; h: number }) => '50% ' + ((-box.y / box.h) * 100).toFixed(1) + '%';
 
-function Person({ c, t, k }: { c: CastMember; t: SharedValue<number>; k: number }) {
-  const u = c.s * k; // px per figure unit
-  const shirt = colors.snap.outfits[c.outfit];
-  const ink = colors.snap.ink;
-  const body = useAnimatedStyle(() => {
+/** Where a figure stands and how it leans; shared by its body layer and its arm layer. */
+function useFigureStyle(c: CastMember, t: SharedValue<number>, k: number) {
+  const u = c.s * k;
+  const frame = { position: 'absolute' as const, left: (c.x + BOX.x * c.s) * k, top: c.ground * k + BOX.y * u, width: BOX.w * u, height: BOX.h * u, transformOrigin: origin(BOX) };
+  const style = useAnimatedStyle(() => {
     const p = pose(t.value, c);
     return { opacity: p.opacity, transform: [{ translateX: p.dx * k }, { translateY: p.dy * k }, { rotate: p.lean + 'deg' }] };
   });
-  // Positive angles swing an arm outward: clockwise for the left arm, anticlockwise for the right.
-  const left = useAnimatedStyle(() => ({ transform: [{ rotate: pose(t.value, c).armL + 'deg' }] }));
-  const right = useAnimatedStyle(() => ({ transform: [{ rotate: -pose(t.value, c).armR + 'deg' }] }));
-  const armBox = (sx: number) => ({ position: 'absolute' as const, left: (sx - ARM.w / 2 - BOX.x) * u, top: (-56 + ARM.y - BOX.y) * u, width: ARM.w * u, height: ARM.h * u,
-    transformOrigin: '50% ' + ((-ARM.y / ARM.h) * 100).toFixed(1) + '%' });
-  const arm = (
-    <Svg width="100%" height="100%" viewBox={ARM.w / -2 + ' ' + ARM.y + ' ' + ARM.w + ' ' + ARM.h}>
-      <Path d={'M 0 0 L 0 ' + ARM.len} stroke={shirt} strokeWidth={8} strokeLinecap="round" />
-      <Circle cx={0} cy={ARM.len} r={4.6} fill={c.skin} />
+  return { u, frame, style };
+}
+
+/** A limb box hanging from (px, py) in figure units. */
+const limbBox = (px: number, py: number, u: number) => ({ position: 'absolute' as const, left: (px - LIMB.w / 2 - BOX.x) * u, top: (py + LIMB.y - BOX.y) * u,
+  width: LIMB.w * u, height: LIMB.h * u, transformOrigin: origin(LIMB) });
+const limbView = LIMB.w / -2 + ' ' + LIMB.y + ' ' + LIMB.w + ' ' + LIMB.h;
+
+/** Legs, body, head and face. Legs swing from the hips while running. */
+function PersonBody({ c, t, k }: { c: CastMember; t: SharedValue<number>; k: number }) {
+  const { u, frame, style } = useFigureStyle(c, t, k);
+  const shirt = colors.snap.outfits[c.outfit];
+  const ink = colors.snap.ink;
+  const legL = useAnimatedStyle(() => ({ transform: [{ rotate: pose(t.value, c).legL + 'deg' }] }));
+  const legR = useAnimatedStyle(() => ({ transform: [{ rotate: pose(t.value, c).legR + 'deg' }] }));
+  const leg = (
+    <Svg width="100%" height="100%" viewBox={limbView}>
+      <Rect x={-4.5} y={-2} width={9} height={LEG_LEN + 4} rx={4.5} fill={colors.snap.legs} />
     </Svg>
   );
   return (
-    <Animated.View style={[{ position: 'absolute', left: (c.x + BOX.x * c.s) * k, top: GROUND * k + BOX.y * u, width: BOX.w * u, height: BOX.h * u,
-      transformOrigin: '50% ' + ((-BOX.y / BOX.h) * 100).toFixed(1) + '%' }, body]}>
-      <Animated.View style={[armBox(-12), left]}>{arm}</Animated.View>
-      <Animated.View style={[armBox(12), right]}>{arm}</Animated.View>
+    <Animated.View style={[frame, style]}>
+      <Animated.View style={[limbBox(-6.5, HIP_Y, u), legL]}>{leg}</Animated.View>
+      <Animated.View style={[limbBox(6.5, HIP_Y, u), legR]}>{leg}</Animated.View>
       <Svg width="100%" height="100%" viewBox={BOX.x + ' ' + BOX.y + ' ' + BOX.w + ' ' + BOX.h} style={{ position: 'absolute' }}>
-        <Rect x={-11} y={-27} width={9} height={27} rx={4.5} fill={colors.snap.legs} />
-        <Rect x={2} y={-27} width={9} height={27} rx={4.5} fill={colors.snap.legs} />
         <Rect x={-16} y={-65} width={32} height={42} rx={15} fill={shirt} />
         <Circle cx={0} cy={-78} r={14} fill={c.skin} />
         <HairShape hair={c.hair} color={c.hairColor} />
@@ -155,8 +167,46 @@ function Person({ c, t, k }: { c: CastMember; t: SharedValue<number>; k: number 
   );
 }
 
-// Dog art box (scene units): x -30..30, y -36..2, paws at y = 0.
+/**
+ * Arms, drawn in a layer above every body in the row so an arm around a neighbour's shoulders sits on top of them.
+ * Positive angles swing an arm outward: clockwise for the left arm, anticlockwise for the right.
+ */
+function PersonArms({ c, t, k }: { c: CastMember; t: SharedValue<number>; k: number }) {
+  const { u, frame, style } = useFigureStyle(c, t, k);
+  const shirt = colors.snap.outfits[c.outfit];
+  const left = useAnimatedStyle(() => ({ transform: [{ rotate: pose(t.value, c).armL + 'deg' }] }));
+  const right = useAnimatedStyle(() => ({ transform: [{ rotate: -pose(t.value, c).armR + 'deg' }] }));
+  const arm = (
+    <Svg width="100%" height="100%" viewBox={limbView}>
+      <Path d={'M 0 0 L 0 ' + ARM_LEN} stroke={shirt} strokeWidth={8} strokeLinecap="round" />
+      <Circle cx={0} cy={ARM_LEN} r={4.6} fill={c.skin} />
+    </Svg>
+  );
+  return (
+    <Animated.View pointerEvents="none" style={[frame, style]}>
+      <Animated.View style={[limbBox(-12, SHOULDER_Y, u), left]}>{arm}</Animated.View>
+      <Animated.View style={[limbBox(12, SHOULDER_Y, u), right]}>{arm}</Animated.View>
+    </Animated.View>
+  );
+}
+
+/** Back row first (bodies, then their arms on top), then the kids in front. */
+export function Family({ t, k }: { t: SharedValue<number>; k: number }) {
+  const back = CAST.filter((c) => !c.front);
+  const front = CAST.filter((c) => c.front);
+  return (
+    <>
+      {back.map((c) => <PersonBody key={c.id} c={c} t={t} k={k} />)}
+      {back.map((c) => <PersonArms key={c.id} c={c} t={t} k={k} />)}
+      {front.map((c) => <PersonBody key={c.id} c={c} t={t} k={k} />)}
+      {front.map((c) => <PersonArms key={c.id} c={c} t={t} k={k} />)}
+    </>
+  );
+}
+
+// Dog art box (scene units): x -30..30, y -36..2, paws at y = 0. Legs hang from y = -10.
 const DOG_BOX = { x: -30, y: -36, w: 60, h: 38 };
+const PAW = { y: -2, w: 6, h: 14 };
 
 function Dog({ t, k }: { t: SharedValue<number>; k: number }) {
   const d = colors.snap;
@@ -164,22 +214,32 @@ function Dog({ t, k }: { t: SharedValue<number>; k: number }) {
     const p = dogPose(t.value);
     return { transform: [{ translateX: p.dx * k }, { rotate: p.lean + 'deg' }] };
   });
+  const a = useAnimatedStyle(() => ({ transform: [{ rotate: dogPose(t.value).legA + 'deg' }] }));
+  const b = useAnimatedStyle(() => ({ transform: [{ rotate: dogPose(t.value).legB + 'deg' }] }));
+  const tail = useAnimatedStyle(() => ({ transform: [{ rotate: -dogPose(t.value).tail + 'deg' }] }));
+  const paw = (x: number, color: string, anim: typeof a) => (
+    <Animated.View key={x} style={[{ position: 'absolute', left: (x - PAW.w / 2 - DOG_BOX.x) * k, top: (-10 + PAW.y - DOG_BOX.y) * k, width: PAW.w * k, height: PAW.h * k,
+      transformOrigin: '50% ' + ((-PAW.y / PAW.h) * 100).toFixed(1) + '%' }, anim]}>
+      <Svg width="100%" height="100%" viewBox={PAW.w / -2 + ' ' + PAW.y + ' ' + PAW.w + ' ' + PAW.h}><Rect x={-2.3} y={-1} width={4.6} height={11} rx={2.3} fill={color} /></Svg>
+    </Animated.View>
+  );
   return (
     <Animated.View style={[{ position: 'absolute', left: (DOG.x + DOG_BOX.x) * k, top: (DOG.ground + DOG_BOX.y) * k, width: DOG_BOX.w * k, height: DOG_BOX.h * k,
-      transformOrigin: '50% ' + ((-DOG_BOX.y / DOG_BOX.h) * 100).toFixed(1) + '%' }, style]}>
-      <Svg width="100%" height="100%" viewBox={DOG_BOX.x + ' ' + DOG_BOX.y + ' ' + DOG_BOX.w + ' ' + DOG_BOX.h}>
-        <Path d="M -14 -16 Q -22 -20 -21 -29" stroke={d.dog} strokeWidth={3.6} strokeLinecap="round" fill="none" />
-        <Rect x={-12} y={-9} width={4.5} height={9} rx={2.2} fill={d.dogEar} />
-        <Rect x={-5} y={-9} width={4.5} height={9} rx={2.2} fill={d.dog} />
-        <Rect x={4} y={-9} width={4.5} height={9} rx={2.2} fill={d.dogEar} />
-        <Rect x={10} y={-9} width={4.5} height={9} rx={2.2} fill={d.dog} />
-        <Ellipse cx={0} cy={-13} rx={16} ry={8.5} fill={d.dog} />
-        <Circle cx={14} cy={-23} r={8} fill={d.dog} />
-        <Ellipse cx={20.5} cy={-21} rx={4.5} ry={3.2} fill={d.dogSnout} />
-        <Circle cx={24} cy={-22} r={1.8} fill={d.ink} />
-        <Circle cx={15.5} cy={-25.5} r={1.4} fill={d.ink} />
-        <Ellipse cx={9.5} cy={-24} rx={3.4} ry={6} fill={d.dogEar} transform="rotate(18 9.5 -24)" />
-        <Path d="M 8 -16.5 Q 13 -14 18 -16.5" stroke={d.collar} strokeWidth={2.4} strokeLinecap="round" fill="none" />
+      transformOrigin: origin(DOG_BOX) }, style]}>
+      {/* far legs (darker), then near legs, swinging in pairs: a trot */}
+      {paw(-9, d.dogEar, b)}{paw(7, d.dogEar, a)}
+      <Animated.View style={[{ position: 'absolute', left: (-14 - 6 - DOG_BOX.x) * k, top: (-16 - 14 - DOG_BOX.y) * k, width: 12 * k, height: 16 * k, transformOrigin: '50% 87%' }, tail]}>
+        <Svg width="100%" height="100%" viewBox="-6 -14 12 16"><Path d="M 0 0 Q -5 -4 -3 -12" stroke={d.dog} strokeWidth={3.6} strokeLinecap="round" fill="none" /></Svg>
+      </Animated.View>
+      {paw(-5, d.dog, a)}{paw(11, d.dog, b)}
+      <Svg width="100%" height="100%" viewBox={DOG_BOX.x + ' ' + DOG_BOX.y + ' ' + DOG_BOX.w + ' ' + DOG_BOX.h} style={{ position: 'absolute' }}>
+        <Ellipse cx={0} cy={-14} rx={16} ry={8.5} fill={d.dog} />
+        <Circle cx={14} cy={-24} r={8} fill={d.dog} />
+        <Ellipse cx={20.5} cy={-22} rx={4.5} ry={3.2} fill={d.dogSnout} />
+        <Circle cx={24} cy={-23} r={1.8} fill={d.ink} />
+        <Circle cx={15.5} cy={-26.5} r={1.4} fill={d.ink} />
+        <Ellipse cx={9.5} cy={-25} rx={3.4} ry={6} fill={d.dogEar} transform="rotate(18 9.5 -25)" />
+        <Path d="M 8 -17.5 Q 13 -15 18 -17.5" stroke={d.collar} strokeWidth={2.4} strokeLinecap="round" fill="none" />
       </Svg>
     </Animated.View>
   );

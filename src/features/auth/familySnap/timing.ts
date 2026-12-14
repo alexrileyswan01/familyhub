@@ -2,25 +2,30 @@
  * The "family snap" on the welcome screen: one progress value (0 → 1) drives everything, and this
  * table says when each beat happens, as a share of the whole run. Tune the timing here, not in the drawing code.
  *
- * Pure math only (no React Native imports), so the logic tests can check it. Every function is a
- * Reanimated worklet so the animation runs on the UI thread.
- * Smooth easing only: ease-out cubic for arrivals, ease-in-out for poses. Nothing overshoots, bounces or shakes.
+ * Story: two people stand in the middle; the family runs in from both sides (legs and arms swinging, leaning
+ * into the run, the dog trotting), everyone huddles close with arms around each other's shoulders, kids in front
+ * and the dog at their feet; then the shutter, one soft flash, and the moment settles into a polaroid.
+ *
+ * Pure math only (no React Native imports), so the logic tests can check it. Every function is a Reanimated
+ * worklet so the animation runs on the UI thread. Arrivals use ease-out cubic and poses ease-in-out: nothing
+ * overshoots, bounces or shakes. The walk cycle is tied to the distance travelled, so feet never slide and the
+ * swing fades to a standstill as each person arrives.
  */
 
 export type Win = readonly [number, number];
 
 /** Total run and the pause before it starts, in ms. */
-export const SNAP = { delay: 350, duration: 4200 } as const;
+export const SNAP = { delay: 300, duration: 5200 } as const;
 
 export const TIMING = {
-  couple: [0, 0.14], // the two people in the middle fade up
-  kid1: [0.16, 0.5], // then everyone eases in from both sides
-  dog: [0.14, 0.52],
-  kid2: [0.19, 0.53],
-  grandpa: [0.2, 0.58],
-  grandma: [0.23, 0.61],
-  cheer: [0.52, 0.64], // kids' arms up, grown-ups lean in
-  corners: [0.46, 0.58], // viewfinder corners fade in...
+  couple: [0, 0.08], // the two people in the middle fade up
+  dog: [0.05, 0.5], // then everyone runs in from both sides
+  kid1: [0.07, 0.5],
+  kid2: [0.09, 0.52],
+  grandpa: [0.1, 0.55],
+  grandma: [0.12, 0.57],
+  huddle: [0.5, 0.64], // arms around shoulders, everyone leans in; kids' arms go up
+  corners: [0.5, 0.62], // viewfinder corners fade in...
   cornersOff: 0.69, // ...and go when the shutter closes
   shutterClose: [0.655, 0.7],
   shutterOpen: [0.7, 0.77],
@@ -58,59 +63,73 @@ export function lerp(a: number, b: number, p: number) {
 export type Hair = 'short' | 'side' | 'bun' | 'long' | 'curly' | 'pony';
 export type CastMember = {
   id: 'grandpa' | 'kid1' | 'a' | 'b' | 'kid2' | 'grandma';
-  /** Where they stand in the photo (scene units, 300 × 228), and where they start. */
-  x: number; from: number;
-  /** Height: grown-ups ~1, grandparents a little shorter, kids clearly shorter. */
+  /** Where they end up in the photo (scene units, 300 × 228), where they start, and the ground line under their feet. */
+  x: number; from: number; ground: number;
+  /** Size: grown-ups at the back, grandparents a touch shorter, kids smaller and in front. */
   s: number;
   /** Index into colors.snap.outfits. */
   outfit: number;
   skin: string; hair: Hair; hairColor: string; glasses?: boolean;
-  /** Which arm reaches towards the middle. */
-  armIn: 'L' | 'R' | 'both';
-  kid?: boolean;
+  /** Arm angles in the huddle, degrees outward from hanging down (~112 = across the neighbour's shoulders). */
+  hug: readonly [number, number];
+  /** How far they lean in at the huddle (degrees, + leans right). */
+  leanIn: number;
+  front?: boolean;
   win?: Win;
 };
 
-// Six people, each with a different silhouette (glasses, curls, long hair, short hair, ponytail, bun).
+// Back row: grandpa, the couple, grandma, shoulder to shoulder. Front row: the two kids. Each has a
+// different silhouette (glasses, long hair, short hair, bun, curls, ponytail).
 export const CAST: readonly CastMember[] = [
-  { id: 'grandpa', x: 46, from: -70, s: 0.92, outfit: 0, skin: '#E3B48F', hair: 'side', hairColor: '#CFC8DD', glasses: true, armIn: 'R', win: TIMING.grandpa },
-  { id: 'kid1', x: 90, from: -30, s: 0.64, outfit: 1, skin: '#B97F5E', hair: 'curly', hairColor: '#2B2028', armIn: 'both', kid: true, win: TIMING.kid1 },
-  { id: 'a', x: 128, from: 128, s: 1, outfit: 2, skin: '#F2CDB0', hair: 'long', hairColor: '#6B3F2A', armIn: 'R' },
-  { id: 'b', x: 172, from: 172, s: 1.04, outfit: 3, skin: '#8D5A41', hair: 'short', hairColor: '#1F1A2E', armIn: 'L' },
-  { id: 'kid2', x: 211, from: 330, s: 0.6, outfit: 4, skin: '#F2CDB0', hair: 'pony', hairColor: '#A0612F', armIn: 'both', kid: true, win: TIMING.kid2 },
-  { id: 'grandma', x: 254, from: 370, s: 0.9, outfit: 5, skin: '#D9A27E', hair: 'bun', hairColor: '#D8D2E6', armIn: 'L', win: TIMING.grandma },
+  { id: 'grandpa', x: 82, from: -60, ground: 212, s: 1.16, outfit: 0, skin: '#E3B48F', hair: 'side', hairColor: '#CFC8DD', glasses: true, hug: [14, 112], leanIn: 3, win: TIMING.grandpa },
+  { id: 'a', x: 124, from: 124, ground: 214, s: 1.22, outfit: 2, skin: '#F2CDB0', hair: 'long', hairColor: '#6B3F2A', hug: [112, 112], leanIn: 1.5 },
+  { id: 'b', x: 168, from: 168, ground: 214, s: 1.27, outfit: 3, skin: '#8D5A41', hair: 'short', hairColor: '#1F1A2E', hug: [112, 112], leanIn: -1.5 },
+  { id: 'grandma', x: 210, from: 360, ground: 212, s: 1.12, outfit: 5, skin: '#D9A27E', hair: 'bun', hairColor: '#D8D2E6', hug: [112, 14], leanIn: -3, win: TIMING.grandma },
+  { id: 'kid1', x: 104, from: -40, ground: 236, s: 0.86, outfit: 1, skin: '#B97F5E', hair: 'curly', hairColor: '#2B2028', hug: [148, 148], leanIn: 0, front: true, win: TIMING.kid1 },
+  { id: 'kid2', x: 192, from: 340, ground: 236, s: 0.82, outfit: 4, skin: '#F2CDB0', hair: 'pony', hairColor: '#A0612F', hug: [148, 148], leanIn: 0, front: true, win: TIMING.kid2 },
 ];
-export const GROUND = 200;
-export const DOG = { x: 150, from: -40, ground: 210 } as const;
+export const DOG = { x: 150, from: -50, ground: 232 } as const;
 
-export type Pose = { dx: number; dy: number; lean: number; armL: number; armR: number; opacity: number };
+export type Pose = { dx: number; dy: number; lean: number; armL: number; armR: number; legL: number; legR: number; opacity: number };
 
-/** One person at progress t. dx/dy are offsets (scene units) from where they finally stand; arms are degrees outward from hanging down. */
+/** One person at progress t. dx/dy: offset (scene units) from where they finally stand. Angles in degrees. */
 export function pose(t: number, c: CastMember): Pose {
   'worklet';
-  const cheer = easeInOut(seg(t, TIMING.cheer));
+  const hug = easeInOut(seg(t, TIMING.huddle));
   if (!c.win) {
     const p = easeOut(seg(t, TIMING.couple));
-    const hand = lerp(12, 34, p); // the couple holds hands
-    return { dx: 0, dy: 6 * (1 - p), lean: (c.armIn === 'R' ? 2 : -2) * cheer, armL: c.armIn === 'L' ? hand : 10, armR: c.armIn === 'R' ? hand : 10, opacity: p };
+    return { dx: 0, dy: 5 * (1 - p), lean: c.leanIn * hug, armL: lerp(8, c.hug[0], hug), armR: lerp(8, c.hug[1], hug), legL: 0, legR: 0, opacity: p };
   }
-  const e = easeOut(seg(t, c.win));
+  const m = seg(t, c.win);
+  const e = easeOut(m);
+  const dist = Math.abs(c.from - c.x);
   const dir = c.from < c.x ? 1 : -1;
-  const lean = dir * 9 * (1 - e) + (c.kid ? 0 : dir * 2 * cheer); // the rush lean fades out as they arrive
-  if (c.kid) {
-    const up = lerp(14, 150, cheer);
-    return { dx: (c.from - c.x) * (1 - e), dy: 0, lean, armL: up, armR: up, opacity: 1 };
-  }
-  const toward = lerp(-10, 36, cheer);
-  const swing = lerp(-18, 10, e);
-  return { dx: (c.from - c.x) * (1 - e), dy: 0, lean, armL: c.armIn === 'L' ? toward : swing, armR: c.armIn === 'R' ? toward : swing, opacity: 1 };
+  const rush = 1 - e; // how much of the run is left: lean and swing fade out smoothly as they arrive
+  const phase = (dist * e) / (6 * c.s); // the stride follows the distance covered, so feet never slide
+  const swing = Math.sin(phase);
+  const stride = 28 * rush * (m > 0 ? 1 : 0);
+  const arm = 30 * rush;
+  return {
+    dx: (c.from - c.x) * rush,
+    dy: 0,
+    lean: dir * 8 * rush + c.leanIn * hug,
+    armL: lerp(8 + arm * swing, c.hug[0], hug),
+    armR: lerp(8 - arm * swing, c.hug[1], hug),
+    legL: stride * swing,
+    legR: -stride * swing,
+    opacity: 1,
+  };
 }
 
-/** The dog comes in from the left with the kids and settles at the couple's feet. */
+/** The dog trots in from the left and sits up at everyone's feet. */
 export function dogPose(t: number) {
   'worklet';
-  const e = easeOut(seg(t, TIMING.dog));
-  return { dx: (DOG.from - DOG.x) * (1 - e), lean: 6 * (1 - e) };
+  const m = seg(t, TIMING.dog);
+  const e = easeOut(m);
+  const rush = 1 - e;
+  const swing = Math.sin((Math.abs(DOG.from - DOG.x) * e) / 3.2);
+  const legs = 30 * rush * (m > 0 ? 1 : 0);
+  return { dx: (DOG.from - DOG.x) * rush, lean: 5 * rush, legA: legs * swing, legB: -legs * swing, tail: lerp(0, 18, easeInOut(seg(t, TIMING.huddle))) };
 }
 
 /** The camera beats at progress t, each 0..1. */

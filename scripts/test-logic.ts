@@ -683,11 +683,13 @@ test('needs answer: slot nudge only for Going or unanswered, one claimable slot'
   assert.equal(slotNudge(slots, 'e', undefined, undefined), undefined);
 });
 
-test('family snap: everyone ends exactly in place, glides in without overshoot, and the snap comes after the arrivals', () => {
+test('family snap: everyone runs in with a real walk cycle, ends huddled exactly in place, no overshoot, and the snap comes after the arrivals', () => {
   for (const c of CAST) {
     const end = pose(1, c);
     assert.ok(end.dx === 0 && end.dy === 0, c.id + ' ends in place'); assert.equal(end.opacity, 1);
-    assert.ok(Math.abs(end.lean) <= 2, c.id + ' settles upright (only a small lean-in)');
+    assert.ok(Math.abs(end.lean) <= 3, c.id + ' settles upright (only a small lean-in)');
+    assert.ok(Math.abs(end.legL) < 1e-9 && Math.abs(end.legR) < 1e-9, c.id + ' stands still at the end');
+    assert.equal(end.armL, c.hug[0]); assert.equal(end.armR, c.hug[1]); // in the huddle pose
     let last = Infinity;
     for (let i = 0; i <= 400; i++) {
       const d = Math.abs(pose(i / 400, c).dx);
@@ -697,7 +699,11 @@ test('family snap: everyone ends exactly in place, glides in without overshoot, 
     if (c.win) assert.ok(c.win[1] <= TIMING.shutterClose[0], c.id + ' arrives before the shutter');
   }
   assert.equal(pose(0, CAST.find((c) => c.id === 'a')!).opacity, 0); // the couple fades up from nothing
-  assert.ok(dogPose(1).dx === 0);
+  assert.ok(dogPose(1).dx === 0 && Math.abs(dogPose(1).legA) < 1e-9);
+  // mid-run the legs really swing (a walk cycle, not a sliding cutout)
+  const kid = CAST.find((c) => c.id === 'kid1')!;
+  const legs = Array.from({ length: 60 }, (_, i) => pose(kid.win![0] + (i / 60) * (kid.win![1] - kid.win![0]) * 0.5, kid).legL);
+  assert.ok(Math.max(...legs) > 8 && Math.min(...legs) < -8);
   assert.ok(TIMING.dog[1] <= TIMING.shutterClose[0]);
   const at = (t: number) => camera(t);
   assert.equal(at(0).flash, 0); assert.equal(at(TIMING.flash[0] - 0.001).flash, 0); // no flash before the shutter closes
