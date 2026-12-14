@@ -696,7 +696,11 @@ test('family snap: everyone runs in with a real walk cycle, ends huddled exactly
       assert.ok(d <= last + 1e-9, c.id + ' never moves back out (no overshoot or bounce)');
       last = d;
     }
-    if (c.win) assert.ok(c.win[1] <= TIMING.shutterClose[0], c.id + ' arrives before the shutter');
+    if (c.win) {
+      assert.ok(c.win[1] <= TIMING.shutterClose[0], c.id + ' arrives before the shutter');
+      const arrived = pose(c.win[1], c);
+      assert.ok(Math.abs(arrived.legL) < 1e-9 && Math.abs(arrived.legR) < 1e-9 && arrived.dx === 0, c.id + ' legs are still the moment they arrive');
+    }
   }
   assert.equal(pose(0, CAST.find((c) => c.id === 'a')!).opacity, 0); // the couple fades up from nothing
   assert.ok(dogPose(1).dx === 0 && Math.abs(dogPose(1).legA) < 1e-9);
@@ -708,6 +712,7 @@ test('family snap: everyone runs in with a real walk cycle, ends huddled exactly
   const at = (t: number) => camera(t);
   assert.equal(at(0).flash, 0); assert.equal(at(TIMING.flash[0] - 0.001).flash, 0); // no flash before the shutter closes
   assert.ok(at(TIMING.flash[0]).flash > 0.8);
+  assert.ok(camera(TIMING.flash[0], 0.55).flash <= 0.55); // dark mode's softer peak
   const e = at(1); assert.ok(e.flash === 0 && e.shutter === 0 && e.develop === 0 && e.frame === 1 && e.caption === 1);
   assert.ok(e.corners === 0);
   // values stay within 0..1 the whole way (no overshooting easing)

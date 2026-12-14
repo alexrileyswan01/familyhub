@@ -52,7 +52,7 @@ const light = {
     outfits: ['#3B2F7A', '#C63F22', '#FFB38A', '#7C6BD6', '#2E8F69', '#F6B29A'],
     legs: '#2B2350', ink: '#2B2350', blush: '#FF8F7A',
     dog: '#D9A23A', dogEar: '#A8742A', dogSnout: '#F3D49B', collar: '#C63F22',
-    paper: '#FFFFFF', caption: '#2B2350', shutter: '#1E1838',
+    paper: '#FFFFFF', caption: '#2B2350', shutter: '#1E1838', flashPeak: 0.88,
   },
 };
 
@@ -93,7 +93,7 @@ const dark: typeof light = {
     outfits: ['#9B8BE8', '#E5603F', '#FFB38A', '#CDB4FF', '#5BC99A', '#F6B29A'],
     legs: '#1E1838', ink: '#1E1838', blush: '#FF8F7A',
     dog: '#E8B36A', dogEar: '#B5803A', dogSnout: '#F7DDAE', collar: '#E5603F',
-    paper: '#F6F2FF', caption: '#2B2350', shutter: '#0E0C16',
+    paper: '#F6F2FF', caption: '#2B2350', shutter: '#0E0C16', flashPeak: 0.55, // a gentler flash on the dark screen
   },
 };
 

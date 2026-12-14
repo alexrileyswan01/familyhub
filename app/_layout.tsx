@@ -47,7 +47,7 @@ function useAuthGate(layoutSettled: boolean) {
     return () => clearTimeout(t);
   }, [hydrated, welcomeHydrated, welcomeSeen, navReady, layoutSettled, userId, hasFamily, segments, router]);
 
-  return hydrated;
+  return hydrated && welcomeHydrated;
 }
 
 export default function RootLayout() {

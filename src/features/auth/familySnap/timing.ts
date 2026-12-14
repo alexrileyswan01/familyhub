@@ -132,13 +132,13 @@ export function dogPose(t: number) {
   return { dx: (DOG.from - DOG.x) * rush, lean: 5 * rush, legA: legs * swing, legB: -legs * swing, tail: lerp(0, 18, easeInOut(seg(t, TIMING.huddle))) };
 }
 
-/** The camera beats at progress t, each 0..1. */
-export function camera(t: number) {
+/** The camera beats at progress t, each 0..1. flashPeak comes from the theme (softer in dark mode). */
+export function camera(t: number, flashPeak = 0.88) {
   'worklet';
   return {
     corners: t < TIMING.cornersOff ? easeOut(seg(t, TIMING.corners)) : 0,
     shutter: t < TIMING.shutterOpen[0] ? easeIn(seg(t, TIMING.shutterClose)) : 1 - easeOut(seg(t, TIMING.shutterOpen)),
-    flash: t < TIMING.flash[0] ? 0 : 0.88 * (1 - easeOut(seg(t, TIMING.flash))),
+    flash: t < TIMING.flash[0] ? 0 : flashPeak * (1 - easeOut(seg(t, TIMING.flash))),
     develop: t < TIMING.flash[0] ? 0 : 0.28 * (1 - easeInOut(seg(t, TIMING.develop))),
     frame: easeInOut(seg(t, TIMING.frame)),
     caption: easeOut(seg(t, TIMING.caption)),

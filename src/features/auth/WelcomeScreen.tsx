@@ -53,7 +53,7 @@ export default function WelcomeScreen() {
           <View style={{ height: short ? 14 : 20 }} />
           <Button label="Get started" icon="arrow-forward" onPress={getStarted} />
           <Button variant="secondary" label="I have a family code" icon="people-outline" onPress={familyCode} style={{ marginTop: spacing.sm }} />
-          <Pressable onPress={loadSample} accessibilityRole="button" accessibilityHint="Opens the Rivera family demo. It stays on this phone only." hitSlop={6}
+          <Pressable onPress={() => { markSeen(); loadSample(); }} accessibilityRole="button" accessibilityHint="Opens the Rivera family demo. It stays on this phone only." hitSlop={6}
             style={({ pressed }) => ({ minHeight: 48, marginTop: spacing.xs, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
             <Text textBreakStrategy="simple" style={[type.small, { fontSize: 14 }]}>
               Just looking? <Text style={{ fontFamily: fonts.bodyBold, color: colors.primaryDark }}>Try the sample family →</Text>

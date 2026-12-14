@@ -46,7 +46,8 @@ export function FamilySnap({ width = 292, caption = 'Everyone’s here.', at }: 
   const shutter = useAnimatedStyle(() => ({ height: (photoH / 2) * camera(t.value).shutter }));
   const develop = useAnimatedStyle(() => ({ opacity: camera(t.value).develop }));
   const captionStyle = useAnimatedStyle(() => ({ opacity: camera(t.value).caption }));
-  const flash = useAnimatedStyle(() => ({ opacity: camera(t.value).flash }));
+  const flashPeak = snap.flashPeak;
+  const flash = useAnimatedStyle(() => ({ opacity: camera(t.value, flashPeak).flash }));
 
   return (
     <View pointerEvents="none" style={{ alignItems: 'center' }} accessible accessibilityRole="image" accessibilityLabel={'Family photo, ' + caption}>
