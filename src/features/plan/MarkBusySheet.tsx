@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { Button, IconButton, Segmented, Sheet } from '@/components/ui';
 import { colors, radius, spacing, type } from '@/theme';
@@ -27,24 +27,21 @@ function DayStepper({ label, value, onPrev, onNext }: { label: string; value: st
   );
 }
 
-export function MarkBusySheet({ request, onClose, onSave, onRemove }: {
-  request: MarkBusyRequest | null;
+/**
+ * The parent remounts this (a new key) each time it opens, so the first frame already shows the right days,
+ * and keeps passing the last request while it slides closed, so the title and Remove button don't flip mid-close.
+ */
+export function MarkBusySheet({ visible, request, onClose, onSave, onRemove }: {
+  visible: boolean;
+  request: MarkBusyRequest;
   onClose: () => void;
   onSave: (mark: Pick<BusyMark, 'fromDay' | 'toDay' | 'status'> & { id?: string }) => void;
   onRemove: (mark: BusyMark) => void;
 }) {
-  const editing = request?.mark;
-  const [status, setStatus] = useState<BusyStatus>('busy');
-  const [from, setFrom] = useState(dayKey(new Date()));
-  const [to, setTo] = useState(dayKey(new Date()));
-
-  // Fill the sheet each time it opens: the mark being changed, or the day that was tapped.
-  useEffect(() => {
-    if (!request) return;
-    setStatus(request.mark?.status ?? 'busy');
-    setFrom(request.mark?.fromDay ?? request.day);
-    setTo(request.mark?.toDay ?? request.day);
-  }, [request]);
+  const editing = request.mark;
+  const [status, setStatus] = useState<BusyStatus>(request.mark?.status ?? 'busy');
+  const [from, setFrom] = useState(request.mark?.fromDay ?? request.day);
+  const [to, setTo] = useState(request.mark?.toDay ?? request.day);
 
   // New marks start today or later; a mark that already started can keep its start day.
   const today = dayKey(new Date());
@@ -64,7 +61,7 @@ export function MarkBusySheet({ request, onClose, onSave, onRemove }: {
   const count = daysBetween(from, to) + 1;
 
   return (
-    <Sheet visible={Boolean(request)} onClose={onClose} title={editing ? 'Change busy days' : 'Mark myself busy'}>
+    <Sheet visible={visible} onClose={onClose} title={editing ? 'Change busy days' : 'Mark myself busy'}>
       <Text style={[type.small, { marginBottom: spacing.md }]}>Your family sees only ✕ or ~ on Who’s free. No reason is saved.</Text>
       <Segmented value={status} onChange={setStatus} options={[{ id: 'busy', label: '✕ Busy' }, { id: 'maybe', label: '~ Maybe busy' }]} />
       <DayStepper label="Busy from" value={from} onPrev={() => moveFrom(-1)} onNext={() => moveFrom(1)} />

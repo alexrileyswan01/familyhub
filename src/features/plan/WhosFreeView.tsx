@@ -34,7 +34,13 @@ export function WhosFreeView({ onPlanDay }: { onPlanDay: (day: Date) => void }) 
   const saveBusyMark = useAppStore((s) => s.saveBusyMark);
   const removeBusyMark = useAppStore((s) => s.removeBusyMark);
   const restoreBusyMark = useAppStore((s) => s.restoreBusyMark);
-  const [request, setRequest] = useState<MarkBusyRequest | null>(null);
+  const [request, setRequestState] = useState<MarkBusyRequest | null>(null);
+  // the last request stays on screen while the sheet slides closed; a new key on each open refills it
+  const [shown, setShown] = useState<{ req: MarkBusyRequest; key: number } | null>(null);
+  const setRequest = (r: MarkBusyRequest | null) => {
+    setRequestState(r);
+    if (r) setShown((p) => ({ req: r, key: (p?.key ?? 0) + 1 }));
+  };
 
   const days = useMemo(() => weekDays(new Date(), week === 'next' ? 1 : 0), [week]);
   const rows = useMemo(() => {
@@ -90,7 +96,7 @@ export function WhosFreeView({ onPlanDay }: { onPlanDay: (day: Date) => void }) 
               <View key={m.id} style={[{ flexDirection: 'row', alignItems: 'center', paddingVertical: 5, borderTopWidth: 1, borderTopColor: colors.border },
                 mine && { paddingVertical: 0, borderWidth: 1.5, borderColor: colors.plum + '88', borderRadius: 16, marginHorizontal: -6, paddingHorizontal: 5, marginVertical: 2 }]}
                 accessible={!mine} accessibilityLabel={mine ? undefined : m.name + ': ' + days.map((d, i) => dayName(d) + ' ' + AVAIL_LABEL[grid[m.id][i]]).join(', ')}>
-                <View style={{ width: mine ? 71 : 76, flexDirection: 'row', alignItems: 'center', gap: 6 }} accessible={mine} accessibilityLabel={mine ? 'Your row' : undefined}>
+                <View style={{ width: mine ? 71 : 76, flexDirection: 'row', alignItems: 'center', gap: 6 }} accessible={mine} accessibilityLabel={mine ? m.name + ', your row' : undefined}>
                   <Avatar user={m} size={26} />
                   <View style={{ flex: 1 }}>
                     <Text numberOfLines={1} style={{ fontFamily: fonts.bodyBold, fontSize: 13, color: colors.text }}>{m.name.split(' ')[0]}</Text>
@@ -146,7 +152,7 @@ export function WhosFreeView({ onPlanDay }: { onPlanDay: (day: Date) => void }) 
           <Text style={[type.small, { marginTop: spacing.md, textAlign: 'center' }]}>No day in these 7 days where everyone’s free.</Text>
         )}
       </Animated.View>
-      {canMark && <MarkBusySheet request={request} onClose={() => setRequest(null)} onSave={save} onRemove={remove} />}
+      {canMark && shown && <MarkBusySheet key={shown.key} visible={request !== null} request={shown.req} onClose={() => setRequest(null)} onSave={save} onRemove={remove} />}
     </View>
   );
 }

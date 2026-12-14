@@ -9,7 +9,7 @@ import {
   eventToRow, groupToRow, ideaToRow, memberToRow, reminderToRow, slotToRow,
 } from '@/services/cloud/mappers';
 import { applyRsvp, slotsFor } from '@/features/calendar-reminders/booking';
-import { activeMarks, clampRange, dayKey, isValidMark, MAX_ACTIVE_MARKS, pruneMarks, upsertMark } from '@/features/plan/availability';
+import { dayKey, removeMarkIn, restoreMarkIn, saveMarkIn } from '@/features/plan/availability';
 import { canChangeItem, canToggleReminder, isLimitedEditor, isToggleOnlyPatch, NOT_YOURS_MESSAGE } from '@/services/editRights';
 import { cancelAllReminders, syncReminderAlerts } from '@/services/notificationService';
 import { useEventAlertPrefs } from './eventAlertPrefs';
@@ -475,28 +475,25 @@ export const useAppStore = create<AppState>()(
         saveBusyMark: (input) => {
           const meId = get().currentUserId;
           if (!meId || !markBusyEnabled(get())) return null;
-          const range = clampRange(input.fromDay, input.toDay);
-          const list = get().busy ?? [];
-          const old = input.id ? list.find((x) => x.id === input.id) : undefined;
-          if (input.id && (!old || old.memberId !== meId)) return null; // only your own marks
-          const today = dayKey(new Date());
-          if (!old && range.toDay >= today && activeMarks(list, meId, today).length >= MAX_ACTIVE_MARKS) return null;
-          const mark: BusyMark = { id: old?.id ?? makeId('busy'), memberId: meId, ...range, status: input.status };
-          if (!isValidMark(mark)) return null;
-          set({ busy: upsertMark(pruneMarks(list, today), mark) });
-          return mark;
+          const r = saveMarkIn(get().busy ?? [], input, meId, dayKey(new Date()), makeId('busy'));
+          if (!r) return null;
+          set({ busy: r.list });
+          return r.mark;
         },
         removeBusyMark: (id) => {
           const meId = get().currentUserId;
-          const list = get().busy ?? [];
-          const old = list.find((x) => x.id === id);
-          if (!old || old.memberId !== meId) return null;
-          set({ busy: list.filter((x) => x.id !== id) });
-          return old;
+          if (!meId || !markBusyEnabled(get())) return null;
+          const r = removeMarkIn(get().busy ?? [], id, meId);
+          if (!r) return null;
+          set({ busy: r.list });
+          return r.removed;
         },
         restoreBusyMark: (mark) => {
-          if (mark.memberId !== get().currentUserId || !markBusyEnabled(get()) || !isValidMark(mark)) return;
-          set((st) => ({ busy: upsertMark(st.busy ?? [], mark) }));
+          const meId = get().currentUserId;
+          if (!meId || !markBusyEnabled(get())) return;
+          const list = restoreMarkIn(get().busy ?? [], mark, meId, dayKey(new Date()));
+          if (list) set({ busy: list });
+          else toast('Couldn’t put that back. You can have up to 100 upcoming busy marks.', 'warn');
         },
         addSlots: (eventId, labels) => {
           const event = get().events.find((x) => x.id === eventId);

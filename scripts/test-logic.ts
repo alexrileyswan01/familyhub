@@ -25,7 +25,7 @@ import { birthdayLabel, birthdaysSoon, nextSevenDays, stripMembers } from '../sr
 import { boxesFit, formatWait, isRateLimit, otpLength, shouldAutoSubmit } from '../src/features/auth/otp.ts';
 import {
   activeMarks, addDays, availabilityGrid, clampRange, coversDay, dayKey, daysBetween, everyoneFree, isValidMark, keyToDate, markOn, MAX_MARK_SPAN, pruneMarks,
-  statusFor, touchesDay, upsertMark, visibleMemberIds, weekDays,
+  isDayKey, removeMarkIn, restoreMarkIn, saveMarkIn, statusFor, touchesDay, upsertMark, visibleMemberIds, weekDays,
 } from '../src/features/plan/availability.ts';
 
 import {
@@ -652,6 +652,44 @@ test('mark busy: local YYYY-MM-DD days, ranges, limits and list helpers', () => 
   assert.deepEqual(activeMarks([a, b, c], 'a', '2026-12-17'), []);
   assert.deepEqual(pruneMarks([a, b, c], '2026-12-10').map((x) => x.id), ['1', '2']); // ended more than 7 days ago: dropped
   assert.deepEqual(pruneMarks([a, b, c], '2026-12-09').map((x) => x.id), ['1', '2', '3']);
+});
+
+test('mark busy: save/remove/restore rules (own only, 60 days, cap of 100 upcoming, Undo can’t pass the cap)', () => {
+  const today = '2026-12-14';
+  assert.equal(isDayKey('2026-13-45'), false);
+  assert.equal(isDayKey('2026-02-29'), false);
+  assert.equal(isDayKey('2028-02-29'), true);
+  assert.equal(saveMarkIn([], { fromDay: '2026-13-45', toDay: '2026-13-45', status: 'busy' }, 'a', today, 'n'), null);
+  // new mark: gets the new id and my member id; range put in order and clamped
+  const r1 = saveMarkIn([], { fromDay: '2026-12-18', toDay: '2026-12-17', status: 'busy' }, 'a', today, 'n1')!;
+  assert.deepEqual(r1.mark, { id: 'n1', memberId: 'a', fromDay: '2026-12-17', toDay: '2026-12-18', status: 'busy' });
+  assert.equal(saveMarkIn([], { fromDay: '2026-12-01', toDay: '2027-12-01', status: 'busy' }, 'a', today, 'n')!.mark.toDay, '2027-01-30');
+  // someone else's mark can't be edited, removed or restored
+  const theirs = { id: 't', memberId: 'b', fromDay: '2026-12-15', toDay: '2026-12-15', status: 'busy' as const };
+  assert.equal(saveMarkIn([theirs], { id: 't', fromDay: '2026-12-15', toDay: '2026-12-16', status: 'maybe' }, 'a', today, 'n'), null);
+  assert.equal(removeMarkIn([theirs], 't', 'a'), null);
+  assert.equal(restoreMarkIn([], theirs, 'a', today), null);
+  assert.equal(saveMarkIn([], { id: 'missing', fromDay: '2026-12-15', toDay: '2026-12-15', status: 'busy' }, 'a', today, 'n'), null);
+  // editing keeps the id and the place in the list
+  const edited = saveMarkIn([r1.mark, theirs], { id: 'n1', fromDay: '2026-12-17', toDay: '2026-12-19', status: 'maybe' }, 'a', today, 'x')!;
+  assert.deepEqual(edited.list.map((x) => x.id + x.toDay + x.status), ['n12026-12-19maybe', 't2026-12-15busy']);
+  // the cap: 100 upcoming marks is the most; past marks don't count
+  const many = Array.from({ length: 99 }, (_, i) => ({ id: 'm' + i, memberId: 'a', fromDay: '2026-12-20', toDay: '2026-12-20', status: 'busy' as const }));
+  const past = { id: 'p', memberId: 'a', fromDay: '2026-12-10', toDay: '2026-12-10', status: 'busy' as const };
+  const r100 = saveMarkIn([...many, past], { fromDay: '2026-12-21', toDay: '2026-12-21', status: 'busy' }, 'a', today, 'm99')!;
+  assert.equal(r100.list.filter((x) => x.toDay >= today).length, 100);
+  assert.equal(saveMarkIn(r100.list, { fromDay: '2026-12-22', toDay: '2026-12-22', status: 'busy' }, 'a', today, 'm100'), null); // 101st refused
+  assert.ok(saveMarkIn(r100.list, { fromDay: '2026-12-01', toDay: '2026-12-02', status: 'busy' }, 'a', today, 'old')); // a past mark doesn't count
+  assert.ok(saveMarkIn(r100.list, { id: 'm5', fromDay: '2026-12-20', toDay: '2026-12-23', status: 'maybe' }, 'a', today, 'x')); // editing an upcoming one is fine
+  assert.equal(saveMarkIn(r100.list, { id: 'p', fromDay: '2026-12-10', toDay: '2026-12-25', status: 'busy' }, 'a', today, 'x'), null); // past mark moved into the future: counted
+  // Undo after the list filled up again can't go over the cap
+  const removed = removeMarkIn(r100.list, 'm0', 'a')!;
+  const refilled = saveMarkIn(removed.list, { fromDay: '2026-12-24', toDay: '2026-12-24', status: 'busy' }, 'a', today, 'fill')!;
+  assert.equal(restoreMarkIn(refilled.list, removed.removed, 'a', today), null);
+  assert.equal(restoreMarkIn(removed.list, removed.removed, 'a', today)!.length, r100.list.length); // normal Undo works
+  // a save drops marks that ended more than 7 days ago
+  const stale = { id: 's', memberId: 'a', fromDay: '2026-11-01', toDay: '2026-11-02', status: 'busy' as const };
+  assert.deepEqual(saveMarkIn([stale], { fromDay: '2026-12-15', toDay: '2026-12-15', status: 'busy' }, 'a', today, 'n')!.list.map((x) => x.id), ['n']);
 });
 
 // ---- event alerts (reminders before events) ----

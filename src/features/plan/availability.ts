@@ -111,10 +111,48 @@ export function upsertMark(marks: BusyMark[], mark: BusyMark): BusyMark[] {
   return marks.some((x) => x.id === mark.id) ? marks.map((x) => (x.id === mark.id ? mark : x)) : [...marks, mark];
 }
 
+/** A real calendar day as "YYYY-MM-DD" (so "2026-13-45" is refused instead of rolling over). */
+export const isDayKey = (k: string) => /^\d{4}-\d{2}-\d{2}$/.test(k) && dayKey(keyToDate(k)) === k;
+
 /** Is this a valid mark to save? */
 export const isValidMark = (m: Pick<BusyMark, 'fromDay' | 'toDay' | 'status'>) =>
-  /^\d{4}-\d{2}-\d{2}$/.test(m.fromDay) && /^\d{4}-\d{2}-\d{2}$/.test(m.toDay) && m.fromDay <= m.toDay
+  isDayKey(m.fromDay) && isDayKey(m.toDay) && m.fromDay <= m.toDay
   && daysBetween(m.fromDay, m.toDay) <= MAX_MARK_SPAN && (m.status === 'busy' || m.status === 'maybe');
+
+/** Would putting this mark in the list go over the cap of upcoming marks? Only checked when it newly becomes upcoming. */
+const overCap = (list: BusyMark[], mark: BusyMark, today: string) => {
+  if (mark.toDay < today) return false;
+  const before = list.find((x) => x.id === mark.id);
+  if (before && before.toDay >= today) return false; // already counted
+  return activeMarks(list.filter((x) => x.id !== mark.id), mark.memberId, today).length >= MAX_ACTIVE_MARKS;
+};
+
+/**
+ * The store's save rules, kept pure so they can be tested: your own marks only, a 60-day range, the cap of
+ * upcoming marks (also when an old mark is moved into the future), and marks that ended long ago are dropped.
+ * Returns the new list and the saved mark, or null when it isn't allowed.
+ */
+export function saveMarkIn(list: BusyMark[], input: Pick<BusyMark, 'fromDay' | 'toDay' | 'status'> & { id?: string }, meId: string, today: string, newId: string): { list: BusyMark[]; mark: BusyMark } | null {
+  const old = input.id ? list.find((x) => x.id === input.id) : undefined;
+  if (input.id && (!old || old.memberId !== meId)) return null;
+  if (!isDayKey(input.fromDay) || !isDayKey(input.toDay)) return null;
+  const mark: BusyMark = { id: old?.id ?? newId, memberId: meId, ...clampRange(input.fromDay, input.toDay), status: input.status };
+  if (!mark.id || !isValidMark(mark) || overCap(list, mark, today)) return null;
+  return { list: upsertMark(pruneMarks(list, today), mark), mark };
+}
+
+/** Undo: put a mark back exactly as it was. Your own only, and never past the cap. */
+export function restoreMarkIn(list: BusyMark[], mark: BusyMark, meId: string, today: string): BusyMark[] | null {
+  if (mark.memberId !== meId || !isValidMark(mark) || overCap(list, mark, today)) return null;
+  return upsertMark(list, mark);
+}
+
+/** Remove one of your own marks. */
+export function removeMarkIn(list: BusyMark[], id: string, meId: string): { list: BusyMark[]; removed: BusyMark } | null {
+  const removed = list.find((x) => x.id === id);
+  if (!removed || removed.memberId !== meId) return null;
+  return { list: list.filter((x) => x.id !== id), removed };
+}
 
 /** "Thu, Dec 17" or "Thu, Dec 17 – Fri, Dec 18". */
 export const rangeText = (m: Pick<BusyMark, 'fromDay' | 'toDay'>) => {
