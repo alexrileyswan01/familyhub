@@ -19,6 +19,7 @@ import {
 import { rsvpFromRow, rsvpToRow, slotFromRow, slotToRow } from '../src/services/cloud/mappers.ts';
 import { applyVote, buildSamplePoll, canManagePoll, isTie, isVotingOpen, leadingOptions, needsConfirm, nextVote, pollProblem, pollsNeedingMyVote, rankOptions, suggestedOption, tallyOption, waitingOn, yesVoters } from '../src/features/plan/pollLogic.ts';
 
+import { boxesFit, formatWait, otpLength, shouldAutoSubmit } from '../src/features/auth/otp.ts';
 import { availabilityGrid, everyoneFree, statusFor, touchesDay, visibleMemberIds, weekDays } from '../src/features/plan/availability.ts';
 
 import {
@@ -680,6 +681,22 @@ test('needs answer: slot nudge only for Going or unanswered, one claimable slot'
   assert.equal(slotNudge(slots, 'e', 'me', 'no'), undefined);
   assert.equal(slotNudge([...slots, { id: '3', eventId: 'e', label: 'Ice', position: 2, claimedById: 'me' }], 'e', 'me', 'going'), undefined); // already on one
   assert.equal(slotNudge(slots, 'e', undefined, undefined), undefined);
+});
+
+test('sign-in code: configurable length (default 6), boxes up to 8, auto-submit once per code', () => {
+  assert.equal(otpLength(undefined), 6);
+  assert.equal(otpLength(''), 6);
+  assert.equal(otpLength('8'), 8);
+  assert.equal(otpLength('10'), 10);
+  assert.equal(otpLength('4'), 6); // below Supabase's minimum: fall back
+  assert.equal(otpLength('7.5'), 6);
+  assert.equal(boxesFit(6), true); assert.equal(boxesFit(8), true); assert.equal(boxesFit(10), false);
+  assert.equal(shouldAutoSubmit('12345', 6, false, null), false); // not complete yet
+  assert.equal(shouldAutoSubmit('123456', 6, false, null), true);
+  assert.equal(shouldAutoSubmit('123456', 6, true, null), false); // a check is already running
+  assert.equal(shouldAutoSubmit('123456', 6, false, '123456'), false); // same wrong code again (paste + autofill)
+  assert.equal(shouldAutoSubmit('123457', 6, false, '123456'), true);
+  assert.equal(formatWait(60), '1:00'); assert.equal(formatWait(42), '0:42'); assert.equal(formatWait(5), '0:05');
 });
 
 await Promise.all(pending);
