@@ -4,7 +4,7 @@ import {
   assignmentFromRow, eventFromRow, rsvpFromRow, slotFromRow, familyFromRow, groupFromRow, ideaFromRow, inviteFromRow, memberFromRow, reminderFromRow,
 } from './mappers';
 import type {
-  EventRsvp, EventSlot, FamilyEvent, FamilyInvite, FamilyRole, FamilySpace, GiftAssignment, GiftIdea, GiftingGroup, ID, InviteChannel, ReminderItem, User,
+  EventPoll, EventRsvp, EventSlot, FamilyEvent, FamilyInvite, FamilyRole, FamilySpace, GiftAssignment, GiftIdea, GiftingGroup, ID, InviteChannel, PollOption, PollVote, PollVoteKind, ReminderItem, User,
 } from '@/types/models';
 
 /**
@@ -385,4 +385,68 @@ export const subscribeToFamily = (familyId: ID, onChange: () => void, opts: { bo
     booking.subscribe();
   }
   return () => { clearTimeout(timer); supabase.removeChannel(channel); if (booking) supabase.removeChannel(booking); };
+};
+
+// ---------- "Find a time" polls (migration 0021) ----------
+export interface PollsSnapshot { polls: EventPoll[]; options: PollOption[]; votes: PollVote[] }
+
+/** The database says a table or function isn't there (migration 0021 not applied yet), as opposed to being offline. */
+const isMissing = (e: unknown) => {
+  const x = e as { code?: string; message?: string } | null;
+  return Boolean(x && (x.code === '42P01' || x.code === 'PGRST205' || x.code === 'PGRST202' || x.code === '42883'
+    || /does not exist|schema cache|could not find the (table|function)/i.test(x.message ?? '')));
+};
+const pollFromRow = (r: Row): EventPoll => ({
+  id: r.id, familyId: r.family_id, title: r.title, durationMinutes: r.duration_minutes, status: r.status,
+  closesAt: r.closes_at ?? undefined, eventId: r.event_id ?? undefined, chosenOptionId: r.chosen_option_id ?? undefined,
+  createdBy: r.created_by ?? undefined, createdAt: r.created_at,
+});
+const optionFromRow = (r: Row): PollOption => ({ id: r.id, pollId: r.poll_id, start: r.starts_at, allDay: r.all_day, position: r.position });
+const voteFromRow = (r: Row): PollVote => ({ optionId: r.option_id, pollId: r.poll_id, memberId: r.member_id, vote: r.vote });
+
+/**
+ * Loads the family's polls. Returns null when the poll tables don't exist yet (migration 0021 not applied), so the
+ * app can hide "Find a time". Any other failure (offline, a server error) is an error, not "missing".
+ */
+export const fetchPolls = (familyId: ID) => wrap<PollsSnapshot | null>(async () => {
+  const [p, o, v] = await Promise.all([
+    supabase.from('event_polls').select('*').eq('family_id', familyId).order('created_at', { ascending: false }).limit(40),
+    supabase.from('event_date_options').select('*').eq('family_id', familyId).order('position'),
+    supabase.from('event_date_votes').select('*').eq('family_id', familyId),
+  ]);
+  for (const r of [p, o, v]) if (r.error) { if (isMissing(r.error)) return null; throw r.error; }
+  return { polls: (p.data as Row[]).map(pollFromRow), options: (o.data as Row[]).map(optionFromRow), votes: (v.data as Row[]).map(voteFromRow) };
+});
+export const createPoll = (familyId: ID, title: string, options: { start: string; allDay: boolean }[], minutes: number, closesAt?: string) =>
+  wrap(async () => must(await supabase.rpc('create_event_poll', {
+    fam: familyId, poll_title: title, poll_options: options.map((o) => ({ starts_at: o.start, all_day: o.allDay })),
+    poll_minutes: minutes, voting_closes: closesAt ?? null,
+  })) as string);
+/** Your vote on one time; null clears it (can't make it). */
+export const votePoll = (familyId: ID, pollId: ID, optionId: ID, memberId: ID, vote: PollVoteKind | null) => wrap(async () => {
+  if (vote) {
+    must(await supabase.from('event_date_votes').upsert(
+      { option_id: optionId, poll_id: pollId, family_id: familyId, member_id: memberId, vote, updated_at: new Date().toISOString() },
+      { onConflict: 'option_id,member_id' },
+    ));
+  } else {
+    must(await supabase.from('event_date_votes').delete().eq('option_id', optionId).eq('member_id', memberId));
+  }
+});
+/** The host picks the time: the poll closes and the event is made (Yes voters suggested, no RSVPs written). */
+export const closePoll = (pollId: ID, optionId: ID) =>
+  wrap(async () => must(await supabase.rpc('close_event_poll', { poll_id: pollId, option_id: optionId })) as string);
+export const deletePoll = (pollId: ID) => wrap(async () => { must(await supabase.rpc('delete_event_poll', { poll_id: pollId })); });
+/** Live poll changes. Its own channel, opened only once the tables exist, so a database without them can't break the main one. */
+export const subscribeToPolls = (familyId: ID, onChange: () => void) => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const poke = () => { clearTimeout(timer); timer = setTimeout(onChange, 400); };
+  const channel = supabase.channel('family-polls-' + familyId);
+  for (const table of ['event_polls', 'event_date_options', 'event_date_votes']) {
+    channel.on('postgres_changes', { event: 'INSERT', schema: 'public', table, filter: 'family_id=eq.' + familyId }, poke);
+    channel.on('postgres_changes', { event: 'UPDATE', schema: 'public', table, filter: 'family_id=eq.' + familyId }, poke);
+  }
+  channel.on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'families', filter: 'id=eq.' + familyId }, poke); // delete pulse (0014 style)
+  channel.subscribe();
+  return () => { clearTimeout(timer); supabase.removeChannel(channel); };
 };
