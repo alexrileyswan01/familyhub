@@ -9,7 +9,7 @@ import { cleanCode } from '@/utils/id';
 import { colors, fonts, spacing, type } from '@/theme';
 import { AuthLayout, SheetTitle } from './AuthLayout';
 import { CodeBoxes } from './CodeBoxes';
-import { boxesFit, formatWait, OTP_LENGTH, RESEND_SECONDS, shouldAutoSubmit } from './otp';
+import { boxesFit, formatWait, isRateLimit, OTP_LENGTH, RESEND_SECONDS, shouldAutoSubmit } from './otp';
 
 const validEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.trim());
 const ROBOT_WAIT = 'One moment: we’re checking you’re not a robot.';
@@ -69,8 +69,9 @@ export default function SignInScreen() {
     setError(undefined);
     const r = await cloudAuth.requestCode(sentTo, captchaToken);
     freshCheck();
-    setWait(RESEND_SECONDS); // also after a rate-limit error: count down instead of showing it again
-    if (r.ok) { toast('New code sent', 'success'); setCode(''); lastTried.current = null; } else setError(r.error);
+    // Count down after a new code, or after a rate-limit error (instead of showing it again); other errors leave the button free.
+    if (r.ok || isRateLimit(r.error)) setWait(RESEND_SECONDS);
+    if (r.ok) { toast('New code sent', 'success'); setCode(''); lastTried.current = null; } else if (!isRateLimit(r.error)) setError(r.error);
   };
 
   const verify = async () => {
@@ -103,6 +104,7 @@ export default function SignInScreen() {
   };
   // Signs in by itself once the last digit is in (paste and autofill included). Verify needs no Turnstile token.
   useEffect(() => {
+    if (code.length < OTP_LENGTH) lastTried.current = null; // retyping the same code after a failure tries it again
     if (sentTo && boxes && shouldAutoSubmit(code, OTP_LENGTH, busy, lastTried.current)) void verify();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code, sentTo]);
@@ -160,7 +162,7 @@ export default function SignInScreen() {
             <>
               <SheetTitle sub="Type in the newest code. It can take a minute, so check spam too.">Enter your code</SheetTitle>
               <Field label="Code" value={code} onChangeText={(t) => setCode(t.replace(/\D/g, '').slice(0, OTP_LENGTH))} placeholder="Code from the email"
-                keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode" maxLength={OTP_LENGTH} autoFocus
+                keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode" autoFocus
                 style={{ fontSize: 22, letterSpacing: 4, textAlign: 'center' }} onSubmitEditing={verify} />
             </>
           )}
@@ -168,7 +170,7 @@ export default function SignInScreen() {
           {boxes ? (
             busy ? <Button label="Signing you in…" onPress={() => {}} loading /> : canOpenMail ? <Button variant="secondary" label="Open my email" icon="mail-open-outline" onPress={openMail} /> : null
           ) : (
-            <Button label="Sign in" icon="arrow-forward" onPress={verify} loading={busy} disabled={code.length < 6} />
+            <Button label="Sign in" icon="arrow-forward" onPress={verify} loading={busy} disabled={code.length < OTP_LENGTH} />
           )}
           <View style={{ marginTop: spacing.md }}>{check}</View>
           <Text textBreakStrategy="simple" style={[type.small, { textAlign: 'center' }]}>No email yet? It can take a minute, so check spam too.</Text>

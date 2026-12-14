@@ -5,7 +5,7 @@ import { colors, fonts } from '@/theme';
 /**
  * The emailed code as one box per digit. Underneath it's a single hidden text field, so paste and
  * the iOS / Android one-time-code autofill work as before; tapping any box focuses that field.
- * Screen readers hear one field ("6-digit code, 2 of 6 entered"), not six.
+ * Screen readers hear one field ("6-digit code"), not six. No maxLength on the field: a pasted "123 456" is cut to digits by onChange.
  */
 export const CodeBoxes = forwardRef<TextInput, { value: string; length: number; onChange: (v: string) => void; onSubmit?: () => void }>(
   function CodeBoxes({ value, length, onChange, onSubmit }, ref) {
@@ -25,8 +25,8 @@ export const CodeBoxes = forwardRef<TextInput, { value: string; length: number; 
           })}
         </View>
         <TextInput ref={ref} value={value} onChangeText={(t) => onChange(t.replace(/\D/g, '').slice(0, length))} onSubmitEditing={onSubmit}
-          keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode" maxLength={length} autoFocus caretHidden
-          accessibilityLabel={length + '-digit code, ' + value.length + ' of ' + length + ' entered'}
+          keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode" autoFocus caretHidden
+          accessibilityLabel={length + '-digit code'}
           style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, opacity: 0.02, color: 'transparent', fontSize: 1 }} />
       </Pressable>
     );

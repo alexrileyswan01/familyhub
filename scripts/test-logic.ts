@@ -19,7 +19,7 @@ import {
 import { rsvpFromRow, rsvpToRow, slotFromRow, slotToRow } from '../src/services/cloud/mappers.ts';
 import { applyVote, buildSamplePoll, canManagePoll, isTie, isVotingOpen, leadingOptions, needsConfirm, nextVote, pollProblem, pollsNeedingMyVote, rankOptions, suggestedOption, tallyOption, waitingOn, yesVoters } from '../src/features/plan/pollLogic.ts';
 
-import { boxesFit, formatWait, otpLength, shouldAutoSubmit } from '../src/features/auth/otp.ts';
+import { boxesFit, formatWait, isRateLimit, otpLength, shouldAutoSubmit } from '../src/features/auth/otp.ts';
 import { availabilityGrid, everyoneFree, statusFor, touchesDay, visibleMemberIds, weekDays } from '../src/features/plan/availability.ts';
 
 import {
@@ -696,6 +696,10 @@ test('sign-in code: configurable length (default 6), boxes up to 8, auto-submit 
   assert.equal(shouldAutoSubmit('123456', 6, true, null), false); // a check is already running
   assert.equal(shouldAutoSubmit('123456', 6, false, '123456'), false); // same wrong code again (paste + autofill)
   assert.equal(shouldAutoSubmit('123457', 6, false, '123456'), true);
+  assert.equal(isRateLimit('For security purposes, you can only request this after 42 seconds.'), true);
+  assert.equal(isRateLimit('Email rate limit exceeded'), true);
+  assert.equal(isRateLimit('captcha verification process failed'), false);
+  assert.equal(isRateLimit(undefined), false);
   assert.equal(formatWait(60), '1:00'); assert.equal(formatWait(42), '0:42'); assert.equal(formatWait(5), '0:05');
 });
 

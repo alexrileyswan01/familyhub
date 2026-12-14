@@ -19,6 +19,8 @@ export const boxesFit = (length: number) => length <= MAX_BOXES;
 
 /** Seconds before "Send a new code" works again. Matches Supabase's default 60 s email rate limit. */
 export const RESEND_SECONDS = 60;
+/** Supabase's "too many requests / wait N seconds" errors, matched on the message (requestCode is unchanged). */
+export const isRateLimit = (message?: string) => !!message && /rate limit|too many|seconds|429/i.test(message);
 export const formatWait = (s: number) => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
 
 /**
