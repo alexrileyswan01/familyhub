@@ -479,6 +479,8 @@ test('needs answer: unanswered, upcoming, bookable events, soonest then title', 
   assert.deepEqual(ids(needsAnswer(events, rsvps, [], 'me', now)), ['running', 'soon', 'a', 'b', 'hol']);
   assert.deepEqual(ids(needsAnswer(events, rsvps, [], 'me', now, { excludeId: 'soon', keepIds: ['done'] })), ['running', 'done', 'a', 'b', 'hol']);
   assert.deepEqual(needsAnswer(events, rsvps, [], undefined, now), []); // nobody signed in: no card
+  // the hero's event is never repeated, whatever its kind (a holiday with RSVPs here)
+  assert.equal(ids(needsAnswer(events, rsvps, [], 'me', now, { excludeId: 'hol' })).includes('hol'), false);
   // a birthday with a slot set up counts
   assert.ok(ids(needsAnswer(events, rsvps, [{ id: 's', eventId: 'bday', label: 'Cake', position: 0 }], 'me', now)).includes('bday'));
 });

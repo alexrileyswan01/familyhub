@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
-import React, { useMemo, useRef } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar, balanced, Glass, GlowBackground } from '@/components/ui';
@@ -53,15 +53,20 @@ export default function HomeScreen() {
   }, [events, members, reminders, me?.id, groups]);
   const { next, thisWeek, weekCount } = useMemo(() => homeFeed(items), [items]);
   // "Needs your answer": events I haven't answered, below the hero (and never the hero's own event twice).
-  // Events I answer stay on the card as a summary until Home is next loaded. Nothing is stored.
+  // Events I answer stay on the card as a summary until Home next comes into focus. Nothing is stored.
   const shownIds = useRef(new Set<string>());
+  const [focusKey, setFocusKey] = useState(0);
+  useFocusEffect(useCallback(() => { shownIds.current = new Set(); setFocusKey((k) => k + 1); }, []));
   const needing = useMemo(() => {
     if (!bookingReady || !me?.id) return [];
-    const list = needsAnswer(events, rsvps, slots, me.id, new Date(), { keepIds: shownIds.current, excludeId: next?.kind === 'event' ? next.id : undefined });
-    return list;
-  }, [bookingReady, me?.id, events, rsvps, slots, next]);
+    // Hero ids that aren't stored events (to-dos, automatic birthdays, holidays) never match, so excluding them is harmless.
+    return needsAnswer(events, rsvps, slots, me.id, new Date(), { keepIds: shownIds.current, excludeId: next?.id });
+    // focusKey: re-check "now" each time Home comes back into view
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bookingReady, me?.id, events, rsvps, slots, next?.id, focusKey]);
   const needingShown = needing.slice(0, NEEDS_ANSWER_CAP);
-  needingShown.forEach((e) => shownIds.current.add(e.id));
+  // Remember what was shown after the render commits, so answering keeps that row as a summary.
+  useEffect(() => { needingShown.forEach((e) => shownIds.current.add(e.id)); });
   const exchange = groups.find((g) => g.exchange && !g.exchange.drawnAt);
   const people = next ? members.filter((m) => next.assignedMemberIds.includes(m.id)) : [];
   const dateOf = (e: HomeItem) => encodeURIComponent(e.start);

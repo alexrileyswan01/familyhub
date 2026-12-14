@@ -90,7 +90,7 @@ function NeedsAnswerRow({ event, first, onOpen }: { event: FamilyEvent; first: b
             <Text style={{ fontFamily: fonts.bodyBold }}>{slot.label}</Text> still needs someone
           </Text>
           {/* Claiming a slot is its own action: it never changes your RSVP. */}
-          <Pressable onPress={() => toggleSlot(slot.id)} accessibilityRole="button" accessibilityLabel={'I’ll take ' + slot.label + ' for ' + title}
+          <Pressable onPress={() => toggleSlot(slot.id)} hitSlop={6} accessibilityRole="button" accessibilityLabel={'I’ll take ' + slot.label + ' for ' + title}
             style={({ pressed }) => ({ minHeight: 36, paddingHorizontal: 12, borderRadius: radius.pill, justifyContent: 'center', backgroundColor: colors.primary, opacity: pressed ? 0.85 : 1 })}>
             <Text style={{ fontFamily: fonts.bodyBold, fontSize: 13, color: colors.onPrimary }}>I’ll take it</Text>
           </Pressable>
