@@ -19,6 +19,7 @@ import {
 import { rsvpFromRow, rsvpToRow, slotFromRow, slotToRow } from '../src/services/cloud/mappers.ts';
 import { applyVote, buildSamplePoll, canManagePoll, isTie, isVotingOpen, leadingOptions, needsConfirm, nextVote, pollProblem, pollsNeedingMyVote, rankOptions, suggestedOption, tallyOption, waitingOn, yesVoters } from '../src/features/plan/pollLogic.ts';
 
+import { birthdayLabel, birthdaysSoon, nextSevenDays, stripMembers } from '../src/features/home/homeStrip.ts';
 import { availabilityGrid, everyoneFree, statusFor, touchesDay, visibleMemberIds, weekDays } from '../src/features/plan/availability.ts';
 
 import {
@@ -680,6 +681,34 @@ test('needs answer: slot nudge only for Going or unanswered, one claimable slot'
   assert.equal(slotNudge(slots, 'e', 'me', 'no'), undefined);
   assert.equal(slotNudge([...slots, { id: '3', eventId: 'e', label: 'Ice', position: 2, claimedById: 'me' }], 'e', 'me', 'going'), undefined); // already on one
   assert.equal(slotNudge(slots, 'e', undefined, undefined), undefined);
+});
+
+test('home strip: birthdays first, capped at 6 with +N, labels; ribbon = next 7 days by local date', () => {
+  const now = new Date(2026, 11, 14, 9);
+  const at = (d: number, h = 12) => new Date(2026, 11, d, h).toISOString();
+  const items = [
+    { id: 'b1', kind: 'birthday', start: at(23), assignedMemberIds: ['leo'] },
+    { id: 'b2', kind: 'birthday', start: at(15), assignedMemberIds: ['ava'] },
+    { id: 'b3', kind: 'birthday', start: at(31), assignedMemberIds: ['joe'] }, // 17 days: too far
+    { id: 'e1', kind: 'event', start: at(14, 23), assignedMemberIds: [] }, // late tonight: still today
+    { id: 'e2', kind: 'event', start: at(20, 8), assignedMemberIds: [] },
+    { id: 'e3', kind: 'event', start: at(21, 8), assignedMemberIds: [] }, // day 8: outside the ribbon
+  ];
+  const soon = birthdaysSoon(items, now);
+  assert.deepEqual(soon, { ava: 1, leo: 9 });
+  const fam = ['me', 'dan', 'joe', 'rosa', 'ava', 'leo', 'mia', 'sam'].map((id) => ({ id }));
+  const { shown, extra } = stripMembers(fam, soon, 'me');
+  assert.deepEqual(shown.map((m) => m.id), ['ava', 'leo', 'me', 'dan', 'joe']);
+  assert.equal(extra, 3);
+  assert.deepEqual(stripMembers(fam.slice(0, 6), soon, 'me'), { shown: ['ava', 'leo', 'me', 'dan', 'joe', 'rosa'].map((id) => ({ id })), extra: 0 });
+  assert.equal(birthdayLabel(0), 'Today'); assert.equal(birthdayLabel(1), 'Tomorrow'); assert.equal(birthdayLabel(9), 'in 9d');
+  const days = nextSevenDays(items, now);
+  assert.equal(days.length, 7);
+  assert.equal(days[0].date.getDate(), 14); assert.equal(days[6].date.getDate(), 20);
+  assert.deepEqual(days[0].items.map((i) => i.id), ['e1']);
+  assert.deepEqual(days[1].items.map((i) => i.id), ['b2']);
+  assert.deepEqual(days[6].items.map((i) => i.id), ['e2']);
+  assert.ok(!days.some((d) => d.items.some((i) => i.id === 'e3')));
 });
 
 await Promise.all(pending);

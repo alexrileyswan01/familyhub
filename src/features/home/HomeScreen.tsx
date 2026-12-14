@@ -12,7 +12,10 @@ import { useAppStore, useCurrentUser, useFamilyMembers } from '@/store/appStore'
 import { colors, fonts, radius, scheme, shadow, spacing } from '@/theme';
 import type { EventKind } from '@/types/models';
 import { HeroArt, hero } from './HomeHero';
+import { FamilyStrip } from './FamilyStrip';
+import { birthdaysSoon } from './homeStrip';
 import { NEEDS_ANSWER_CAP, NeedsAnswerCard } from './NeedsAnswerCard';
+import { WeekRibbon } from './WeekRibbon';
 
 type Kind = EventKind | 'todo';
 /** One line on Home: a calendar event, an automatic birthday, or an open to-do (reminder). */
@@ -28,7 +31,7 @@ const dayLabel = (iso: string) => {
 
 /**
  * Home, kept calm: a greeting and your avatar (it opens Family), the one thing up next with one
- * action, three rows for this week with a link to Plan, and at most one nudge (a gift exchange
+ * action, "Your family" faces (birthdays first), a 7-day ribbon and three rows for this week with a link to Plan, and at most one nudge (a gift exchange
  * waiting for its draw). Everything else lives in Plan, Gifts and Family.
  */
 export default function HomeScreen() {
@@ -67,6 +70,7 @@ export default function HomeScreen() {
   const needingShown = needing.slice(0, NEEDS_ANSWER_CAP);
   // Remember what was shown after the render commits, so answering keeps that row as a summary.
   useEffect(() => { needingShown.forEach((e) => shownIds.current.add(e.id)); });
+  const soon = useMemo(() => birthdaysSoon(items), [items]);
   const exchange = groups.find((g) => g.exchange && !g.exchange.drawnAt);
   const people = next ? members.filter((m) => next.assignedMemberIds.includes(m.id)) : [];
   const dateOf = (e: HomeItem) => encodeURIComponent(e.start);
@@ -161,13 +165,17 @@ export default function HomeScreen() {
           onOpen={(e) => router.push(`/(tabs)/plan?view=calendar&date=${encodeURIComponent(e.start)}` as never)}
           onSeeAll={() => router.push('/(tabs)/plan?view=calendar' as never)} />
 
-        {/* ---------- This week: three rows, the rest is in Plan ---------- */}
+        {/* ---------- Your family: faces at a glance, birthdays first ---------- */}
+        <FamilyStrip members={members} soon={soon} meId={me?.id} onOpen={() => router.push('/family')} />
+
+        {/* ---------- This week: the next 7 days, three rows, the rest is in Plan ---------- */}
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 22, marginBottom: 8 }}>
           <Text textBreakStrategy="simple" accessibilityRole="header" style={{ fontFamily: fonts.displayMedium, fontSize: 20, color: colors.text }}>This week</Text>
           <Pressable onPress={() => router.push('/(tabs)/plan' as never)} hitSlop={10} accessibilityRole="button" accessibilityLabel="See the whole plan" style={{ minHeight: 40, justifyContent: 'center' }}>
             <Text textBreakStrategy="simple" style={{ fontFamily: fonts.bodyBold, fontSize: 14, color: colors.primaryDark }}>See plan</Text>
           </Pressable>
         </View>
+        <WeekRibbon items={items} onDay={(d) => router.push(('/(tabs)/plan?view=calendar&date=' + encodeURIComponent(d.toISOString())) as never)} />
         <Glass rounded={24} style={{ paddingHorizontal: 16, paddingVertical: 4 }}>
           {thisWeek.map((e, i) => (
             <Pressable key={e.id} onPress={() => { haptics.tap(); view(e); }} accessibilityRole="button"
