@@ -3,7 +3,6 @@ import React, { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { AvatarStack, Button, Card, Chip, ChipRow, EmptyState, Field, IconBadge, PersonPicker, Screen, SectionHeader, Sheet } from '@/components/ui';
 import { relativeDay } from '@/features/calendar-reminders/agenda';
-import { haptics } from '@/services/haptics';
 import { useAppStore, useCurrentUser, useFamilyMembers } from '@/store/appStore';
 import { colors, spacing, type, tabular } from '@/theme';
 import type { GiftIdea, Occasion } from '@/types/models';
@@ -96,7 +95,6 @@ function NewGroupSheet({ onClose, onCreated, startAsSwap }: { onClose: () => voi
       memberIds, recipientIds: isSwap ? [] : recipientIds, budgetCap: cap,
       exchange: isSwap ? { participantIds: memberIds, exclusionPairs: [], budgetCap: cap } : undefined,
     });
-    haptics.success();
     onClose();
     onCreated(g.id, isSwap);
   };

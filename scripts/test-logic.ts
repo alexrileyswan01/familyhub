@@ -19,6 +19,7 @@ import {
 import { rsvpFromRow, rsvpToRow, slotFromRow, slotToRow } from '../src/services/cloud/mappers.ts';
 import { applyVote, buildSamplePoll, canManagePoll, isTie, isVotingOpen, leadingOptions, needsConfirm, nextVote, pollProblem, pollsNeedingMyVote, rankOptions, suggestedOption, tallyOption, waitingOn, yesVoters } from '../src/features/plan/pollLogic.ts';
 
+import { birthdayLabel, birthdaysSoon, nextSevenDays, stripMembers } from '../src/features/home/homeStrip.ts';
 import { boxesFit, formatWait, isRateLimit, otpLength, shouldAutoSubmit } from '../src/features/auth/otp.ts';
 import { availabilityGrid, everyoneFree, statusFor, touchesDay, visibleMemberIds, weekDays } from '../src/features/plan/availability.ts';
 
@@ -701,6 +702,45 @@ test('sign-in code: configurable length (default 6), boxes up to 8, auto-submit 
   assert.equal(isRateLimit('captcha verification process failed'), false);
   assert.equal(isRateLimit(undefined), false);
   assert.equal(formatWait(60), '1:00'); assert.equal(formatWait(42), '0:42'); assert.equal(formatWait(5), '0:05');
+});
+
+test('home strip: birthdays first, capped at 6 with +N, labels; ribbon = next 7 days by local date', () => {
+  const now = new Date(2026, 11, 14, 9);
+  const at = (d: number, h = 12) => new Date(2026, 11, d, h).toISOString();
+  const items = [
+    { id: 'b1', kind: 'birthday', start: at(23), assignedMemberIds: ['leo'] },
+    { id: 'b2', kind: 'birthday', start: at(15), assignedMemberIds: ['ava'] },
+    { id: 'b3', kind: 'birthday', start: at(31), assignedMemberIds: ['joe'] }, // 17 days: too far
+    { id: 'e1', kind: 'event', start: at(14, 23), assignedMemberIds: [] }, // late tonight: still today
+    { id: 'e2', kind: 'event', start: at(20, 8), assignedMemberIds: [] },
+    { id: 'e3', kind: 'event', start: at(21, 8), assignedMemberIds: [] }, // day 8: outside the ribbon
+  ];
+  const soon = birthdaysSoon(items, now);
+  assert.deepEqual(soon, { ava: 1, leo: 9 });
+  const fam = ['me', 'dan', 'joe', 'rosa', 'ava', 'leo', 'mia', 'sam'].map((id) => ({ id }));
+  const { shown, extra } = stripMembers(fam, soon, 'me');
+  assert.deepEqual(shown.map((m) => m.id), ['ava', 'leo', 'me', 'dan', 'joe']);
+  assert.equal(extra, 3);
+  assert.deepEqual(stripMembers(fam.slice(0, 6), soon, 'me'), { shown: ['ava', 'leo', 'me', 'dan', 'joe', 'rosa'].map((id) => ({ id })), extra: 0 });
+  assert.equal(birthdayLabel(0), 'Today'); assert.equal(birthdayLabel(1), 'Tomorrow'); assert.equal(birthdayLabel(9), 'in 9d');
+  const days = nextSevenDays(items, now);
+  assert.equal(days.length, 7);
+  assert.equal(days[0].date.getDate(), 14); assert.equal(days[6].date.getDate(), 20);
+  assert.deepEqual(days[0].items.map((i) => i.id), ['e1']);
+  assert.deepEqual(days[1].items.map((i) => i.id), ['b2']);
+  assert.deepEqual(days[6].items.map((i) => i.id), ['e2']);
+  assert.ok(!days.some((d) => d.items.some((i) => i.id === 'e3')));
+  // members with no birthday sort after You; exactly 6 people (one birthday) all show with no +N
+  assert.deepEqual(stripMembers(['me', 'x', 'y'].map((id) => ({ id })), {}, 'y').shown.map((m) => m.id), ['y', 'me', 'x']);
+  const six = stripMembers(['a', 'b', 'c', 'd', 'e', 'f'].map((id) => ({ id })), { f: 3 }, 'a');
+  assert.equal(six.extra, 0); assert.equal(six.shown[0].id, 'f');
+  // like the rows: at most two generic holidays, and an overdue to-do counts on today
+  const hol = (id: string, d: number) => ({ id, kind: 'holiday', start: at(d), assignedMemberIds: [] as string[] });
+  const capped = nextSevenDays([hol('h1', 15), hol('h2', 16), hol('h3', 17), { id: 'late', kind: 'todo', start: at(12), assignedMemberIds: [] }], now);
+  assert.equal(capped.flatMap((d) => d.items).filter((i) => i.kind === 'holiday').length, 2);
+  assert.deepEqual(capped[0].items.map((i) => i.id), ['late']);
+  // a week across the DST change still lands each day once
+  assert.equal(new Set(nextSevenDays([], new Date(2026, 2, 6, 9)).map((d) => d.date.getDate())).size, 7);
 });
 
 await Promise.all(pending);

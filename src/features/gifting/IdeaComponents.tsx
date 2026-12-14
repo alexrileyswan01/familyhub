@@ -4,7 +4,6 @@ import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Avatar, Button, Card, Chip, ChipRow, Field, Sheet } from '@/components/ui';
 import { toast, undoToast } from '@/components/Toast';
-import { haptics } from '@/services/haptics';
 import { parseProductUrl, retailerLabel, safeWebUrl } from '@/services/retailers';
 import { useAppStore, useCurrentUser, useFamilyMembers } from '@/store/appStore';
 import { colors, radius, spacing, type } from '@/theme';
@@ -63,7 +62,7 @@ export function IdeaCard({ idea, index, onEdit }: { idea: GiftIdea; index: numbe
           ) : (
             <>
               <Button small label={mine ? 'Unclaim' : 'I’ll get this'} variant={mine ? 'secondary' : 'primary'} icon={mine ? 'close' : 'hand-left-outline'}
-                onPress={() => { haptics.success(); toggleClaim(idea.id); }} style={{ flex: 1 }} />
+                onPress={() => { toggleClaim(idea.id); }} style={{ flex: 1 }} />
               {mine && (
                 <Button small label={idea.purchased ? 'Bought ✓' : 'Mark bought'} variant="secondary"
                   onPress={() => updateIdea(idea.id, { purchased: !idea.purchased })} style={{ flex: 1 }} />
@@ -103,7 +102,6 @@ export function IdeaEditor({ initial, groupId, defaultForId, onClose }: {
       groupId: initial?.groupId ?? groupId, purchased: initial?.purchased ?? false, claimedById: initial?.claimedById,
     };
     if (initial) updateIdea(initial.id, data); else addIdea(data);
-    haptics.success();
     onClose();
   };
 
