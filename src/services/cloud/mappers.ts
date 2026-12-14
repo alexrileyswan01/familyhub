@@ -67,6 +67,7 @@ export const rsvpToRow = (x: EventRsvp, familyId: string): Row => ({
 });
 export const slotFromRow = (r: Row): EventSlot => ({
   id: r.id, eventId: r.event_id, label: r.label, position: r.position ?? 0, claimedById: opt(r.claimed_by), createdBy: opt(r.created_by),
+  ...(r.claimed_by_guest ? { claimedByGuest: true } : {}),
 });
 /** New or edited slots. claimed_by is never sent: claims go through claim_event_slot(). */
 export const slotToRow = (s: Partial<EventSlot>, familyId?: string): Row => {

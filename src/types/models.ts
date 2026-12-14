@@ -75,6 +75,8 @@ export interface EventSlot {
   label: string;
   position: number;
   claimedById?: ID;
+  /** Taken by a guest through a guest link (migration 0022), not by a member. */
+  claimedByGuest?: boolean;
   createdBy?: ID;
 }
 

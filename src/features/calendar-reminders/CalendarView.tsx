@@ -15,6 +15,7 @@ import type { EventKind, FamilyEvent } from '@/types/models';
 import { AgendaItem, buildAgenda, kindStyle, relativeDay } from './agenda';
 import { WhenPicker } from './WhenPicker';
 import { EventBooking } from './EventBooking';
+import { GuestLinkCard } from './GuestLinkCard';
 import { bookingLine, isBookableKind, summarizeRsvps, summarizeSlots } from './booking';
 
 const sameDay = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
@@ -261,6 +262,7 @@ export function EventEditor({ initial, onClose }: { initial: Partial<FamilyEvent
   const [syncDevice, setSyncDevice] = useState(Boolean(initial.deviceCalendarEventId));
   const [busy, setBusy] = useState(false);
   const bookingReady = useAppStore((s) => s.bookingReady);
+  const isCloudFamily = useAppStore((s) => s.mode === 'cloud' && Boolean(s.family));
   const [draftSlots, setDraftSlots] = useState<string[]>([]);
   const showBooking = bookingReady && isBookableKind(kind);
 
@@ -307,6 +309,8 @@ export function EventEditor({ initial, onClose }: { initial: Partial<FamilyEvent
       </View>
       {/* Outside the read-only wrapper: anyone can RSVP and claim a slot, even on an event they can't edit. */}
       {showBooking && <EventBooking eventId={initial.id} canHost={!readOnly} draft={draftSlots} onDraftChange={setDraftSlots} />}
+      {/* Host only, signed-in families only; hidden until the database has guest links (migration 0022). */}
+      {showBooking && initial.id && !readOnly && isCloudFamily && <GuestLinkCard eventId={initial.id} title={title} />}
       {!readOnly && <Button label="Save event" onPress={save} loading={busy} />}
       {initial.id && !readOnly && <Button label="Delete event" variant="danger" style={{ marginTop: spacing.sm }}
         onPress={() => {
