@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { Button, Card, Screen, Segmented } from '@/components/ui';
-import { haptics } from '@/services/haptics';
 import { useAppStore, useCurrentUser, useFamilyMembers } from '@/store/appStore';
 import { colors, fonts, radius, spacing, touch, type, tabular } from '@/theme';
 import { PlayerPicker, Scoreboard, TurnBanner } from './PlayerPicker';
@@ -50,10 +49,8 @@ export default function TriviaGame() {
     setPicked(i);
     if (mode === 'trivia') {
       const correct = questions[round].answer === i;
-      correct ? haptics.success() : haptics.warn();
       if (correct && current) setScores((s) => ({ ...s, [current.id]: (s[current.id] ?? 0) + 1 }));
     } else {
-      haptics.select();
       if (current) setScores((s) => ({ ...s, [current.id]: (s[current.id] ?? 0) + 1 })); // everyone scores for playing!
     }
   };

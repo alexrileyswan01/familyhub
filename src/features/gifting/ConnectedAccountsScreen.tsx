@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { Button, Card, Screen, SectionHeader } from '@/components/ui';
 import { toast, undoToast } from '@/components/Toast';
-import { haptics } from '@/services/haptics';
 import { RetailerAdapter, retailerList } from '@/services/retailers';
 import { useAppStore, useCurrentUser } from '@/store/appStore';
 import { colors, radius, spacing, type } from '@/theme';
@@ -19,7 +18,6 @@ export default function ConnectedAccountsScreen() {
     setBusy(r.id);
     try {
       upsertAccount(await r.connect(me.id));
-      haptics.success();
       toast(`${r.name} connected (sandbox)`, 'success');
     } catch {
       toast(`Couldn’t connect ${r.name}. Try again in a moment.`, 'warn');
@@ -34,7 +32,6 @@ export default function ConnectedAccountsScreen() {
       const items = await r.importWishlist(acc);
       items.forEach((it) => addIdea({ ...it, forMemberId: me.id, retailer: r.id, purchased: false }));
       upsertAccount({ ...acc, lastImportAt: new Date().toISOString() });
-      haptics.success();
       toast(`Added ${items.length} items to your wishlist`, 'success');
     } catch {
       toast('Import didn’t work this time. Your wishlist is unchanged.', 'warn');

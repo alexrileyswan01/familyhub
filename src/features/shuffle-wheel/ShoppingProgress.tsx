@@ -5,7 +5,6 @@ import { Pressable, Share, Text, View } from 'react-native';
 import { Card } from '@/components/ui';
 import { toast } from '@/components/Toast';
 import { exchangeProgress, ShoppingStatus } from '@/services/cloud';
-import { haptics } from '@/services/haptics';
 import { colors, fonts, radius, spacing, tabular, type } from '@/theme';
 
 /**
@@ -28,7 +27,6 @@ export function ShoppingProgress({ groupId, groupName, date, refreshKey, liveKey
   const when = date ? new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : undefined;
 
   const nudge = async (p: ShoppingStatus) => {
-    haptics.tap();
     const first = p.name.split(' ')[0];
     const link = !p.hasApp && p.url ? `\n\nYour match and their wishlist: ${p.url}` : '';
     try {

@@ -4,7 +4,6 @@ import React, { useState } from 'react';
 import { Alert, Pressable, Text, View } from 'react-native';
 import { Avatar, AvatarStack, Button, Chip, ChipRow, Field, Glass, Screen, Sheet } from '@/components/ui';
 import { toast } from '@/components/Toast';
-import { haptics } from '@/services/haptics';
 import { pickProfilePhoto } from '@/services/photoService';
 import { useAppStore, useCurrentUser, useFamilyMembers } from '@/store/appStore';
 import { colors, spacing, type } from '@/theme';
@@ -52,7 +51,6 @@ export default function FamilyScreen() {
       updateMember(editing.id, { ...fields, interests });
     }
     else addMember({ name: editing.name.trim(), email: editing.email?.trim() || undefined, avatarEmoji: editing.avatarEmoji ?? '🙂', role: editing.role ?? 'member', birthday: editing.birthday, relationship: editing.relationship, interests });
-    haptics.success();
     setEditing(null);
   };
 
