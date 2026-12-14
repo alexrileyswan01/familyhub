@@ -16,6 +16,7 @@ export function useCloudSync() {
   const hydrated = useAppStore((s) => s.hydrated);
   const mode = useAppStore((s) => s.mode);
   const familyId = useAppStore((s) => s.family?.id);
+  const bookingReady = useAppStore((s) => s.bookingReady);
 
   useEffect(() => {
     if (!hydrated || mode !== 'cloud') return;
@@ -37,8 +38,8 @@ export function useCloudSync() {
 
   useEffect(() => {
     if (!hydrated || mode !== 'cloud' || !familyId) return;
-    return subscribeToFamily(familyId, () => useAppStore.getState().refreshFromCloud());
-  }, [hydrated, mode, familyId]);
+    return subscribeToFamily(familyId, () => useAppStore.getState().refreshFromCloud(), { booking: bookingReady });
+  }, [hydrated, mode, familyId, bookingReady]);
 
   const groups = useAppStore((s) => s.groups);
   const assignments = useAppStore((s) => s.assignments);

@@ -10,6 +10,7 @@ import type { GiftIdea, Occasion } from '@/types/models';
 import { OccasionPicker } from '@/features/shuffle-wheel/OccasionPicker';
 import { cleanOccasionLabel, exchangeLabel } from '@/features/shuffle-wheel/occasion';
 import { IdeaCard, IdeaEditor } from './IdeaComponents';
+import { AnimatedGift } from '@/features/shuffle-wheel/AnimatedGift';
 
 const OCCASIONS: { id: Occasion; label: string; emoji: string }[] = [
   { id: 'birthday', label: 'Birthday', emoji: '🎂' }, { id: 'holiday', label: 'Holiday', emoji: '🎄' },
@@ -40,14 +41,16 @@ export default function GiftingScreen() {
     <Screen title="Gifts" subtitle="Groups, wishlists and gift exchanges">
       <SectionHeader title="Gift groups" action="+ New" onAction={() => setCreating(true)} />
       {groups.length === 0 ? (
-        <EmptyState emoji="🎁" title="No gift groups yet" body="Make one for Mom’s birthday or a gift exchange for any occasion, and plan it together." actionLabel="Create a group" onAction={() => setCreating(true)} />
+        <EmptyState emoji="🎁" art={<AnimatedGift size={104} />} title="No gift groups yet" body="Make one for Mom’s birthday or a gift exchange for any occasion, and plan it together." actionLabel="Create a group" onAction={() => setCreating(true)} />
       ) : groups.map((g, i) => {
         const count = ideas.filter((x) => x.groupId === g.id).length;
         return (
           // a gift swap opens straight on the swap screen; other groups open their idea board
           <Card key={g.id} index={i} onPress={() => router.push(g.exchange ? `/shuffle/${g.id}` : `/gifting/${g.id}`)}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-              <IconBadge emoji={g.emoji} color={g.exchange ? colors.primary : colors.plum} size={48} />
+              {g.exchange && (!g.emoji || g.emoji === '🎁')
+                ? <View style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}><AnimatedGift size={46} /></View>
+                : <IconBadge emoji={g.emoji} color={g.exchange ? colors.primary : colors.plum} size={48} />}
               <View style={{ flex: 1 }}>
                 <Text style={type.label} numberOfLines={1}>{g.name}</Text>
                 <Text style={[type.small, tabular]} numberOfLines={1}>{[g.date && relativeDay(g.date), g.exchange ? (g.exchange.drawnAt ? 'Names drawn' : 'Ready to draw names') : `${count} idea${count === 1 ? '' : 's'}`, g.budgetCap && `$${g.budgetCap} limit`].filter(Boolean).join(' · ')}</Text>
