@@ -70,7 +70,7 @@ export type CastMember = {
   /** Index into colors.snap.outfits. */
   outfit: number;
   skin: string; hair: Hair; hairColor: string; glasses?: boolean;
-  /** Arm angles in the huddle, degrees outward from hanging down (~112 = across the neighbour's shoulders). */
+  /** Arm angles in the huddle, degrees outward from hanging down (~100 = across the neighbour's shoulders). */
   hug: readonly [number, number];
   /** How far they lean in at the huddle (degrees, + leans right). */
   leanIn: number;
@@ -81,12 +81,12 @@ export type CastMember = {
 // Back row: grandpa, the couple, grandma, shoulder to shoulder. Front row: the two kids. Each has a
 // different silhouette (glasses, long hair, short hair, bun, curls, ponytail).
 export const CAST: readonly CastMember[] = [
-  { id: 'grandpa', x: 82, from: -60, ground: 212, s: 1.16, outfit: 0, skin: '#E3B48F', hair: 'side', hairColor: '#CFC8DD', glasses: true, hug: [14, 112], leanIn: 3, win: TIMING.grandpa },
-  { id: 'a', x: 124, from: 124, ground: 214, s: 1.22, outfit: 2, skin: '#F2CDB0', hair: 'long', hairColor: '#6B3F2A', hug: [112, 112], leanIn: 1.5 },
-  { id: 'b', x: 168, from: 168, ground: 214, s: 1.27, outfit: 3, skin: '#8D5A41', hair: 'short', hairColor: '#1F1A2E', hug: [112, 112], leanIn: -1.5 },
-  { id: 'grandma', x: 210, from: 360, ground: 212, s: 1.12, outfit: 5, skin: '#D9A27E', hair: 'bun', hairColor: '#D8D2E6', hug: [112, 14], leanIn: -3, win: TIMING.grandma },
-  { id: 'kid1', x: 104, from: -40, ground: 236, s: 0.86, outfit: 1, skin: '#B97F5E', hair: 'curly', hairColor: '#2B2028', hug: [148, 148], leanIn: 0, front: true, win: TIMING.kid1 },
-  { id: 'kid2', x: 192, from: 340, ground: 236, s: 0.82, outfit: 4, skin: '#F2CDB0', hair: 'pony', hairColor: '#A0612F', hug: [148, 148], leanIn: 0, front: true, win: TIMING.kid2 },
+  { id: 'grandpa', x: 80, from: -60, ground: 212, s: 1.24, outfit: 0, skin: '#E3B48F', hair: 'side', hairColor: '#CFC8DD', glasses: true, hug: [14, 100], leanIn: 3, win: TIMING.grandpa },
+  { id: 'a', x: 124, from: 124, ground: 214, s: 1.3, outfit: 2, skin: '#F2CDB0', hair: 'long', hairColor: '#6B3F2A', hug: [100, 100], leanIn: 1.5 },
+  { id: 'b', x: 168, from: 168, ground: 214, s: 1.35, outfit: 3, skin: '#8D5A41', hair: 'short', hairColor: '#1F1A2E', hug: [100, 100], leanIn: -1.5 },
+  { id: 'grandma', x: 212, from: 360, ground: 212, s: 1.2, outfit: 5, skin: '#D9A27E', hair: 'bun', hairColor: '#D8D2E6', hug: [100, 14], leanIn: -3, win: TIMING.grandma },
+  { id: 'kid1', x: 104, from: -40, ground: 238, s: 0.92, outfit: 1, skin: '#B97F5E', hair: 'curly', hairColor: '#2B2028', hug: [148, 148], leanIn: 0, front: true, win: TIMING.kid1 },
+  { id: 'kid2', x: 192, from: 340, ground: 238, s: 0.88, outfit: 4, skin: '#F2CDB0', hair: 'pony', hairColor: '#A0612F', hug: [148, 148], leanIn: 0, front: true, win: TIMING.kid2 },
 ];
 export const DOG = { x: 150, from: -50, ground: 232 } as const;
 
