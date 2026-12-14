@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { Button, Field } from '@/components/ui';
 import { toast } from '@/components/Toast';
 import { TurnstileCheck } from '@/components/TurnstileCheck';
@@ -83,6 +83,11 @@ export default function SignInScreen() {
   const switchTo = (useCode: boolean) => { setUseFamilyCode(useCode); setError(undefined); };
 
   const check = <TurnstileCheck key={captchaKey} onToken={setCaptchaToken} onError={setError} />;
+  // On short phones the gaps between the form's rows shrink a little so everything fits without scrolling.
+  const { height } = useWindowDimensions();
+  const compact = height < 880;
+  const short = height < 780;
+  const gap = short ? spacing.xs : compact ? 6 : spacing.sm;
 
   return (
     <AuthLayout
@@ -99,10 +104,10 @@ export default function SignInScreen() {
           {error ? <Text textBreakStrategy="simple" style={{ color: colors.danger, marginBottom: spacing.md }}>{error}</Text> : null}
           <Button label="Join my family" icon="people-outline" onPress={joinWithCode} loading={busy}
             disabled={familyCode.length < 6 || !myName.trim() || !captchaToken} />
-          <Text textBreakStrategy="simple" style={[type.small, { marginTop: spacing.sm }]}>
+          <Text textBreakStrategy="simple" style={[type.small, { marginTop: gap }]}>
             You’ll stay signed in on this phone. Add your email later in Settings so you can sign in on a new phone too.
           </Text>
-          <Button small variant="ghost" label="Sign in with email instead" onPress={() => switchTo(false)} style={{ marginTop: spacing.sm }} />
+          <Button small variant="ghost" label="Sign in with email instead" onPress={() => switchTo(false)} style={{ marginTop: gap }} />
         </>
       ) : !sentTo ? (
         <>
@@ -112,7 +117,7 @@ export default function SignInScreen() {
           {check}
           {error ? <Text textBreakStrategy="simple" style={{ color: colors.danger, marginBottom: spacing.md }}>{error}</Text> : null}
           <Button label="Email me a code" icon="mail-outline" onPress={sendCode} loading={busy} disabled={!captchaToken} />
-          <Button variant="ghost" label="I have a family code" onPress={() => switchTo(true)} style={{ marginTop: spacing.sm }} />
+          <Button variant="ghost" label="I have a family code" onPress={() => switchTo(true)} style={{ marginTop: gap }} />
         </>
       ) : (
         <>
@@ -133,7 +138,7 @@ export default function SignInScreen() {
       {/* Quiet way in for people who just want to look around: one line, not a second form. */}
       {!sentTo && (
         <Pressable onPress={loadSample} accessibilityRole="button" accessibilityHint="Opens the Rivera family demo. It stays on this phone only."
-          hitSlop={6} style={({ pressed }) => ({ minHeight: 48, marginTop: spacing.md, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
+          hitSlop={6} style={({ pressed }) => ({ minHeight: 48, marginTop: short ? 0 : compact ? spacing.xs : spacing.sm, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
           <Text textBreakStrategy="simple" style={[type.small, { fontSize: 14 }]}>
             Just looking? <Text style={{ fontFamily: fonts.bodyBold, color: colors.primaryDark }}>Try the sample family →</Text>
           </Text>
