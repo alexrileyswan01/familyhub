@@ -17,6 +17,8 @@ import {
   summarizeSlots,
 } from '../src/features/calendar-reminders/booking.ts';
 import { rsvpFromRow, rsvpToRow, slotFromRow, slotToRow } from '../src/services/cloud/mappers.ts';
+import { availabilityGrid, everyoneFree, statusFor, touchesDay, visibleMemberIds, weekDays } from '../src/features/plan/availability.ts';
+
 import {
   applyQuietHours, DEFAULT_EVENT_ALERT_PREFS, diffEventAlerts, EVENT_ALERT_KIND, leadSkippedByQuietHours, leadTime, planEventAlerts, staleLeads,
 } from '../src/services/eventAlerts.ts';
@@ -462,6 +464,41 @@ test('cloud: rsvp and slot rows round trip, claims are never written directly', 
   assert.equal('claimed_by' in s, false);
   assert.deepEqual(slotFromRow({ ...s, claimed_by: null, created_by: 'h' }), { id: 's', eventId: 'e', label: 'Dessert', position: 2, claimedById: undefined, createdBy: 'h' });
   assert.deepEqual(Object.keys(slotToRow({ label: 'Pie' })).sort(), ['label', 'updated_at']); // a rename sends only the label
+});
+
+// ---- Plan: Who's free? ----
+test('who’s free: going/assigned busy, maybe, can’t go is free, all-day covers the day, no gift deadlines', () => {
+  const days = weekDays(new Date(2026, 11, 14, 15));
+  assert.equal(days.length, 7);
+  assert.equal(days[0].getTime(), new Date(2026, 11, 14).getTime());
+  const ev = (id: string, d: number, extra = {}) => ({ id, familyId: 'f', title: 'secret ' + id, kind: 'event' as const, start: new Date(2026, 11, d, 18).toISOString(), allDay: false, assignedMemberIds: [] as string[], createdBy: 'x', ...extra });
+  const events = [
+    ev('dinner', 14, { assignedMemberIds: ['a', 'b'] }), ev('game', 15), ev('trip', 16, { allDay: true, start: new Date(2026, 11, 16).toISOString(), end: new Date(2026, 11, 18).toISOString(), assignedMemberIds: ['c'] }),
+    ev('swap', 18, { kind: 'gift-deadline' as const, assignedMemberIds: ['a', 'b', 'c'] }),
+  ];
+  const rsvps = [{ eventId: 'dinner', memberId: 'b', status: 'no' as const }, { eventId: 'game', memberId: 'c', status: 'maybe' as const }, { eventId: 'game', memberId: 'a', status: 'going' as const }];
+  assert.equal(statusFor(events[0], 'a', rsvps), 'busy');
+  assert.equal(statusFor(events[0], 'b', rsvps), 'free'); // said Can't go
+  const g = availabilityGrid(events, rsvps, ['a', 'b', 'c'], days);
+  assert.deepEqual(g.a.slice(0, 5), ['busy', 'busy', 'free', 'free', 'free']);
+  assert.deepEqual(g.b.slice(0, 5), ['free', 'free', 'free', 'free', 'free']);
+  assert.deepEqual(g.c.slice(0, 5), ['free', 'maybe', 'busy', 'busy', 'free']); // two-day trip, gift deadline ignored
+  assert.deepEqual(everyoneFree(g), [4, 5, 6]);
+  assert.deepEqual(everyoneFree({ a: g.a }), []); // one person: nothing to call out
+  assert.equal(JSON.stringify(g).includes('secret'), false); // titles never reach the grid
+  assert.equal(touchesDay(events[0], days[1]), false);
+  // all-day end at local midnight is exclusive; any other end time includes its day
+  const allDay = (end: Date) => ({ start: new Date(2026, 11, 16).toISOString(), end: end.toISOString(), allDay: true });
+  assert.equal(touchesDay(allDay(new Date(2026, 11, 17)), days[3]), false);
+  assert.equal(touchesDay(allDay(new Date(2026, 11, 17, 12)), days[3]), true);
+  assert.equal(touchesDay(allDay(new Date(2026, 11, 16)), days[2]), true); // end == start still covers the day
+  // before migration 0020 there are no RSVPs: assigned members only, nothing throws
+  assert.deepEqual(availabilityGrid(events, [], ['b'], days).b.slice(0, 2), ['busy', 'free']);
+});
+
+test('who’s free: kids and guests see only their own row', () => {
+  assert.deepEqual(visibleMemberIds(['a', 'kid', 'b'], 'kid', true), ['kid']);
+  assert.deepEqual(visibleMemberIds(['a', 'kid', 'b'], 'a', false), ['a', 'kid', 'b']);
 });
 
 // ---- event alerts (reminders before events) ----
