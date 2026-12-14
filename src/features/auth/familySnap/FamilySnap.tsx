@@ -8,11 +8,11 @@ import { colors, fonts } from '@/theme';
 import { camera, CAST, CastMember, DOG, dogPose, Hair, lerp, pose, SNAP } from './timing';
 
 /**
- * The "family snap": two people stand in the middle, the rest of the family runs in together from both sides with the
- * same run cycle (legs and arms swinging, the dog trotting), all arriving at the same moment. They settle side by side
- * in a group-photo line-up (grown-ups at the back, kids in front, the dog at their feet, arms relaxed at their sides)
- * and smile at the camera for a beat; then a shutter, one soft flash, and the moment settles into a polaroid with a
- * caption. It plays on its own, once.
+ * The "family snap": two people stand in the middle, the family runs in from both sides in two waves (legs and arms
+ * swinging, the dog trotting) and gathers close: grown-ups across the back, kids and cousins in front, the dog at
+ * their feet. A few raise one hand in a friendly wave with a bent elbow and a couple of gentle sways; everyone else
+ * keeps their arms relaxed. Everyone smiles at the camera for a beat; then a shutter, one soft flash, and the moment
+ * settles into a polaroid with a caption. It plays on its own, once.
  * - One shared progress value drives every layer through the pure functions in ./timing (one timing table).
  * - Reduce Motion shows the finished photo straight away. No haptics, no sound.
  * - Colors come from the theme (colors.snap and colors.sunset), so light and dark both work.
@@ -189,9 +189,18 @@ function PersonBody({ c, t, k }: { c: CastMember; t: SharedValue<number>; k: num
   );
 }
 
+const UPPER_LEN = 13;
+const FORE_LEN = 14;
+// upper-arm box (figure units): pivot at (0, 0), elbow at y = UPPER_LEN
+const UPPER = { y: -4, w: 10, h: UPPER_LEN + 9 };
+// forearm box: pivot (the elbow) at (0, 0)
+const FORE = { y: -4, w: 10, h: FORE_LEN + 10 };
+
 /**
- * Arms, drawn in a layer just above this person's body. They swing while running and hang relaxed at the sides
- * for the photo, so no hand ever crosses another figure.
+ * Arms, drawn in a layer just above this person's body, and behind the next person along the row, so a relaxed arm
+ * never shows across a neighbour. Each arm has an upper arm and a forearm joined at the elbow. They swing straight
+ * while running and hang relaxed at the sides for the photo, except a few people who raise their outer hand in a
+ * friendly wave: upper arm out to the side, forearm bent up, with a couple of gentle sways.
  * Positive angles swing an arm outward: clockwise for the left arm, anticlockwise for the right.
  */
 function PersonArms({ c, t, k }: { c: CastMember; t: SharedValue<number>; k: number }) {
@@ -199,30 +208,49 @@ function PersonArms({ c, t, k }: { c: CastMember; t: SharedValue<number>; k: num
   const shirt = colors.snap.outfits[c.outfit];
   const left = useAnimatedStyle(() => ({ transform: [{ rotate: pose(t.value, c).armL + 'deg' }] }));
   const right = useAnimatedStyle(() => ({ transform: [{ rotate: -pose(t.value, c).armR + 'deg' }] }));
-  const arm = (
-    <Svg width="100%" height="100%" viewBox={limbView}>
-      <Path d={'M 0 0 L 0 ' + ARM_LEN} stroke={shirt} strokeWidth={8} strokeLinecap="round" />
-      <Circle cx={0} cy={ARM_LEN} r={4.6} fill={c.skin} />
+  const foreL = useAnimatedStyle(() => ({ transform: [{ rotate: pose(t.value, c).foreL + 'deg' }] }));
+  const foreR = useAnimatedStyle(() => ({ transform: [{ rotate: -pose(t.value, c).foreR + 'deg' }] }));
+  const upperBox = (px: number) => ({ position: 'absolute' as const, left: (px - UPPER.w / 2 - BOX.x) * u, top: (SHOULDER_Y + UPPER.y - BOX.y) * u,
+    width: UPPER.w * u, height: UPPER.h * u, transformOrigin: origin(UPPER) });
+  // the forearm sits inside the upper-arm view, hinged at the elbow
+  const foreBox = { position: 'absolute' as const, left: 0, top: (UPPER_LEN - FORE.y + UPPER.y) * u, width: FORE.w * u, height: FORE.h * u,
+    transformOrigin: origin(FORE) };
+  const upper = (
+    <Svg width="100%" height="100%" viewBox={UPPER.w / -2 + ' ' + UPPER.y + ' ' + UPPER.w + ' ' + UPPER.h} style={{ position: 'absolute' }}>
+      <Path d={'M 0 0 L 0 ' + UPPER_LEN} stroke={shirt} strokeWidth={8} strokeLinecap="round" />
+    </Svg>
+  );
+  const fore = (
+    <Svg width="100%" height="100%" viewBox={FORE.w / -2 + ' ' + FORE.y + ' ' + FORE.w + ' ' + FORE.h}>
+      <Path d={'M 0 -1 L 0 ' + FORE_LEN} stroke={shirt} strokeWidth={7.5} strokeLinecap="round" />
+      <Circle cx={0} cy={FORE_LEN + 0.5} r={4.6} fill={c.skin} />
     </Svg>
   );
   return (
     <Animated.View pointerEvents="none" style={[frame, style]}>
-      <Animated.View style={[limbBox(-12, SHOULDER_Y, u), left]}>{arm}</Animated.View>
-      <Animated.View style={[limbBox(12, SHOULDER_Y, u), right]}>{arm}</Animated.View>
+      <Animated.View style={[upperBox(-12), left]}>
+        {upper}
+        <Animated.View style={[foreBox, foreL]}>{fore}</Animated.View>
+      </Animated.View>
+      <Animated.View style={[upperBox(12), right]}>
+        {upper}
+        <Animated.View style={[foreBox, foreR]}>{fore}</Animated.View>
+      </Animated.View>
     </Animated.View>
   );
 }
 
-/** Back row first, then the kids in front; each person's arms sit right on their own body. */
+/**
+ * Each row back to front; within a row, left to right, each person's body then their arms, so the next person's
+ * body covers the inner arm of the one before. The front row (kids and cousins) covers the grown-ups' lower bodies.
+ */
 export function Family({ t, k }: { t: SharedValue<number>; k: number }) {
-  const back = CAST.filter((c) => !c.front);
-  const front = CAST.filter((c) => c.front);
+  const back = CAST.filter((c) => !c.front).sort((p, q) => p.x - q.x);
+  const front = CAST.filter((c) => c.front).sort((p, q) => p.x - q.x);
   return (
     <>
-      {back.map((c) => <PersonBody key={c.id} c={c} t={t} k={k} />)}
-      {back.map((c) => <PersonArms key={c.id} c={c} t={t} k={k} />)}
-      {front.map((c) => <PersonBody key={c.id} c={c} t={t} k={k} />)}
-      {front.map((c) => <PersonArms key={c.id} c={c} t={t} k={k} />)}
+      {back.map((c) => <React.Fragment key={c.id}><PersonBody c={c} t={t} k={k} /><PersonArms c={c} t={t} k={k} /></React.Fragment>)}
+      {front.map((c) => <React.Fragment key={c.id}><PersonBody c={c} t={t} k={k} /><PersonArms c={c} t={t} k={k} /></React.Fragment>)}
     </>
   );
 }
