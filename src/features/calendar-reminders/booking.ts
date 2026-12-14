@@ -48,7 +48,7 @@ export const slotsFor = (slots: EventSlot[], eventId: string) =>
 export interface SlotSummary { total: number; open: number; mine: number }
 export function summarizeSlots(slots: EventSlot[], eventId: string, meId?: string): SlotSummary {
   const list = slots.filter((s) => s.eventId === eventId);
-  return { total: list.length, open: list.filter((s) => !s.claimedById).length, mine: list.filter((s) => meId && s.claimedById === meId).length };
+  return { total: list.length, open: list.filter((s) => !s.claimedById && !s.claimedByGuest).length, mine: list.filter((s) => meId && s.claimedById === meId).length };
 }
 
 export type SlotAction = 'claim' | 'release' | 'free' | 'none';
@@ -58,6 +58,7 @@ export type SlotAction = 'claim' | 'release' | 'free' | 'none';
  */
 export function slotAction(slot: EventSlot, meId: string | undefined, isHost: boolean): SlotAction {
   if (!meId) return 'none';
+  if (slot.claimedByGuest) return isHost ? 'free' : 'none'; // a guest took it through the guest link
   if (!slot.claimedById) return 'claim';
   if (slot.claimedById === meId) return 'release';
   return isHost ? 'free' : 'none';

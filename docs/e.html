@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src https://rknsuewufjcaqwmdjyzs.supabase.co; base-uri 'none'; form-action 'none'">
+<meta name="color-scheme" content="light dark">
+<title>You’re invited · Merrily</title>
+<style>
+  /* Guest RSVP page (migration 0022). Same pastel palette as the app; light and dark follow the phone. No web fonts. */
+  :root { --bg:#FBF8FF; --sky1:#FFE2D2; --sky2:#E3DBFF; --glass:rgba(255,255,255,.78); --edge:rgba(255,255,255,.9); --text:#2B2350; --muted:#6B6489;
+    --border:#E6DFF5; --accent:#3B2F7A; --onAccent:#fff; --coral:#C63F22; --chip:#F1ECFB; --shadow:rgba(110,80,170,.14); }
+  @media (prefers-color-scheme: dark) { :root { --bg:#14121F; --sky1:#3A2350; --sky2:#1E1838; --glass:rgba(36,32,54,.92); --edge:rgba(255,255,255,.14);
+    --text:#F3EFFF; --muted:#B8B0D6; --border:rgba(255,255,255,.14); --accent:#CDB4FF; --onAccent:#1E1838; --coral:#D9482A; --chip:#2E2846; --shadow:rgba(0,0,0,.35); } }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--text); background:var(--bg); line-height:1.5; }
+  .hero { background:linear-gradient(180deg, var(--sky1), var(--sky2)); padding:calc(env(safe-area-inset-top) + 26px) 22px 64px; text-align:center; }
+  .brand { font-weight:800; font-size:12px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); }
+  h1 { font-size:28px; line-height:1.15; margin:10px 0 4px; }
+  .when { color:var(--muted); margin:0; }
+  main { max-width:520px; margin:-40px auto 0; padding:0 16px calc(env(safe-area-inset-bottom) + 28px); }
+  .card { background:var(--glass); border:1px solid var(--edge); border-radius:24px; padding:18px; margin-bottom:12px; box-shadow:0 10px 30px var(--shadow);
+    -webkit-backdrop-filter:blur(18px); backdrop-filter:blur(18px); animation:fade .3s ease-out both; }
+  @keyframes fade { from { opacity:0 } to { opacity:1 } }
+  @media (prefers-reduced-motion: reduce) { .card { animation:none } }
+  h2 { font-size:17px; margin:0 0 10px; }
+  label { font-weight:700; font-size:14px; }
+  input { width:100%; min-height:48px; margin:6px 0 12px; border-radius:14px; border:1px solid var(--border); background:var(--bg); color:var(--text); padding:0 14px; font:inherit; font-size:16px; }
+  .row { display:flex; gap:8px; }
+  .rsvp { flex:1; min-height:52px; border-radius:16px; border:1.5px solid var(--border); background:var(--glass); color:var(--text); font:inherit; font-weight:700; cursor:pointer; }
+  .rsvp[aria-pressed="true"] { background:var(--accent); border-color:var(--accent); color:var(--onAccent); }
+  .slot { display:flex; align-items:center; gap:10px; min-height:52px; padding:6px 6px 6px 14px; border-radius:16px; background:var(--chip); margin-bottom:6px; }
+  .slot b { flex:1; }
+  .slot small { color:var(--muted); }
+  .take { min-height:40px; padding:0 14px; border-radius:999px; border:0; background:var(--coral); color:#fff; font:inherit; font-weight:700; cursor:pointer; }
+  .take.mine { background:transparent; color:var(--text); border:1px solid var(--border); }
+  .muted { color:var(--muted); font-size:14px; }
+  .link { background:none; border:0; color:var(--coral); font:inherit; font-weight:700; cursor:pointer; padding:8px 0; }
+  .hidden { display:none; }
+  .msg { min-height:20px; font-size:14px; color:var(--coral); margin:8px 0 0; }
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="brand">Merrily</div>
+  <h1 id="title">Loading…</h1>
+  <p class="when" id="when"></p>
+</header>
+<main>
+  <section class="card hidden" id="answer">
+    <h2>Are you coming?</h2>
+    <label for="name">Your name</label>
+    <input id="name" maxlength="40" autocomplete="given-name" placeholder="First name is fine">
+    <div class="row">
+      <button class="rsvp" data-s="going" aria-pressed="false">🙌 Going</button>
+      <button class="rsvp" data-s="maybe" aria-pressed="false">🤔 Maybe</button>
+      <button class="rsvp" data-s="no" aria-pressed="false">😢 Can’t go</button>
+    </div>
+    <p class="msg" id="msg" role="status"></p>
+    <p class="muted" id="counts"></p>
+  </section>
+  <section class="card hidden" id="slotsCard">
+    <h2>Sign-up slots</h2>
+    <div id="slots"></div>
+    <p class="muted" id="slotHint">Answer above first, then take a slot.</p>
+  </section>
+  <section class="card hidden" id="guestsCard">
+    <h2>Guests coming</h2>
+    <p id="guests" class="muted"></p>
+  </section>
+  <section class="card hidden" id="bad">
+    <h2>This link isn’t working</h2>
+    <p class="muted">It may have expired after the event, or the host turned it off or made a new one. Ask whoever sent it for a fresh link.</p>
+  </section>
+  <p class="muted" style="text-align:center"><button class="link hidden" id="removeMe">Remove my answer</button></p>
+  <p class="muted" style="text-align:center">Only this event is shared with you. Your name is deleted 30 days after the event. No account or email needed.</p>
+</main>
+<script>
+(function () {
+  if (window.top !== window.self) { document.body.textContent = ''; return; } // never inside someone else's frame
+  var SUPABASE_URL = 'https://rknsuewufjcaqwmdjyzs.supabase.co';
+  var KEY = 'sb_publishable_8YJT4SB4r6SHJIELpI_Lmg_xxFMcBoe'; // public key; what anyone can do is set by the database
+  var $ = function (id) { return document.getElementById(id); };
+  // The token rides after # so it never reaches a server log or a referrer. Keep it out of the address bar after reading it.
+  var token = (location.hash.match(/t=([A-Za-z0-9_-]{20,64})/) || [])[1] || '';
+  try { if (token) { sessionStorage.setItem('mg_t', token); history.replaceState(null, '', location.pathname); } else token = sessionStorage.getItem('mg_t') || ''; } catch (e) {}
+  if (!token) return bad();
+  // This browser's private edit key: lets this guest change or remove only their own answer.
+  // Stored per event (the page's non-secret "ref"), so a Reset link still finds your answer. Falls back to
+  // sessionStorage, then memory, when storage is blocked (private mode).
+  var store = (function () { var mem = {}; function ok(s) { try { s.setItem('mg_x', '1'); s.removeItem('mg_x'); return true; } catch (e) { return false; } }
+    var s = ok(window.localStorage) ? localStorage : ok(window.sessionStorage) ? sessionStorage : null;
+    return { get: function (k) { return s ? s.getItem(k) : mem[k]; }, set: function (k, v) { if (s) s.setItem(k, v); else mem[k] = v; }, durable: s === window.localStorage }; })();
+  var keyName = 'mg_k_' + token.slice(0, 12), editKey = store.get(keyName) || '';
+  if (!editKey) {
+    var b = new Uint8Array(18); crypto.getRandomValues(b);
+    editKey = btoa(String.fromCharCode.apply(null, b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    store.set(keyName, editKey);
+  }
+  var view = null, busy = false;
+  function rpc(name, body) {
+    return fetch(SUPABASE_URL + '/rest/v1/rpc/' + name, { method: 'POST', referrerPolicy: 'no-referrer',
+      headers: { 'apikey': KEY, 'Authorization': 'Bearer ' + KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j && j.message ? j.message : 'Something went wrong'); return j; }); });
+  }
+  function bad() { $('title').textContent = 'Merrily'; ['answer', 'slotsCard', 'guestsCard'].forEach(function (x) { $(x).classList.add('hidden'); }); $('bad').classList.remove('hidden'); }
+  function el(tag, text, cls) { var e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; } // text only, never HTML
+  function paint(v) {
+    if (!v) return bad();
+    if (v.ref) { // adopt this browser's earlier key for the same event (after a Reset), else remember this one
+      var saved = store.get('mg_r_' + v.ref);
+      if (saved && saved !== editKey) { editKey = saved; store.set(keyName, saved); return load(); }
+      if (!saved) store.set('mg_r_' + v.ref, editKey);
+    }
+    view = v;
+    $('title').textContent = v.title; document.title = v.title + ' · Merrily';
+    var s = new Date(v.starts_at);
+    $('when').textContent = v.all_day ? s.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })
+      : s.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' }) + ' · ' + s.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    $('answer').classList.remove('hidden');
+    if (v.me && !$('name').value) $('name').value = v.me.name;
+    [].forEach.call(document.querySelectorAll('.rsvp'), function (b) { b.setAttribute('aria-pressed', String(!!v.me && v.me.status === b.dataset.s)); });
+    $('counts').textContent = v.going + ' going' + (v.maybe ? ' · ' + v.maybe + ' maybe' : '');
+    $('removeMe').classList.toggle('hidden', !v.me);
+    if (!store.durable && !v.me) say('Your browser isn’t keeping data for this page, so you may not be able to change your answer later.');
+    var list = $('slots'); list.textContent = '';
+    (v.slots || []).forEach(function (sl) {
+      var row = el('div', null, 'slot'); row.appendChild(el('b', sl.label));
+      if (sl.mine) { var r = el('button', 'Release', 'take mine'); r.onclick = function () { claim(sl.id, false); }; row.appendChild(el('small', 'You’re bringing it ✓')); row.appendChild(r); }
+      else if (sl.taken) row.appendChild(el('small', 'Taken'));
+      else { var t = el('button', 'I’ll bring it', 'take'); t.disabled = !v.me; t.style.opacity = v.me ? 1 : .5; t.onclick = function () { claim(sl.id, true); }; row.appendChild(t); }
+      list.appendChild(row);
+    });
+    $('slotsCard').classList.toggle('hidden', !(v.slots || []).length);
+    $('slotHint').classList.toggle('hidden', !!v.me);
+    $('guestsCard').classList.toggle('hidden', !(v.guests && v.guests.length));
+    if (v.guests) $('guests').textContent = v.guests.join(', ');
+  }
+  function say(m) { $('msg').textContent = m || ''; }
+  // A network hiccup isn't a dead link: say so and offer to try again.
+  function load() { rpc('guest_event_view', { token: token, edit_key: editKey }).then(paint).catch(function (e) {
+    if (e && e.name === 'TypeError') { $('title').textContent = 'Merrily'; $('when').textContent = 'Can’t reach Merrily right now. Check your connection and reload.'; } else bad(); }); }
+  function claim(id, take) {
+    if (busy) return; busy = true; say('');
+    rpc('guest_event_claim', { token: token, edit_key: editKey, slot_id: id, take: take })
+      .then(function (ok) { if (!ok) say('Someone just took that one. Pick another?'); load(); })
+      .catch(function (e) { say(e.message); }).then(function () { busy = false; });
+  }
+  [].forEach.call(document.querySelectorAll('.rsvp'), function (b) {
+    b.onclick = function () {
+      var name = $('name').value.trim();
+      if (!name) { say('Add your name first.'); $('name').focus(); return; }
+      if (busy) return; busy = true; say('');
+      rpc('guest_event_rsvp', { token: token, edit_key: editKey, name: name, status: b.dataset.s }).then(paint)
+        .catch(function (e) { say(e.message); }).then(function () { busy = false; });
+    };
+  });
+  $('removeMe').onclick = function () {
+    if (!confirm('Remove your answer? Any slot you took opens up again.')) return;
+    rpc('guest_event_remove_me', { token: token, edit_key: editKey }).then(function () { $('name').value = ''; load(); }).catch(function (e) { say(e.message); });
+  };
+  load();
+})();
+</script>
+</body>
+</html>

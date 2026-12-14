@@ -466,6 +466,15 @@ test('cloud: rsvp and slot rows round trip, claims are never written directly', 
   assert.deepEqual(Object.keys(slotToRow({ label: 'Pie' })).sort(), ['label', 'updated_at']); // a rename sends only the label
 });
 
+test('guest links: a guest-held slot is taken; only the host can free it', () => {
+  const g = { id: 's', eventId: 'e', label: 'Rolls', position: 0, claimedByGuest: true };
+  assert.equal(slotAction(g, 'leo', false), 'none');
+  assert.equal(slotAction(g, 'maria', true), 'free');
+  assert.deepEqual(summarizeSlots([g, { id: 't', eventId: 'e', label: 'Pie', position: 1 }], 'e', 'leo'), { total: 2, open: 1, mine: 0 });
+  assert.equal(slotFromRow({ id: 's', event_id: 'e', label: 'Rolls', position: 0, claimed_by: null, claimed_by_guest: 'g1' }).claimedByGuest, true);
+  assert.equal('claimedByGuest' in slotFromRow({ id: 's', event_id: 'e', label: 'Rolls', position: 0 }), false); // before 0022: unchanged rows
+});
+
 // ---- Plan: Who's free? ----
 test('who’s free: going/assigned busy, maybe, can’t go is free, all-day covers the day, no gift deadlines', () => {
   const days = weekDays(new Date(2026, 11, 14, 15));

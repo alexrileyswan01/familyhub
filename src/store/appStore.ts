@@ -483,17 +483,18 @@ export const useAppStore = create<AppState>()(
           const slot = get().slots.find((x) => x.id === id);
           const meId = get().currentUserId;
           if (!slot || !meId) return;
-          const take = !slot.claimedById;
+          const take = !slot.claimedById && !slot.claimedByGuest;
           // Someone else's slot: only the host may free it.
-          if (!take && slot.claimedById !== meId && !mayChange(get().events.find((x) => x.id === slot.eventId))) return;
+          if (!take && (slot.claimedByGuest || slot.claimedById !== meId) && !mayChange(get().events.find((x) => x.id === slot.eventId))) return;
           const before = slot.claimedById;
-          set((s) => ({ slots: s.slots.map((x) => (x.id === id ? { ...x, claimedById: take ? meId : undefined } : x)) }));
+          const beforeGuest = slot.claimedByGuest;
+          set((s) => ({ slots: s.slots.map((x) => (x.id === id ? { ...x, claimedById: take ? meId : undefined, claimedByGuest: undefined } : x)) }));
           if (!isCloud()) return;
           await afterInsert(slot.eventId);
           const r = await cloud.claimEventSlot(id, take);
           if (r.ok && r.data) return;
           // Put it back the way it was, say why, and catch up with whoever got there first.
-          set((s) => ({ slots: s.slots.map((x) => (x.id === id ? { ...x, claimedById: before } : x)) }));
+          set((s) => ({ slots: s.slots.map((x) => (x.id === id ? { ...x, claimedById: before, claimedByGuest: beforeGuest } : x)) }));
           toast(r.ok ? (take ? 'Someone just claimed that one. Pick another?' : 'That slot already changed.') : `Couldn’t save that: ${r.error}`, 'warn');
           get().refreshFromCloud();
         },
