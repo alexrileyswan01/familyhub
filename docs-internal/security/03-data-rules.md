@@ -99,7 +99,7 @@ Applies if people in the EU/UK use the app.
 Merrily does **not sell or share** personal information and has no advertising. Obligations for a small app are light (thresholds are by revenue/volume), but the policy should still say: what is collected, why, who it is shared with (the processors above), how to delete (in-app), and a contact. Under-16 data is never sold, which is true by design.
 
 ### Other
-- Google Play: Data-safety form, account-deletion URL + in-app deletion (✅ in-app), privacy-policy URL (❌ missing).
+- Google Play: Data-safety form, account-deletion URL + in-app deletion (✅ in-app; ❌ public deletion URL missing, G-14), privacy-policy URL (❌ missing).
 - Apple (if iOS is shipped): privacy "nutrition label", account deletion in-app (✅), Sign in with Apple is not required because there is no third-party social login.
 
 ## 3.5 Data rules in one paragraph (for the privacy policy)

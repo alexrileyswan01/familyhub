@@ -9,7 +9,7 @@ Merrily has **no passwords**. Everyone proves who they are in one of two ways:
 | Way in | How it works | What kind of account | Status |
 |---|---|---|---|
 | **Email code** | Enter email → Turnstile check → Supabase emails a one-time code → enter it. A new email creates an account. | Normal account (`is_anonymous = false`) | ✅ works live |
-| **Family code ("guest")** | Enter name + family code (or open an invite link) → Turnstile check → Supabase creates an *anonymous* account on that phone → `join_family` links it to the family. They can add an email later (Settings → "Add email"). | Guest (`is_anonymous = true`) | ⚠️ **switched off live** (see G-03) |
+| **Family code ("guest")** | Enter name + family code (or open an invite link) → Turnstile check → Supabase creates an *anonymous* account on that phone → `join_family` links it to the family. They can add an email later (Settings → "Add email"). | Guest (`is_anonymous = true`) | ⚠️ **switched off live** (see G-03). Until G-03 is decided, hide the "I have a family code" option in the app, because it currently fails (documentation only; no UI change yet) |
 | **Match link** (gift exchange) | A private web link with a 144-bit random token. No account at all. It shows only that one person's match. | No account | ✅ |
 
 Not allowed: signing in with a social account (all providers are off), phone/SMS sign-in (off), passkeys (off), SAML (off).
@@ -75,7 +75,7 @@ Things worth knowing:
 
 ## 2.5 Rules
 
-1. A new account must prove it controls its email (**currently not enforced by the project settings: G-01**).
+1. A new account must prove it controls its email (**currently not enforced by the project settings: G-01**). Fix order: test "Confirm email = ON" on staging first; prefer disabling password sign-up if unused.
 2. Only people with a **confirmed email** can email invites (`send-invite` checks `email_confirmed_at` and refuses guests).
 3. Family codes and invite codes are secrets. An admin can replace the family code at any time ("Make a new code"); the old code stops working at once (the old 6-character codes were given a 14-day grace period when they were upgraded in migration 0015).
 4. Invite codes expire after 7 days and stop working once used.

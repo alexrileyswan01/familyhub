@@ -31,6 +31,9 @@ export function parseProductUrl(raw: string): ParsedProduct | null {
   try {
     // Only a leading http:// or https:// counts as "already a full link"; anything else gets https:// put in front,
     // so odd schemes ("javascript:", "http-x://") can't slip through.
+    // How the rejection works: "javascript:alert(1)" becomes "https://javascript:alert(1)". URL reads the part
+    // after the ":" as a port, and "alert(1)" is not a valid port number, so the constructor throws and we return null.
+    // "intent://..." style inputs fail the same way (the "..." after the host is not a port).
     url = new URL(/^https?:\/\//i.test(raw.trim()) ? raw.trim() : `https://${raw.trim()}`);
   } catch {
     return null;
