@@ -98,6 +98,11 @@ select 'TEST a second guest cannot take it', (select public.guest_event_rsvp(pg_
 select 'TEST page marks my slot and shows first names', (public.guest_event_view(pg_temp.v('tok'), 'aunt-rosa-edit-key-0000001'))->'slots'->0->>'mine' = 'true'
   and (public.guest_event_view(pg_temp.v('tok')))->'guests' = '["Rosa", "Sam"]'::jsonb as pass;
 select 'TEST other guest cannot release my slot', public.guest_event_claim(pg_temp.v('tok'), 'neighbor-key-000000000001', pg_temp.id('rolls'), false) = false as pass;
+select 'TEST can''t go frees my slots', public.guest_event_claim(pg_temp.v('tok'), 'neighbor-key-000000000001', pg_temp.id('pie'))
+  and (public.guest_event_rsvp(pg_temp.v('tok'), 'neighbor-key-000000000001', 'Sam Lee', 'no'))->'slots' @> '[{"label":"Pie","taken":false}]'::jsonb as pass;
+select 'TEST can''t go cannot take a slot', pg_temp.fails(format('select public.guest_event_claim(%L, %L, %L)', pg_temp.v('tok'), 'neighbor-key-000000000001', pg_temp.id('pie'))) as pass;
+select 'TEST page gives a stable event ref, not the id', char_length((public.guest_event_view(pg_temp.v('tok')))->>'ref') = 16
+  and (public.guest_event_view(pg_temp.v('tok')))->>'ref' <> pg_temp.v('potluck') as pass;
 reset role;
 select 'TEST slot holds the guest, no member', (select claimed_by is null and claimed_by_guest is not null from event_slots where id = pg_temp.id('rolls')) as pass;
 
@@ -126,8 +131,18 @@ select 'TEST guest list hidden unless the host turns it on', (public.guest_event
 select 'TEST guest removes themselves', public.guest_event_remove_me(pg_temp.v('tok2'), 'aunt-rosa-edit-key-0000001') as pass;
 reset role;
 select set_config('request.jwt.sub', '', false);
-update event_guest_links set expires_at = now() - interval '1 minute';
+update events set starts_at = now() - interval '3 days', ends_at = null where id = pg_temp.id('potluck');
 set role anon;
 select 'TEST expired link shows nothing', public.guest_event_view(pg_temp.v('tok2')) is null as pass;
 select 'TEST anon cannot run host functions', pg_temp.fails(format('select public.create_event_guest_link(%L)', pg_temp.id('potluck'))) as pass;
 reset role;
+select set_config('request.jwt.claims', '{"role":"anon"}', false);
+select 'TEST guard fails closed for an anon request without the guest flag', pg_temp.fails(format('update event_slots set label = label where id = %L', pg_temp.id('pie'))) as pass;
+select set_config('request.jwt.claims', '', false);
+select 'TEST server jobs (no request) still pass the guard', pg_temp.changed(format('update event_slots set label = label where id = %L', pg_temp.id('pie'))) = 1 as pass;
+set role authenticated;
+select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
+select 'TEST no link for an event that is over', pg_temp.fails(format('select public.create_event_guest_link(%L)', pg_temp.id('potluck'))) as pass;
+reset role;
+update events set starts_at = now() + interval '5 days' where id = pg_temp.id('potluck');
+select 'TEST moving the event back brings the link back', (select count(*) from event_guest_links) = 1 as pass;

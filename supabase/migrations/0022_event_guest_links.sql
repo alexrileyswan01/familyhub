@@ -5,7 +5,8 @@
 --   * One random token per event (18 bytes = 144 bits). Only its sha256 hash is stored, so a database leak
 --     doesn't reveal live links. The app shows the link once when it's made; "Reset link" makes a new one.
 --     (Hash vs plain token like 0005 is Alex's call; hashing is the safer default.)
---   * The link is off until the host turns it on, expires the day after the event, and can be turned off
+--   * The link is off until the host turns it on, stops working a day after the event ends (worked out from
+--     the event itself, so moving the event moves it too), and can be turned off
 --     or reset at any time. Reset keeps guest answers.
 --   * Guests never get a member row (no member_id), so they never touch kid or permission logic.
 --   * A guest's own answer is tied to a private edit key kept in their browser (also stored hashed), so a
@@ -21,13 +22,19 @@
 -- applies it himself. The app checks whether these tables exist and hides the guest link until they do.
 -- Guest names are deleted 30 days after the event by purge_old_event_guests() (to be scheduled by Alex).
 
+-- Fail with a clear message if 0020 (event_slots, event_rsvps) isn't there yet.
+do $$ begin
+  if to_regclass('public.event_slots') is null or to_regclass('public.event_rsvps') is null then
+    raise exception 'Apply migration 0020 before 0022';
+  end if;
+end $$;
+
 -- ---------- Tables ----------
 create table if not exists public.event_guest_links (
   event_id uuid primary key references public.events(id) on delete cascade,
   family_id uuid not null references public.families(id) on delete cascade,
   token_hash bytea not null unique,
   show_guest_list boolean not null default false,
-  expires_at timestamptz not null,
   created_by uuid references public.members(id) on delete set null,
   created_at timestamptz not null default now()
 );
@@ -60,6 +67,9 @@ create table if not exists private.event_guest_writes (
 );
 create index if not exists event_guest_writes_token_idx on private.event_guest_writes (token_hash, at);
 create index if not exists event_guest_writes_ip_idx on private.event_guest_writes (ip, at);
+create index if not exists event_guest_writes_at_idx on private.event_guest_writes (at);
+alter table private.event_guest_writes enable row level security; -- no policies: only the functions below touch it
+revoke all on private.event_guest_writes from public, anon, authenticated;
 
 -- ---------- Policies: family members can see links and guests; nobody writes them directly ----------
 alter table public.event_guest_links enable row level security;
@@ -69,6 +79,17 @@ drop policy if exists "read guests" on public.event_guests;
 create policy "read guest links" on public.event_guest_links for select using (private.is_member(family_id));
 create policy "read guests" on public.event_guests for select using (private.is_member(family_id));
 revoke all on public.event_guest_links, public.event_guests from anon;
+-- Members only read; writes go through the functions below (TRUNCATE ignores RLS, so take it away too).
+-- The hashes stay out of reach even for members: SELECT is granted column by column.
+revoke all on public.event_guest_links, public.event_guests from authenticated;
+grant select (event_id, family_id, show_guest_list, created_by, created_at) on public.event_guest_links to authenticated;
+grant select (id, event_id, family_id, name, status, created_at, updated_at) on public.event_guests to authenticated;
+
+-- 0020's insert policy, tightened: a new slot can't arrive already claimed by a guest either.
+drop policy if exists "host adds slots" on public.event_slots;
+create policy "host adds slots" on public.event_slots for insert
+  with check (private.event_in_family(event_id, family_id) and private.can_edit_event(event_id)
+              and claimed_by is null and claimed_by_guest is null);
 
 -- ---------- Members and guests on the same slots ----------
 -- 0020's guard, extended: a member can't claim a slot a guest holds, and only the host (anyone who can
@@ -78,7 +99,16 @@ language plpgsql security definer set search_path = public as $$
 declare me uuid;
 begin
   new.created_by := old.created_by;
-  if auth.uid() is null then return new; end if; -- server-side jobs and the guest functions
+  -- The guest functions mark their own writes with a transaction-local flag. Any other caller without a user
+  -- is allowed only if it isn't an API request as anon/authenticated (so server jobs and the service role
+  -- still work, and a plain anon request fails closed even if grants or RLS ever slip).
+  if current_setting('merrily.guest_write', true) = '1' then return new; end if;
+  if auth.uid() is null then
+    if coalesce(nullif(current_setting('request.jwt.claims', true), '')::json->>'role', '') in ('anon', 'authenticated') then
+      raise exception 'Not allowed' using errcode = '42501';
+    end if;
+    return new;
+  end if;
   if new.event_id is distinct from old.event_id or new.family_id is distinct from old.family_id then
     raise exception 'A slot can''t move to another event' using errcode = '42501';
   end if;
@@ -130,23 +160,33 @@ grant execute on function public.claim_event_slot(uuid, boolean) to authenticate
 create or replace function private.guest_hash(secret text) returns bytea
 language sql immutable set search_path = public, extensions as $$ select digest(secret, 'sha256') $$;
 
--- The live link for a token, or nothing (wrong, turned off, reset or expired).
+-- When a link stops working: one day after the event ends (or starts, if it has no end). Worked out from the
+-- event every time, so moving the event moves the link's end too. Plain intervals, no time zones.
+create or replace function private.guest_link_until(e public.events) returns timestamptz
+language sql stable as $$ select coalesce(e.ends_at, e.starts_at) + interval '1 day' $$;
+
+-- The live link for a token, or nothing (wrong, turned off, reset or past the event).
 create or replace function private.guest_link(tok text) returns public.event_guest_links
 language sql stable security definer set search_path = public, extensions as $$
-  select l.* from public.event_guest_links l
+  select l.* from public.event_guest_links l join public.events e on e.id = l.event_id
   where tok is not null and char_length(tok) between 20 and 64
-    and l.token_hash = private.guest_hash(tok) and l.expires_at > now()
+    and l.token_hash = private.guest_hash(tok) and private.guest_link_until(e) > now()
 $$;
 
--- Rate limits: 20 writes a minute per link (main), 30 a minute per IP (second layer; the header can be
--- faked, so it never replaces the per-link limit).
+-- Rate limits: 20 writes a minute per link (the real limit), 30 a minute per IP as a soft second layer.
+-- The IP comes from a header the platform sets (cf-connecting-ip, x-real-ip), else the rightmost
+-- x-forwarded-for entry (the one the proxy added, not whatever the client sent). Still never trusted alone.
+-- Note: a write that fails later in the same call (e.g. "guest list is full") rolls its row back too.
 create or replace function private.guest_write_ok(h bytea) returns boolean
 language plpgsql security definer set search_path = public as $$
 declare
   headers text := nullif(current_setting('request.headers', true), '');
-  caller_ip text := nullif(btrim(split_part(coalesce(headers::json->>'x-forwarded-for', ''), ',', 1)), '');
+  h_json json := coalesce(headers, '{}')::json;
+  xff text[] := string_to_array(coalesce(h_json->>'x-forwarded-for', ''), ',');
+  caller_ip text := left(nullif(btrim(coalesce(h_json->>'cf-connecting-ip', h_json->>'x-real-ip',
+                      xff[coalesce(array_length(xff, 1), 1)], '')), ''), 64);
 begin
-  delete from private.event_guest_writes where at < now() - interval '10 minutes';
+  if random() < 0.1 then delete from private.event_guest_writes where at < now() - interval '10 minutes'; end if;
   if (select count(*) from private.event_guest_writes w where w.token_hash = h and w.at > now() - interval '1 minute') >= 20 then return false; end if;
   if caller_ip is not null and (select count(*) from private.event_guest_writes w where w.ip = caller_ip and w.at > now() - interval '1 minute') >= 30 then return false; end if;
   insert into private.event_guest_writes (token_hash, ip) values (h, caller_ip);
@@ -157,6 +197,7 @@ end $$;
 create or replace function private.clean_guest_name(raw text) returns text
 language sql immutable as $$ select left(btrim(regexp_replace(coalesce(raw, ''), '[[:cntrl:]]', '', 'g')), 40) $$;
 
+revoke execute on function private.guest_link_until(public.events) from public, anon, authenticated;
 revoke execute on function private.guest_hash(text), private.guest_link(text), private.guest_write_ok(bytea), private.clean_guest_name(text)
   from public, anon, authenticated;
 
@@ -177,7 +218,9 @@ begin
     'starts_at', e.starts_at,
     'ends_at', e.ends_at,
     'all_day', e.all_day,
-    'expires_at', l.expires_at,
+    'expires_at', private.guest_link_until(e),
+    -- a stable, non-secret handle for this event, so a returning guest keeps their edit key after a Reset
+    'ref', left(encode(private.guest_hash('merrily-guest-ref:' || e.id::text), 'hex'), 16),
     'going', (select count(*) from public.event_rsvps r where r.event_id = e.id and r.status = 'going')
              + (select count(*) from public.event_guests g where g.event_id = e.id and g.status = 'going'),
     'maybe', (select count(*) from public.event_rsvps r where r.event_id = e.id and r.status = 'maybe')
@@ -215,29 +258,43 @@ begin
     end if;
     insert into public.event_guests (event_id, family_id, name, status, edit_key_hash)
       values (l.event_id, l.family_id, clean, guest_event_rsvp.status, kh);
+  elsif guest_event_rsvp.status = 'no' then
+    -- "Can't go" lets go of any slot this guest took, so it opens up for someone else.
+    perform set_config('merrily.guest_write', '1', true);
+    update public.event_slots s set claimed_by_guest = null, claimed_at = null, updated_at = now()
+      from public.event_guests g
+      where g.event_id = l.event_id and g.edit_key_hash = kh and s.claimed_by_guest = g.id;
+    perform set_config('merrily.guest_write', '', true);
   end if;
   return public.guest_event_view(token, edit_key);
 end $$;
 
--- Take an open slot, or let go of your own. Answer first (so the host knows who's bringing it).
+-- Take an open slot (up to 3 per guest), or let go of your own. Answer Going or Maybe first.
 create or replace function public.guest_event_claim(token text, edit_key text, slot_id uuid, take boolean default true)
 returns boolean language plpgsql security definer set search_path = public as $$
-declare l public.event_guest_links; me uuid; s public.event_slots;
+declare l public.event_guest_links; me uuid; my_status text; s public.event_slots;
 begin
   l := private.guest_link(token);
   if l.event_id is null then raise exception 'This link has expired or was turned off' using errcode = 'P0002'; end if;
-  select g.id into me from public.event_guests g where g.event_id = l.event_id and g.edit_key_hash = private.guest_hash(coalesce(edit_key, ''));
+  select g.id, g.status into me, my_status from public.event_guests g where g.event_id = l.event_id and g.edit_key_hash = private.guest_hash(coalesce(edit_key, ''));
   if me is null then raise exception 'Add your name first' using errcode = '22023'; end if;
   if not private.guest_write_ok(l.token_hash) then raise exception 'Too many changes right now. Try again in a minute.' using errcode = '54000'; end if;
   select * into s from public.event_slots where id = slot_id and event_id = l.event_id for update; -- no double claims
   if s.id is null then return false; end if;
   if take then
     if s.claimed_by is not null or s.claimed_by_guest is not null then return false; end if;
+    if my_status = 'no' then raise exception 'Change your answer to Going or Maybe to take a slot' using errcode = '22023'; end if;
+    if (select count(*) from public.event_slots x where x.event_id = l.event_id and x.claimed_by_guest = me) >= 3 then
+      raise exception 'You can take up to 3 slots' using errcode = '54000';
+    end if;
+    perform set_config('merrily.guest_write', '1', true);
     update public.event_slots set claimed_by_guest = me, claimed_at = now(), updated_at = now() where id = s.id;
   else
     if s.claimed_by_guest is distinct from me then return false; end if;
+    perform set_config('merrily.guest_write', '1', true);
     update public.event_slots set claimed_by_guest = null, claimed_at = null, updated_at = now() where id = s.id;
   end if;
+  perform set_config('merrily.guest_write', '', true); -- the flag only covers this function's own writes
   return true;
 end $$;
 
@@ -248,8 +305,10 @@ declare l public.event_guest_links; n int;
 begin
   l := private.guest_link(token);
   if l.event_id is null then return false; end if;
+  perform set_config('merrily.guest_write', '1', true); -- their slots open up (on delete set null)
   delete from public.event_guests g where g.event_id = l.event_id and g.edit_key_hash = private.guest_hash(coalesce(edit_key, ''));
   get diagnostics n = row_count;
+  perform set_config('merrily.guest_write', '', true);
   return n > 0;
 end $$;
 
@@ -268,12 +327,12 @@ begin
   if e.id is null or not private.can_edit_event(e.id) then
     raise exception 'Only the host can share a guest link' using errcode = '42501';
   end if;
+  if private.guest_link_until(e) <= now() then raise exception 'This event is over' using errcode = '22023'; end if;
   tok := translate(encode(gen_random_bytes(18), 'base64'), '+/=', '-_');
-  insert into public.event_guest_links (event_id, family_id, token_hash, show_guest_list, expires_at, created_by)
-    values (e.id, e.family_id, private.guest_hash(tok), coalesce(show_guest_list, false),
-            date_trunc('day', coalesce(e.ends_at, e.starts_at)) + interval '2 days', private.my_member_id(e.family_id))
+  insert into public.event_guest_links (event_id, family_id, token_hash, show_guest_list, created_by)
+    values (e.id, e.family_id, private.guest_hash(tok), coalesce(show_guest_list, false), private.my_member_id(e.family_id))
   on conflict on constraint event_guest_links_pkey do update set
-    token_hash = excluded.token_hash, show_guest_list = excluded.show_guest_list, expires_at = excluded.expires_at,
+    token_hash = excluded.token_hash, show_guest_list = excluded.show_guest_list,
     created_by = excluded.created_by, created_at = now();
   return tok;
 end $$;
@@ -306,15 +365,20 @@ grant execute on function public.create_event_guest_link(uuid, boolean), public.
   public.remove_event_guest(uuid) to authenticated;
 
 -- ---------- Cleanup (service role only; Alex schedules it, e.g. daily with pg_cron) ----------
--- Guest names go 30 days after the event; expired links go too.
+-- Guest names go 30 days after the event; links for those events go too. The 30-day promise on the guest
+-- page is only true once this is scheduled.
 create or replace function public.purge_old_event_guests()
 returns int language plpgsql security definer set search_path = public as $$
 declare n int;
 begin
+  perform set_config('merrily.guest_write', '1', true);
   delete from public.event_guests g using public.events e
     where e.id = g.event_id and coalesce(e.ends_at, e.starts_at) < now() - interval '30 days';
   get diagnostics n = row_count;
-  delete from public.event_guest_links where expires_at < now() - interval '30 days';
+  delete from public.event_guest_links l using public.events e
+    where e.id = l.event_id and coalesce(e.ends_at, e.starts_at) < now() - interval '30 days';
+  delete from private.event_guest_writes where at < now() - interval '10 minutes';
+  perform set_config('merrily.guest_write', '', true);
   return n;
 end $$;
 revoke execute on function public.purge_old_event_guests() from public, anon, authenticated;
