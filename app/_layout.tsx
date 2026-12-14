@@ -78,6 +78,7 @@ export default function RootLayout() {
             headerShadowVisible: false, headerTitleStyle: { color: colors.text, fontFamily: 'Nunito_700Bold' },
             contentStyle: { backgroundColor: colors.bg }, headerBackButtonDisplayMode: 'minimal',
             // One calm, consistent page transition on both phones: slide in from the side, swipe back to return.
+            // On Android 'slide_from_right' is the native ~400ms slide ('ios_from_right' is only ~200ms, easy to miss).
             animation: Platform.OS === 'ios' ? 'default' : 'slide_from_right', gestureEnabled: true,
           }}>
             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
@@ -85,7 +86,7 @@ export default function RootLayout() {
             <Stack.Screen name="family" options={{ title: '' }} />
             <Stack.Screen name="settings" options={{ title: '' }} />
             <Stack.Screen name="delete-account" options={{ title: 'Delete account' }} />
-            {/* old addresses that now open the Plan tab */}
+            {/* Old addresses that only redirect to the Plan tab. They show nothing, so they skip the slide: sliding an empty page in and straight back out would look like a flicker. */}
             <Stack.Screen name="reminders" options={{ headerShown: false, animation: 'none' }} />
             <Stack.Screen name="calendar" options={{ headerShown: false, animation: 'none' }} />
             <Stack.Screen name="today" options={{ headerShown: false, animation: 'none' }} />

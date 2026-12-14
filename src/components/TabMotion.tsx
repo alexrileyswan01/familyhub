@@ -2,7 +2,8 @@ import { Ionicons } from '@expo/vector-icons';
 import type { BottomTabBarButtonProps } from '@react-navigation/bottom-tabs';
 import { PlatformPressable } from '@react-navigation/elements';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef } from 'react';
-import { Pressable, View, type View as RNView } from 'react-native';
+import { Easing as RNEasing, Pressable, View, type View as RNView } from 'react-native';
+import type { BottomTabNavigationOptions } from '@react-navigation/bottom-tabs';
 import Animated, {
   Easing, ReduceMotion, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring, withTiming,
   type AnimatedStyle,
@@ -178,8 +179,8 @@ export function PlusButton({ open, onPress }: { open: boolean; onPress: () => vo
   const press = useSharedValue(1);
   const spin = useSharedValue(open ? 1 : 0);
   useEffect(() => {
-    spin.value = reduced ? (open ? 1 : 0) : withTiming(open ? 1 : 0, { duration: 220, easing: Easing.out(Easing.cubic) });
-  }, [open, reduced, spin]);
+    spin.value = withTiming(open ? 1 : 0, { duration: 220, easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.Never });
+  }, [open, spin]);
   const style = useAnimatedStyle(() => ({
     transform: [{ rotate: `${spin.value * 45}deg` }, { scale: bounce.value * press.value }],
   }));
@@ -204,4 +205,30 @@ export function PlusButton({ open, onPress }: { open: boolean; onPress: () => vo
       </Pressable>
     </View>
   );
+}
+
+/**
+ * Soft page fade between tabs. It always runs, even when the phone's reduce-motion / "Remove animations"
+ * setting is on (a quiet cross-fade is gentle enough, and skipping it made tabs look like they snap).
+ * Normal: ~300ms fade plus a small 12dp rise. Reduce motion: a plainer, shorter fade with no movement.
+ * It runs on bottom-tabs' own native-driver Animated value, so it isn't tied to the JS thread or the OS animator scale.
+ */
+export const TAB_FADE_MS = 300;
+export const TAB_FADE_REDUCED_MS = 200;
+export function tabFadeOptions(reduced: boolean): Pick<BottomTabNavigationOptions, 'animation' | 'transitionSpec' | 'sceneStyleInterpolator'> {
+  return {
+    animation: 'fade',
+    transitionSpec: {
+      animation: 'timing',
+      config: { duration: reduced ? TAB_FADE_REDUCED_MS : TAB_FADE_MS, easing: RNEasing.out(RNEasing.cubic) },
+    },
+    sceneStyleInterpolator: ({ current }) => ({
+      sceneStyle: {
+        opacity: current.progress.interpolate({ inputRange: [-1, 0, 1], outputRange: [0, 1, 0] }),
+        ...(reduced ? null : {
+          transform: [{ translateY: current.progress.interpolate({ inputRange: [-1, 0, 1], outputRange: [12, 0, 12] }) }],
+        }),
+      },
+    }),
+  };
 }
