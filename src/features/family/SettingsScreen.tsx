@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React from 'react';
-import { Alert, Platform, Pressable, Text, View } from 'react-native';
+import { Platform, Pressable, Text, View } from 'react-native';
 import { Button, Chip, ChipRow, Glass, Screen, SectionHeader, Segmented } from '@/components/ui';
 import { toast } from '@/components/Toast';
 import { ensurePermission } from '@/services/notificationService';
@@ -9,6 +9,7 @@ import { useEventAlertPrefs } from '@/store/eventAlertPrefs';
 import { useAppStore, useCurrentUser, useThemePreference } from '@/store/appStore';
 import { colors, fonts, scheme, spacing, ThemePreference, type } from '@/theme';
 import { AddEmailCard } from './AddEmailCard';
+import { Alert } from '@/utils/alert';
 
 const APPEARANCE: { id: ThemePreference; label: string }[] = [
   { id: 'system', label: 'Auto' }, { id: 'light', label: 'Light' }, { id: 'dark', label: 'Dark' },

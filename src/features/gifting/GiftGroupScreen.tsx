@@ -1,12 +1,13 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useState } from 'react';
-import { Alert, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { AvatarStack, Button, Card, EmptyState, IconBadge, Screen, SectionHeader } from '@/components/ui';
 import { relativeDay } from '@/features/calendar-reminders/agenda';
 import { useAppStore, useCurrentUser, useFamilyMembers } from '@/store/appStore';
 import { colors, spacing, type } from '@/theme';
 import type { GiftIdea } from '@/types/models';
 import { IdeaCard, IdeaEditor, isVisibleTo } from './IdeaComponents';
+import { Alert } from '@/utils/alert';
 
 export default function GiftGroupScreen() {
   const { groupId } = useLocalSearchParams<{ groupId: string }>();

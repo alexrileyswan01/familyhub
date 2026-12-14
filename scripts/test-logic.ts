@@ -28,6 +28,7 @@ import {
   isDayKey, removeMarkIn, restoreMarkIn, saveMarkIn, statusFor, touchesDay, upsertMark, visibleMemberIds, weekDays,
 } from '../src/features/plan/availability.ts';
 
+import { webAlert } from '../src/utils/alertLogic.ts';
 import {
   applyQuietHours, DEFAULT_EVENT_ALERT_PREFS, diffEventAlerts, EVENT_ALERT_KIND, leadSkippedByQuietHours, leadTime, planEventAlerts, staleLeads,
 } from '../src/services/eventAlerts.ts';
@@ -945,6 +946,34 @@ test('home strip: birthdays first, capped at 6 with +N, labels; ribbon = next 7 
   assert.deepEqual(capped[0].items.map((i) => i.id), ['late']);
   // a week across the DST change still lands each day once
   assert.equal(new Set(nextSevenDays([], new Date(2026, 2, 6, 9)).map((d) => d.date.getDate())).size, 7);
+});
+
+test('web alert: confirm runs the action on OK and Cancel on decline; info-only just shows', () => {
+  const b = (log: string[]) => [{ text: 'Cancel', style: 'cancel' as const, onPress: () => log.push('cancelled') }, { text: 'Sign out', style: 'destructive' as const, onPress: () => log.push('did it') }];
+  const l1: string[] = []; webAlert({ alert: () => l1.push('alert'), confirm: () => { l1.push('confirm'); return true; } }, 'T', 'M', b(l1));
+  assert.deepEqual(l1, ['confirm', 'did it']);
+  const l2: string[] = []; webAlert({ alert: () => l2.push('alert'), confirm: () => { l2.push('confirm'); return false; } }, 'T', 'M', b(l2));
+  assert.deepEqual(l2, ['confirm', 'cancelled']);
+  const l3: string[] = []; webAlert({ alert: () => l3.push('alert'), confirm: () => true }, 'T', 'M');
+  assert.deepEqual(l3, ['alert']);
+  const l4: string[] = []; webAlert({ alert: () => l4.push('alert'), confirm: () => true }, 'T', undefined, [{ text: 'OK', onPress: () => l4.push('ok') }]);
+  assert.deepEqual(l4, ['alert', 'ok']);
+  // three-way choice: each action asked in turn, first OK wins, decline all = Cancel
+  const l5: string[] = []; const ans = [false, true];
+  webAlert({ alert: () => undefined, confirm: () => ans.shift()! }, 'T', 'M', [
+    { text: 'Cancel', style: 'cancel', onPress: () => l5.push('cancelled') }, { text: 'Turn off', onPress: () => l5.push('off') }, { text: 'Delete answers', style: 'destructive', onPress: () => l5.push('delete') }]);
+  assert.deepEqual(l5, ['delete']);
+  // destructive options are asked last; a lone destructive button with no Cancel still asks first
+  const l7: string[] = []; const asked: string[] = [];
+  webAlert({ alert: () => undefined, confirm: (m) => { asked.push(m.split('\n').pop()!); return false; } }, 'T', 'M', [
+    { text: 'Delete', style: 'destructive', onPress: () => l7.push('delete') }, { text: 'Keep', onPress: () => l7.push('keep') }, { text: 'Cancel', style: 'cancel' }]);
+  assert.deepEqual(asked, ['Keep?', 'Delete?']); assert.deepEqual(l7, []);
+  const l8: string[] = []; let confirms = 0;
+  webAlert({ alert: () => l8.push('alert'), confirm: () => { confirms++; return false; } }, 'T', 'M', [{ text: 'Delete', style: 'destructive', onPress: () => l8.push('delete') }]);
+  assert.equal(confirms, 1); assert.deepEqual(l8, []);
+  const l6: string[] = []; webAlert({ alert: () => undefined, confirm: () => false }, 'T', 'M', [
+    { text: 'Cancel', style: 'cancel', onPress: () => l6.push('cancelled') }, { text: 'Turn off', onPress: () => l6.push('off') }, { text: 'Delete answers', style: 'destructive', onPress: () => l6.push('delete') }]);
+  assert.deepEqual(l6, ['cancelled']);
 });
 
 await Promise.all(pending);
