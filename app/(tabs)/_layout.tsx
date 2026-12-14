@@ -1,22 +1,25 @@
-import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import { Tabs } from 'expo-router';
+import type { BottomTabBarButtonProps } from '@react-navigation/bottom-tabs';
+import { Ionicons } from '@expo/vector-icons';
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Easing, StyleSheet, Text, View } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
+import { BottomTabBar } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { QuickAddSheet } from '@/components/QuickAddSheet';
+import { BouncyTabIcon, GlidingPill, MeasuredTabButton, PillTarget, PlusButton, TabPillProvider, useTabBarRef } from '@/components/TabMotion';
 import { useBlur } from '@/components/ui';
 import { haptics } from '@/services/haptics';
 import { colors, fonts, scheme } from '@/theme';
 
-// The selected tab sits on a soft lavender pill (Sunset pastel design board).
+// The selected tab sits on a soft lavender pill that glides between tabs (see TabMotion).
 const tab = (icon: keyof typeof Ionicons.glyphMap, iconActive: keyof typeof Ionicons.glyphMap) =>
   ({ color, focused }: { color: string; focused: boolean }) => (
-    <View style={{ width: 46, height: 30, borderRadius: 12, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center', backgroundColor: focused ? colors.tabPill : 'transparent' }}>
-      <Ionicons name={focused ? iconActive : icon} size={22} color={color} />
-    </View>
+    <BouncyTabIcon icon={icon} iconActive={iconActive} color={color} focused={focused} />
   );
+const measuredTab = (name: string) => (props: BottomTabBarButtonProps) => <MeasuredTabButton name={name} {...props} />;
 
 // Our own tab label: Android measured the default one too narrow ("Ho…", "Gif…"), especially with
 // the phone's larger text setting. A fixed-width, centered label with capped text scaling always fits.
@@ -35,8 +38,9 @@ const FADE = 32; // how far above the bar page content starts fading out
  * rounded corners, so scrolled content melts away before it reaches the bar instead of peeking past it.
  */
 function GlassBar({ below }: { below: number }) {
+  const barRef = useTabBarRef();
   return (
-    <>
+    <View ref={barRef} collapsable={false} pointerEvents="none" style={StyleSheet.absoluteFill}>
       <View pointerEvents="none" style={{ position: 'absolute', left: -16, right: -16, top: -FADE, bottom: -below }}>
         <Svg width="100%" height={FADE}>
           <Defs>
@@ -53,38 +57,43 @@ function GlassBar({ below }: { below: number }) {
         {useBlur && <BlurView tint={scheme === 'dark' ? 'dark' : 'light'} intensity={60} style={StyleSheet.absoluteFill} />}
         <View style={[StyleSheet.absoluteFill, { backgroundColor: scheme === 'dark' ? '#1E1A2E' : '#FFFFFF' }]} />
       </View>
-    </>
-  );
-}
-
-/** The round coral + in the middle of the bar: opens the thumb-first "Add something" drawer. */
-function PlusButton({ open, onPress }: { open: boolean; onPress: () => void }) {
-  return (
-    <View style={{ flex: 1, alignItems: 'center' }}>
-      <Pressable onPress={() => { haptics.tap(); onPress(); }} accessibilityRole="button" accessibilityLabel="Add something"
-        accessibilityState={{ expanded: open }}
-        style={({ pressed }) => ({
-          width: 54, height: 54, marginTop: 7, borderRadius: 27, backgroundColor: colors.primary,
-          alignItems: 'center', justifyContent: 'center', transform: [{ rotate: open ? '45deg' : '0deg' }, { scale: pressed ? 0.94 : 1 }],
-          shadowColor: colors.primary, shadowOpacity: 0.4, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 5,
-        })}>
-        <Ionicons name="add" size={32} color={colors.onPrimary} />
-      </Pressable>
+      <GlidingPill />
     </View>
   );
 }
 
+const TAB_SCREENS = new Set(['index', 'plan', 'gifting', 'games']);
+
 export default function TabsLayout() {
   const [sheetOpen, setSheetOpen] = useState(false);
+  const reduced = useReducedMotion();
   const insets = useSafeAreaInsets(); // keeps the bar above Android's own nav buttons / the iPhone home bar
   return (
-    <>
+    <TabPillProvider>
       <Tabs
         safeAreaInsets={{ bottom: 0 }} // we place the bar ourselves; don't let it add padding that pushes labels down
-        screenListeners={{ tabPress: () => haptics.select() }}
+        tabBar={(props) => {
+          const route = props.state.routes[props.state.index];
+          return (
+            <>
+              <PillTarget name={TAB_SCREENS.has(route.name) ? route.name : undefined} />
+              <BottomTabBar {...props} />
+            </>
+          );
+        }}
+        screenListeners={({ navigation }) => ({
+          // One light tick when you switch to a different tab (not when re-tapping the one you're on).
+          tabPress: () => { if (!navigation.isFocused()) haptics.tab(); },
+        })}
         screenOptions={{
           headerShown: false,
-          animation: 'fade', // switching sections cross-fades quietly: no sliding or shaking
+          // Switching sections cross-fades quietly: no sliding or shaking. About 230ms (was the 150ms default).
+          // With the phone's reduce-motion setting on, tabs switch instantly.
+          animation: reduced ? 'none' : 'fade',
+          transitionSpec: {
+            animation: 'timing',
+            config: { duration: 230, easing: Easing.out(Easing.cubic) },
+          },
           lazy: false, // build every section at launch so the first tap on Plan or Gifts is instant
           tabBarHideOnKeyboard: true, // get the floating bar out of the way while typing
           tabBarActiveTintColor: colors.tabActive,
@@ -98,17 +107,17 @@ export default function TabsLayout() {
           },
         }}
       >
-        <Tabs.Screen name="index" options={{ title: 'Home', tabBarLabel: tabLabel('Home'), tabBarIcon: tab('home-outline', 'home') }} />
-        <Tabs.Screen name="plan" options={{ title: 'Plan', tabBarLabel: tabLabel('Plan'), tabBarIcon: tab('calendar-outline', 'calendar') }} />
+        <Tabs.Screen name="index" options={{ title: 'Home', tabBarLabel: tabLabel('Home'), tabBarIcon: tab('home-outline', 'home'), tabBarButton: measuredTab('index') }} />
+        <Tabs.Screen name="plan" options={{ title: 'Plan', tabBarLabel: tabLabel('Plan'), tabBarIcon: tab('calendar-outline', 'calendar'), tabBarButton: measuredTab('plan') }} />
         <Tabs.Screen name="add" options={{ title: 'Add', tabBarButton: () => <PlusButton open={sheetOpen} onPress={() => setSheetOpen(true)} /> }} />
-        <Tabs.Screen name="gifting" options={{ title: 'Gifts', tabBarLabel: tabLabel('Gifts'), tabBarIcon: tab('gift-outline', 'gift') }} />
-        <Tabs.Screen name="games" options={{ title: 'Games', tabBarLabel: tabLabel('Games'), tabBarIcon: tab('game-controller-outline', 'game-controller') }} />
+        <Tabs.Screen name="gifting" options={{ title: 'Gifts', tabBarLabel: tabLabel('Gifts'), tabBarIcon: tab('gift-outline', 'gift'), tabBarButton: measuredTab('gifting') }} />
+        <Tabs.Screen name="games" options={{ title: 'Games', tabBarLabel: tabLabel('Games'), tabBarIcon: tab('game-controller-outline', 'game-controller'), tabBarButton: measuredTab('games') }} />
         {/* Helper lives in the + drawer now; the screen stays reachable, just not as a tab. */}
         <Tabs.Screen name="assistant" options={{ title: 'Helper', href: null }} />
       </Tabs>
       {/* A solid strip under the floating bar, so scrolled content never shows in the phone's own navigation area. */}
       <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: insets.bottom + 12, backgroundColor: colors.bg }} />
       <QuickAddSheet visible={sheetOpen} onClose={() => setSheetOpen(false)} />
-    </>
+    </TabPillProvider>
   );
 }
