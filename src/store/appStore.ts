@@ -11,6 +11,7 @@ import {
 import { applyRsvp, slotsFor } from '@/features/calendar-reminders/booking';
 import { canChangeItem, canToggleReminder, isLimitedEditor, isToggleOnlyPatch, NOT_YOURS_MESSAGE } from '@/services/editRights';
 import { cancelAllReminders, syncReminderAlerts } from '@/services/notificationService';
+import { useEventAlertPrefs } from './eventAlertPrefs';
 import type {
   ChatMessage, ConnectedRetailerAccount, EventRsvp, EventSlot, FamilyEvent, FamilyInvite, FamilyRole, FamilySpace,
   GameSession, GiftAssignment, GiftIdea, GiftingGroup, ID, InviteChannel, ReminderItem, RsvpStatus, User,
@@ -223,7 +224,7 @@ export const useAppStore = create<AppState>()(
           const r = await cloud.fetchSnapshot(preferFamilyId ?? get().family?.id);
           set({ syncing: false });
           if (!r.ok) {
-            if (r.error === 'Signed out') { set({ ...empty }); cancelAllReminders(); } // their sign-in expired: back to the start screen
+            if (r.error === 'Signed out') { set({ ...empty }); cancelAllReminders(); useEventAlertPrefs.getState().reset(); } // their sign-in expired: back to the start screen
             return; // offline: keep showing what's on the phone
           }
           if (r.data) get().applySnapshot(r.data);
@@ -330,6 +331,7 @@ export const useAppStore = create<AppState>()(
             set({ ...empty }); // the family's data stays safe in Supabase; clear this phone's copy
           } else set({ currentUserId: null });
           cancelAllReminders(); // the next person on this phone shouldn't get this account's alerts
+          useEventAlertPrefs.getState().reset(); // ...or this account's event-alert choices
         },
         deleteAccount: async () => {
           if (get().mode === 'cloud') {
@@ -338,6 +340,7 @@ export const useAppStore = create<AppState>()(
           }
           // Forget everything this phone kept for them, including alerts and their appearance choice.
           await cancelAllReminders();
+          useEventAlertPrefs.getState().reset();
           const { currentUserId } = get();
           set((s) => {
             const themeByUser = { ...s.themeByUser };
