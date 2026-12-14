@@ -8,9 +8,11 @@ import { colors, fonts } from '@/theme';
 import { camera, CAST, CastMember, DOG, dogPose, Hair, lerp, pose, SNAP } from './timing';
 
 /**
- * The "family snap": two people stand in the middle, the family runs in from both sides (legs and arms swinging,
- * the dog trotting), everyone huddles with arms around each other's shoulders, kids in front and the dog at their feet,
- * then a shutter, one soft flash, and the moment settles into a polaroid with a caption. It plays on its own, once.
+ * The "family snap": two people stand in the middle, the rest of the family runs in together from both sides with the
+ * same run cycle (legs and arms swinging, the dog trotting), all arriving at the same moment. They settle side by side
+ * in a group-photo line-up (grown-ups at the back, kids in front, the dog at their feet, arms relaxed at their sides)
+ * and smile at the camera for a beat; then a shutter, one soft flash, and the moment settles into a polaroid with a
+ * caption. It plays on its own, once.
  * - One shared progress value drives every layer through the pure functions in ./timing (one timing table).
  * - Reduce Motion shows the finished photo straight away. No haptics, no sound.
  * - Colors come from the theme (colors.snap and colors.sunset), so light and dark both work.
@@ -149,6 +151,8 @@ function PersonBody({ c, t, k }: { c: CastMember; t: SharedValue<number>; k: num
       <Rect x={-4.5} y={-2} width={9} height={LEG_LEN + 4} rx={4.5} fill={colors.snap.legs} />
     </Svg>
   );
+  // the friendly smile for the photo fades in over the everyday face
+  const smile = useAnimatedStyle(() => ({ opacity: pose(t.value, c).smile }));
   return (
     <Animated.View style={[frame, style]}>
       <Animated.View style={[limbBox(-6.5, HIP_Y, u), legL]}>{leg}</Animated.View>
@@ -164,12 +168,27 @@ function PersonBody({ c, t, k }: { c: CastMember; t: SharedValue<number>; k: num
         <Circle cx={9} cy={-72.5} r={2.6} fill={colors.snap.blush} opacity={0.45} />
         <Path d="M -4.5 -72 Q 0 -68 4.5 -72" stroke={ink} strokeWidth={1.8} fill="none" strokeLinecap="round" />
       </Svg>
+      <Animated.View style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }, smile]}>
+        <Svg width="100%" height="100%" viewBox={BOX.x + ' ' + BOX.y + ' ' + BOX.w + ' ' + BOX.h}>
+          {/* happy eyes: little upward curves, and a big open smile */}
+          <Circle cx={-5} cy={-77.5} r={3} fill={c.skin} />
+          <Circle cx={5} cy={-77.5} r={3} fill={c.skin} />
+          <Path d="M -7.4 -77 Q -5 -80.2 -2.6 -77" stroke={ink} strokeWidth={1.7} fill="none" strokeLinecap="round" />
+          <Path d="M 2.6 -77 Q 5 -80.2 7.4 -77" stroke={ink} strokeWidth={1.7} fill="none" strokeLinecap="round" />
+          {c.glasses && <G><Circle cx={-5} cy={-77.5} r={4.2} stroke={ink} strokeWidth={1.2} fill="none" /><Circle cx={5} cy={-77.5} r={4.2} stroke={ink} strokeWidth={1.2} fill="none" /><Path d="M -0.8 -77.5 L 0.8 -77.5" stroke={ink} strokeWidth={1.2} /></G>}
+          <Path d="M -6 -72.6 Q 0 -65.6 6 -72.6 Z" fill={ink} />
+          <Path d="M -3.2 -69.2 Q 0 -67.4 3.2 -69.2 Q 0 -71.4 -3.2 -69.2 Z" fill={colors.snap.blush} />
+          <Circle cx={-9.5} cy={-72.5} r={3} fill={colors.snap.blush} opacity={0.6} />
+          <Circle cx={9.5} cy={-72.5} r={3} fill={colors.snap.blush} opacity={0.6} />
+        </Svg>
+      </Animated.View>
     </Animated.View>
   );
 }
 
 /**
- * Arms, drawn in a layer above every body in the row so an arm around a neighbour's shoulders sits on top of them.
+ * Arms, drawn in a layer just above this person's body. They swing while running and hang relaxed at the sides
+ * for the photo, so no hand ever crosses another figure.
  * Positive angles swing an arm outward: clockwise for the left arm, anticlockwise for the right.
  */
 function PersonArms({ c, t, k }: { c: CastMember; t: SharedValue<number>; k: number }) {
@@ -191,7 +210,7 @@ function PersonArms({ c, t, k }: { c: CastMember; t: SharedValue<number>; k: num
   );
 }
 
-/** Back row first (bodies, then their arms on top), then the kids in front. */
+/** Back row first, then the kids in front; each person's arms sit right on their own body. */
 export function Family({ t, k }: { t: SharedValue<number>; k: number }) {
   const back = CAST.filter((c) => !c.front);
   const front = CAST.filter((c) => c.front);

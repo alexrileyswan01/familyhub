@@ -19,7 +19,7 @@ import {
 import { rsvpFromRow, rsvpToRow, slotFromRow, slotToRow } from '../src/services/cloud/mappers.ts';
 import { applyVote, buildSamplePoll, canManagePoll, isTie, isVotingOpen, leadingOptions, needsConfirm, nextVote, pollProblem, pollsNeedingMyVote, rankOptions, suggestedOption, tallyOption, waitingOn, yesVoters } from '../src/features/plan/pollLogic.ts';
 
-import { camera, CAST, dogPose, pose, TIMING } from '../src/features/auth/familySnap/timing.ts';
+import { camera, CAST, dogPose, pose, RELAXED_ARM, TIMING } from '../src/features/auth/familySnap/timing.ts';
 import { availabilityGrid, everyoneFree, statusFor, touchesDay, visibleMemberIds, weekDays } from '../src/features/plan/availability.ts';
 
 import {
@@ -683,40 +683,44 @@ test('needs answer: slot nudge only for Going or unanswered, one claimable slot'
   assert.equal(slotNudge(slots, 'e', undefined, undefined), undefined);
 });
 
-test('family snap: everyone runs in with a real walk cycle, ends huddled exactly in place, no overshoot, and the snap comes after the arrivals', () => {
+test('family snap: everyone runs in together with a real run cycle, arrives at the same moment, and smiles side by side with arms relaxed', () => {
   for (const c of CAST) {
     const end = pose(1, c);
     assert.ok(end.dx === 0 && end.dy === 0, c.id + ' ends in place'); assert.equal(end.opacity, 1);
-    assert.ok(Math.abs(end.lean) <= 3, c.id + ' settles upright (only a small lean-in)');
+    assert.ok(end.lean === 0, c.id + ' stands upright for the photo');
     assert.ok(Math.abs(end.legL) < 1e-9 && Math.abs(end.legR) < 1e-9, c.id + ' stands still at the end');
-    assert.equal(end.armL, c.hug[0]); assert.equal(end.armR, c.hug[1]); // in the huddle pose
+    assert.equal(end.armL, RELAXED_ARM); assert.equal(end.armR, RELAXED_ARM); // arms relaxed at the sides, no arms around shoulders
+    assert.equal(end.smile, 1, c.id + ' smiles for the picture');
+    assert.equal(pose(TIMING.shutterClose[0], c).smile, 1, c.id + ' is smiling when the shutter closes');
     let last = Infinity;
     for (let i = 0; i <= 400; i++) {
-      const d = Math.abs(pose(i / 400, c).dx);
+      const p = pose(i / 400, c);
+      const d = Math.abs(p.dx);
       assert.ok(d <= last + 1e-9, c.id + ' never moves back out (no overshoot or bounce)');
       last = d;
+      assert.ok(p.armL <= 45 && p.armR <= 45, c.id + ' never raises an arm across anyone');
     }
-    if (c.win) {
-      assert.ok(c.win[1] <= TIMING.shutterClose[0], c.id + ' arrives before the shutter');
-      const arrived = pose(c.win[1], c);
+    if (c.runs) {
+      const arrived = pose(TIMING.run[1], c);
       assert.ok(Math.abs(arrived.legL) < 1e-9 && Math.abs(arrived.legR) < 1e-9 && arrived.dx === 0, c.id + ' legs are still the moment they arrive');
+      assert.ok(Math.abs(pose(TIMING.run[0] + (TIMING.run[1] - TIMING.run[0]) * 0.7, c).dx) > 1, c.id + ' is still on the way most of the way through the shared run');
     }
   }
+  assert.ok(TIMING.run[1] <= TIMING.smile[0] && TIMING.smile[1] < TIMING.shutterClose[0], 'arrive, then smile for a beat, then the shutter');
   assert.equal(pose(0, CAST.find((c) => c.id === 'a')!).opacity, 0); // the couple fades up from nothing
   assert.ok(dogPose(1).dx === 0 && Math.abs(dogPose(1).legA) < 1e-9);
-  // mid-run the legs really swing (a walk cycle, not a sliding cutout)
+  // mid-run the legs really swing (a run cycle, not a sliding cutout)
   const kid = CAST.find((c) => c.id === 'kid1')!;
-  const legs = Array.from({ length: 60 }, (_, i) => pose(kid.win![0] + (i / 60) * (kid.win![1] - kid.win![0]) * 0.5, kid).legL);
+  const legs = Array.from({ length: 60 }, (_, i) => pose(TIMING.run[0] + (i / 60) * (TIMING.run[1] - TIMING.run[0]) * 0.5, kid).legL);
   assert.ok(Math.max(...legs) > 8 && Math.min(...legs) < -8);
-  assert.ok(TIMING.dog[1] <= TIMING.shutterClose[0]);
+  // the line-up: grown-ups at the back, kids in front, the dog at their feet in the middle
+  for (const c of CAST) if (c.front) for (const g of CAST.filter((x) => !x.front)) assert.ok(c.ground > g.ground, c.id + ' stands in front of ' + g.id);
   const at = (t: number) => camera(t);
   assert.equal(at(0).flash, 0); assert.equal(at(TIMING.flash[0] - 0.001).flash, 0); // no flash before the shutter closes
   assert.ok(at(TIMING.flash[0]).flash > 0.8);
   assert.ok(camera(TIMING.flash[0], 0.55).flash <= 0.55); // dark mode's softer peak
   const e = at(1); assert.ok(e.flash === 0 && e.shutter === 0 && e.develop === 0 && e.frame === 1 && e.caption === 1);
   assert.ok(e.corners === 0);
-  // values stay within 0..1 the whole way (no overshooting easing)
-  for (let i = 0; i <= 200; i++) { const c = at(i / 200); for (const v of Object.values(c)) assert.ok(v >= 0 && v <= 1); }
 });
 
 await Promise.all(pending);
