@@ -5,7 +5,6 @@ import { Button, Card, Chip, ChipRow, IconButton } from '@/components/ui';
 import { OccasionPicker } from './OccasionPicker';
 import { toast } from '@/components/Toast';
 import { mySecretSanta, SantaStatus } from '@/services/cloud';
-import { haptics } from '@/services/haptics';
 import { colors, fonts, radius, spacing, type } from '@/theme';
 
 /** Swap dates are calendar days, stored as noon UTC so they never slip a day between time zones. */
@@ -46,7 +45,7 @@ export function SwapSettings({ date, onDate, earlyReveal, onEarlyReveal, occasio
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <Text style={type.label}>Exchange day</Text>
         {date && (
-          <Pressable onPress={() => { haptics.select(); onDate(undefined); }} hitSlop={10} accessibilityRole="button" accessibilityLabel="Clear exchange day">
+          <Pressable onPress={() => { onDate(undefined); }} hitSlop={10} accessibilityRole="button" accessibilityLabel="Clear exchange day">
             <Text textBreakStrategy="simple" style={{ fontFamily: fonts.semibold, fontSize: 13, color: colors.primaryDark }}>Clear</Text>
           </Pressable>
         )}
@@ -61,7 +60,7 @@ export function SwapSettings({ date, onDate, earlyReveal, onEarlyReveal, occasio
       </View>
       <ChipRow>
         {quick.map((q) => (
-          <Chip key={q.label} label={q.label} selected={Boolean(day) && day!.getTime() === q.d.getTime()} onPress={() => { haptics.select(); onDate(dayToIso(q.d)); }} />
+          <Chip key={q.label} label={q.label} selected={Boolean(day) && day!.getTime() === q.d.getTime()} onPress={() => { onDate(dayToIso(q.d)); }} />
         ))}
       </ChipRow>
 
@@ -72,7 +71,7 @@ export function SwapSettings({ date, onDate, earlyReveal, onEarlyReveal, occasio
         </View>
       )}
 
-      <Pressable onPress={() => { haptics.select(); onEarlyReveal(!earlyReveal); }} accessibilityRole="switch" accessibilityState={{ checked: earlyReveal }} hitSlop={6}
+      <Pressable onPress={() => { onEarlyReveal(!earlyReveal); }} accessibilityRole="switch" accessibilityState={{ checked: earlyReveal }} hitSlop={6}
         style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginTop: spacing.md }}>
         <View style={{ flex: 1 }}>
           <Text textBreakStrategy="simple" style={type.label}>Peek at who’s buying for you the day before</Text>
@@ -107,7 +106,6 @@ export function SecretGiverCard({ groupId, liveKey }: { groupId: string; liveKey
     setBusy(false);
     if (!r.ok) return toast(r.error, 'warn');
     if (!r.data.name) return toast(r.data.available ? 'Nobody has drawn you in this gift exchange.' : 'Not yet! Check back the day before the exchange.', 'info');
-    haptics.success();
     setStatus(r.data);
   };
 

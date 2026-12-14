@@ -7,7 +7,6 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import { Avatar, Button, Card, Chip, ChipRow, EmptyState, Field, Screen, SectionHeader, Sheet, useKeepFieldVisible, useKeyboardHeight } from '@/components/ui';
 import { toast } from '@/components/Toast';
 import { drawExchange, setGiftBought } from '@/services/cloud';
-import { haptics } from '@/services/haptics';
 import { ensurePermission } from '@/services/notificationService';
 import { syncSwapReminders } from '@/services/swapReminders';
 import { useAppStore, useCurrentUser, useFamilyMembers } from '@/store/appStore';
@@ -81,7 +80,6 @@ export default function ShuffleScreen() {
 
   const toggleBought = (a: GiftAssignment) => {
     const bought = !a.bought;
-    haptics.select();
     // Show it right away; in a shared family, save it and put it back if that fails.
     useAppStore.setState((s) => ({ assignments: s.assignments.map((x) => (x.id === a.id ? { ...x, bought } : x)) }));
     if (bought) toast('Nice! Marked as bought. 🎁', 'success');
@@ -106,14 +104,13 @@ export default function ShuffleScreen() {
     const exists = exchange.exclusionPairs.some(([a, b]) => (a === pairPick && b === id) || (a === id && b === pairPick));
     if (!exists) setExchange({ exclusionPairs: [...exchange.exclusionPairs, [pairPick, id]] });
     setPairPick(null);
-    haptics.select();
   };
 
   const spin = async () => {
     repeatNote.current = false;
     // Check the house rules on the phone first, for a quick friendly message.
     const r = drawNames({ participantIds: exchange.participantIds, exclusionPairs: exchange.exclusionPairs });
-    if (!r.ok) { haptics.warn(); return toast(r.reason, 'warn'); }
+    if (!r.ok) { return toast(r.reason, 'warn'); }
     if (isCloud) {
       // Shared family: the server makes the real draw, so no single phone ever knows everyone's match.
       setSpinning(true);
@@ -124,7 +121,6 @@ export default function ShuffleScreen() {
       setPendingPairs(r.pairs);
       setSpinning(true);
     }
-    haptics.heavy();
     setSpinKey((k) => k + 1);
   };
 
@@ -133,7 +129,6 @@ export default function ShuffleScreen() {
     else if (pendingPairs) setAssignments(group.id, pendingPairs);
     setPendingPairs(null);
     setSpinning(false);
-    haptics.success();
     if (repeatNote.current) toast('Names drawn! This group is too small to avoid every repeat from last time, so someone may have the same person.', 'warn');
     else toast(isCloud ? 'Names drawn! Everyone can see who they got on their own phone. 🤫' : 'Names drawn! Everyone can now peek privately. 🤫', 'success');
   };
@@ -217,7 +212,7 @@ export default function ShuffleScreen() {
             <View style={{ alignItems: 'center', marginTop: 22 }}>
               <ActionLabel text={canPeek ? (holding ? 'Let go to hide' : 'Hold to peek') : 'Drawn'} main>
               {canPeek ? (
-                <Pressable onPressIn={() => { haptics.select(); setHolding(true); }} onPressOut={() => { setHolding(false); if (mine) useAppStore.getState().revealAssignment(mine.id); }}
+                <Pressable onPressIn={() => { setHolding(true); }} onPressOut={() => { setHolding(false); if (mine) useAppStore.getState().revealAssignment(mine.id); }}
                   accessibilityRole="button" accessibilityLabel={holding && receiverFirst ? `You’re gifting ${receiverFirst}` : 'Press and hold to see who you got'}
                   style={{ width: 76, height: 76, borderRadius: 38, backgroundColor: holding ? colors.primary : swapHero.text === '#FFFFFF' ? '#FFFFFF' : colors.accent, alignItems: 'center', justifyContent: 'center' }}>
                   <Ionicons name={holding ? 'eye' : 'eye-outline'} size={30} color={holding ? colors.onPrimary : swapHero.text === '#FFFFFF' ? swapHero.ink : colors.onAccent} />
@@ -259,7 +254,7 @@ export default function ShuffleScreen() {
                   <Card>
                     <Text style={type.label}>✓ Nobody draws themselves</Text>
                     {isCloud && (
-                      <Pressable onPress={() => { haptics.select(); setExchange({ avoidRepeats: !(exchange.avoidRepeats ?? true) }); }}
+                      <Pressable onPress={() => { setExchange({ avoidRepeats: !(exchange.avoidRepeats ?? true) }); }}
                         accessibilityRole="switch" accessibilityState={{ checked: exchange.avoidRepeats ?? true }} hitSlop={6}
                         style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginTop: spacing.md }}>
                         <View style={{ flex: 1 }}>
@@ -403,7 +398,7 @@ function RevealModal({ assignment, budget, onClose }: { assignment: GiftAssignme
           ) : (
             <>
               <Pressable
-                onPressIn={() => { haptics.heavy(); setHolding(true); }}
+                onPressIn={() => { setHolding(true); }}
                 onPressOut={() => { setHolding(false); reveal(assignment.id); }}
                 accessibilityRole="button" accessibilityLabel={holding ? `You’re giving a gift to ${receiver?.name}` : 'Press and hold to reveal'}
                 style={{ width: 240, height: 240, borderRadius: 120, backgroundColor: holding ? colors.surface : colors.primary, alignItems: 'center', justifyContent: 'center' }}>

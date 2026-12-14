@@ -7,7 +7,6 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Glass, IconButton, useKeyboardHeight } from '@/components/ui';
 import { toast } from '@/components/Toast';
 import { buildAgenda } from '@/features/calendar-reminders/agenda';
-import { haptics } from '@/services/haptics';
 import { isMockLLM, llm } from '@/services/llmService';
 import { scheduleReminder } from '@/services/notificationService';
 import { useAppStore, useCurrentUser, useFamilyMembers } from '@/store/appStore';
@@ -51,7 +50,6 @@ export default function AssistantScreen() {
   const send = async (text: string) => {
     const q = text.trim();
     if (!q || busy || helperOff) return;
-    haptics.tap();
     setInput('');
     setBusy(true);
     appendMessage({ role: 'user', text: q });
@@ -71,7 +69,6 @@ export default function AssistantScreen() {
   const runAction = async (msgId: string, a: AssistantAction, idx: number) => {
     const key = `${msgId}:${idx}`;
     if (done.has(key)) return;
-    haptics.success();
     switch (a.type) {
       case 'create_reminder': {
         const r = addReminder({ title: a.title, dueAt: a.dueAt, recurrence: 'none', shared: true, completed: false });
@@ -202,7 +199,7 @@ export default function AssistantScreen() {
               editable={!helperOff} multiline accessibilityLabel="Message Merrily" onSubmitEditing={() => send(input)} keyboardAppearance={scheme}
               style={{ flex: 1, minHeight: 40, maxHeight: 120, paddingVertical: 9, fontFamily: fonts.body, fontSize: 16, lineHeight: 22, color: colors.text }} />
             {/* No speech library in the app yet: the mic opens the keyboard, whose own mic does the listening. */}
-            <Pressable onPress={() => { haptics.tap(); inputRef.current?.focus(); toast('Tap the mic on your keyboard to talk to Merrily.', 'info'); }}
+            <Pressable onPress={() => { inputRef.current?.focus(); toast('Tap the mic on your keyboard to talk to Merrily.', 'info'); }}
               accessibilityRole="button" accessibilityLabel="Talk instead of typing" hitSlop={6}
               style={({ pressed }) => ({ width: 36, height: 40, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
               <Ionicons name="mic-outline" size={20} color={colors.textMuted} />
@@ -221,7 +218,7 @@ export default function AssistantScreen() {
 /** Soft lavender pill with a short prompt (the board's suggestion chips). */
 function Suggestion({ label, onPress }: { label: string; onPress: () => void }) {
   return (
-    <Pressable onPress={() => { haptics.select(); onPress(); }} accessibilityRole="button" hitSlop={6}
+    <Pressable onPress={() => { onPress(); }} accessibilityRole="button" hitSlop={6}
       style={({ pressed }) => ({ paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.pill, backgroundColor: colors.tabPill, opacity: pressed ? 0.7 : 1 })}>
       <Text textBreakStrategy="simple" style={{ fontFamily: fonts.bodyBold, fontSize: 13, lineHeight: 18, color: colors.accent }}>{label}</Text>
     </Pressable>

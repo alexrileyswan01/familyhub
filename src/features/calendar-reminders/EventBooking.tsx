@@ -2,7 +2,6 @@ import { Ionicons } from '@expo/vector-icons';
 import React, { useMemo, useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { Avatar, AvatarStack, Chip, ChipRow } from '@/components/ui';
-import { haptics } from '@/services/haptics';
 import { useAppStore, useFamilyMembers } from '@/store/appStore';
 import { colors, fonts, radius, scheme, spacing, type } from '@/theme';
 import type { EventSlot, User } from '@/types/models';
@@ -38,7 +37,6 @@ export function EventBooking({ eventId, canHost, draft, onDraftChange }: {
 
   const add = (labels: string[]) => {
     if (!labels.length) return;
-    haptics.select();
     if (isDraft) onDraftChange?.([...(draft ?? []), ...labels]);
     else addSlots(eventId!, labels);
   };
@@ -54,7 +52,7 @@ export function EventBooking({ eventId, canHost, draft, onDraftChange }: {
               const on = summary.mine === o.id;
               const count = summary[o.id].length;
               return (
-                <Pressable key={o.id} onPress={() => { haptics.select(); setRsvp(eventId!, nextRsvp(summary.mine, o.id)); }}
+                <Pressable key={o.id} onPress={() => { setRsvp(eventId!, nextRsvp(summary.mine, o.id)); }}
                   accessibilityRole="button" accessibilityState={{ selected: on }}
                   accessibilityLabel={o.label + (count ? ', ' + count : '') + (on ? ', your answer. Tap again to clear' : '')}
                   style={({ pressed }) => ({
@@ -110,7 +108,7 @@ export function EventBooking({ eventId, canHost, draft, onDraftChange }: {
                   <Text style={type.small}>{isDraft ? 'Open once saved' : claimedBy ? (mine ? 'You’re on it ✓' : claimedBy.name) : slot.claimedByGuest ? 'A guest' : 'Open'}</Text>
                 </View>
                 {action !== 'none' && (
-                  <Pressable onPress={() => { haptics.select(); toggleSlot(slot.id); }} hitSlop={6} accessibilityRole="button"
+                  <Pressable onPress={() => { toggleSlot(slot.id); }} hitSlop={6} accessibilityRole="button"
                     accessibilityLabel={actionLabel + ': ' + slot.label}
                     style={({ pressed }) => ({ minHeight: 40, paddingHorizontal: spacing.md, borderRadius: radius.pill, justifyContent: 'center',
                       backgroundColor: action === 'claim' ? colors.primary : 'transparent', borderWidth: action === 'claim' ? 0 : 1, borderColor: colors.border,
@@ -119,7 +117,7 @@ export function EventBooking({ eventId, canHost, draft, onDraftChange }: {
                   </Pressable>
                 )}
                 {canHost && (
-                  <Pressable onPress={() => { haptics.select(); if (isDraft) onDraftChange?.((draft ?? []).filter((_, i) => 'draft' + i !== slot.id)); else removeSlot(slot.id); }}
+                  <Pressable onPress={() => { if (isDraft) onDraftChange?.((draft ?? []).filter((_, i) => 'draft' + i !== slot.id)); else removeSlot(slot.id); }}
                     hitSlop={8} accessibilityRole="button" accessibilityLabel={'Remove ' + slot.label}
                     style={{ width: 32, height: 40, alignItems: 'center', justifyContent: 'center' }}>
                     <Ionicons name="close" size={18} color={colors.textMuted} />

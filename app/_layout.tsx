@@ -15,6 +15,7 @@ import { useCloudSync } from '@/services/cloud/useCloudSync';
 import { initNotifications } from '@/services/notificationService';
 import { useEventAlerts } from '@/services/useEventAlerts';
 import { useAppStore, useThemePreference } from '@/store/appStore';
+import { useWelcomeSeen } from '@/store/welcomeSeen';
 import { applyTheme, colors, resolveScheme } from '@/theme';
 
 function useAuthGate(layoutSettled: boolean) {
@@ -24,26 +25,29 @@ function useAuthGate(layoutSettled: boolean) {
   // "Attempted to navigate before mounting the Root Layout component".
   const navReady = Boolean(useRootNavigationState()?.key);
   const hydrated = useAppStore((s) => s.hydrated);
+  // First open shows the welcome screen once; after that, signed-out people land on the sign-in form.
+  const welcomeHydrated = useWelcomeSeen((s) => s.hydrated);
+  const welcomeSeen = useWelcomeSeen((s) => s.seen);
   const userId = useAppStore((s) => s.currentUserId);
   const hasFamily = useAppStore((s) => Boolean(s.family && userId && s.family.memberIds.includes(userId)));
 
   useEffect(() => {
     // Wait for saved data, the navigator, and the font remount below, then redirect on the next tick
     // so the freshly mounted Stack is in place before we navigate.
-    if (!hydrated || !navReady || !layoutSettled) return;
+    if (!hydrated || !welcomeHydrated || !navReady || !layoutSettled) return;
     const inAuth = segments[0] === '(auth)';
     const inJoin = segments[0] === 'join';
     // Settings (sign out, delete account) is reachable before joining a family too.
     const inAccount = segments[0] === 'delete-account' || segments[0] === 'settings';
     const t = setTimeout(() => {
-      if (!userId && !inAuth && !inJoin) router.replace('/(auth)/sign-in'); // a join link can sign in with its code
+      if (!userId && !inAuth && !inJoin) router.replace(welcomeSeen ? '/(auth)/sign-in' : '/(auth)/welcome'); // a join link can sign in with its code
       else if (userId && !hasFamily && !inJoin && !inAccount && (segments as string[])[1] !== 'family-setup') router.replace('/(auth)/family-setup');
       else if (userId && hasFamily && inAuth) router.replace('/(tabs)');
     }, 0);
     return () => clearTimeout(t);
-  }, [hydrated, navReady, layoutSettled, userId, hasFamily, segments, router]);
+  }, [hydrated, welcomeHydrated, welcomeSeen, navReady, layoutSettled, userId, hasFamily, segments, router]);
 
-  return hydrated;
+  return hydrated && welcomeHydrated;
 }
 
 export default function RootLayout() {

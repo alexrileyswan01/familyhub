@@ -11,7 +11,6 @@ import Animated, {
 } from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
-import { haptics } from '@/services/haptics';
 import { colors, fonts, glassTint, GlassTint, inkOf, pastelOf, radius, scheme, shadow, spacing, touch, type } from '@/theme';
 import type { User } from '@/types/models';
 
@@ -131,7 +130,7 @@ export function Card({ children, style, onPress, index = 0, tint = 'clear' }: {
   return (
     <Animated.View entering={FadeIn.duration(160)}>{/* a quick, still fade: no sliding or springing when switching tabs */}
       {onPress ? (
-        <Pressable onPress={() => { haptics.tap(); onPress(); }} style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.985 : 1 }] })} accessibilityRole="button">
+        <Pressable onPress={() => { onPress(); }} style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.985 : 1 }] })} accessibilityRole="button">
           {body}
         </Pressable>
       ) : body}
@@ -160,7 +159,6 @@ export function Button({ label, onPress, variant = 'primary', icon, loading, dis
     const now = Date.now();
     if (running.current || now - lastTap.current < 700) return;
     lastTap.current = now;
-    haptics.tap();
     const result = onPress();
     if (result && typeof (result as Promise<unknown>).finally === 'function') {
       running.current = true;
@@ -192,7 +190,7 @@ export function IconButton({ icon, onPress, label, color, bg }: {
   icon: IconName; onPress: () => void; label: string; color?: string; bg?: string;
 }) {
   return (
-    <Pressable onPress={() => { haptics.tap(); onPress(); }} accessibilityRole="button" accessibilityLabel={label}
+    <Pressable onPress={() => { onPress(); }} accessibilityRole="button" accessibilityLabel={label}
       hitSlop={10} style={({ pressed }) => [{ width: touch, height: touch, borderRadius: touch / 2, alignItems: 'center', justifyContent: 'center' }, { backgroundColor: bg ?? colors.surfaceAlt, opacity: pressed ? 0.7 : 1 }]}>
       <Ionicons name={icon} size={22} color={color ?? colors.text} />
     </Pressable>
@@ -226,7 +224,7 @@ export function Chip({ label, selected, onPress, color }: {
   const c = color ?? colors.accent;
   const onC = color ? colors.white : colors.onAccent;
   return (
-    <Pressable onPress={onPress ? () => { haptics.select(); onPress(); } : undefined} accessibilityRole={onPress ? 'button' : 'text'}
+    <Pressable onPress={onPress ? () => { onPress(); } : undefined} accessibilityRole={onPress ? 'button' : 'text'}
       accessibilityState={{ selected }} hitSlop={4}
       style={({ pressed }) => [s.chip, selected && { backgroundColor: c, borderColor: c }, pressed && { opacity: 0.6 }]}>
       <Text {...safeLabel} style={{ color: selected ? onC : colors.text, fontFamily: fonts.bodyBold, fontSize: 14 }}>{label}</Text>
@@ -257,7 +255,7 @@ export function Avatar({ user, size = 44, ring, onEditPhoto }: {
   if (!onEditPhoto) return circle;
   const badge = Math.max(18, size * 0.38);
   return (
-    <Pressable onPress={() => { haptics.tap(); onEditPhoto(); }} accessibilityRole="button"
+    <Pressable onPress={() => { onEditPhoto(); }} accessibilityRole="button"
       accessibilityLabel={user?.photoUri ? `Change ${user?.name}'s photo` : `Add a photo for ${user?.name}`} hitSlop={6}>
       {circle}
       <View style={{ position: 'absolute', right: -3, bottom: -3, width: badge, height: badge, borderRadius: badge / 2,
@@ -462,7 +460,7 @@ export function Segmented<T extends string>({ options, value, onChange, style }:
       {options.map((o) => {
         const on = o.id === value;
         return (
-          <Pressable key={o.id} onPress={() => { haptics.select(); onChange(o.id); }} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={o.label}
+          <Pressable key={o.id} onPress={() => { onChange(o.id); }} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={o.label}
             style={{ flex: 1, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2, backgroundColor: on ? colors.accent : 'transparent' }}>
             <Text {...safeLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}
               style={{ fontFamily: on ? fonts.bodyBold : fonts.semibold, fontSize: 13, color: on ? colors.onAccent : colors.textMuted }}>{o.label}</Text>
@@ -481,7 +479,7 @@ export function PersonPicker({ people, value, onChange, meId }: { people: User[]
       {people.map((p) => {
         const on = p.id === value;
         return (
-          <Pressable key={p.id} onPress={() => { haptics.select(); onChange(p.id); }} accessibilityRole="tab" accessibilityState={{ selected: on }}
+          <Pressable key={p.id} onPress={() => { onChange(p.id); }} accessibilityRole="tab" accessibilityState={{ selected: on }}
             accessibilityLabel={p.id === meId ? 'My list' : p.name} style={{ alignItems: 'center', width: 64 }}>
             <View style={{ padding: 2, borderRadius: 32, borderWidth: 2, borderColor: on ? colors.primary : 'transparent' }}>
               <Avatar user={p} size={52} />

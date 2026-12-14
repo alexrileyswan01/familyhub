@@ -3,7 +3,6 @@ import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Avatar, Button, Chip, ChipRow, Field, Glass, Sheet } from '@/components/ui';
 import { toast, undoToast } from '@/components/Toast';
-import { haptics } from '@/services/haptics';
 import { cancelReminder, describeScheduleFailure, scheduleReminder } from '@/services/notificationService';
 import { dispatchZap, isZapConfigured } from '@/services/zapierService';
 import { useAppStore, useCanChangeItem, useCanToggleReminder, useFamilyMembers } from '@/store/appStore';
@@ -22,7 +21,7 @@ export function ReminderRow({ reminder, onEdit }: { reminder: ReminderItem; onEd
     // Glass, not a translucent fill + elevation: Android draws the shadow through see-through backgrounds as a stray stripe.
     <Glass rounded={radius.md} style={{ marginBottom: spacing.sm }}>
     <View style={{ flexDirection: 'row', alignItems: 'center', paddingRight: spacing.md }}>
-      <Pressable onPress={() => { if (!canToggle) return toast(NOT_YOURS_MESSAGE, 'info'); reminder.completed ? haptics.tap() : haptics.success(); toggle(reminder.id); }}
+      <Pressable onPress={() => { if (!canToggle) return toast(NOT_YOURS_MESSAGE, 'info'); toggle(reminder.id); }}
         accessibilityRole="checkbox" accessibilityState={{ checked: reminder.completed, disabled: !canToggle }} accessibilityLabel={reminder.title}
         style={{ width: touch + 8, height: touch + 8, alignItems: 'center', justifyContent: 'center' }}>
         <Ionicons name={reminder.completed ? 'checkmark-circle' : 'ellipse-outline'} size={28} color={reminder.completed ? colors.sage : colors.border} />
@@ -68,7 +67,6 @@ export function ReminderEditor({ visible, onClose, initial }: { visible: boolean
     const assignee = members.find((m) => m.id === assignedMemberId);
     if (assignee && isZapConfigured('reminder.dispatch')) dispatchZap({ type: 'reminder.dispatch', reminder: saved, assigneeName: assignee.name, assigneeEmail: assignee.email });
     setBusy(false);
-    haptics.success();
     toast(describeScheduleFailure(sched) ?? 'Reminder set! 🔔', sched.ok ? 'success' : 'info');
     onClose();
   };
