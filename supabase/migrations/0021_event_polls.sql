@@ -74,10 +74,6 @@ language sql stable security definer set search_path = public as $$
       and p.status = 'open' and (p.closes_at is null or p.closes_at > now())
   )
 $$;
-create or replace function private.poll_open(pol uuid) returns boolean
-language sql stable security definer set search_path = public as $$
-  select exists (select 1 from public.event_polls p where p.id = pol and p.status = 'open')
-$$;
 -- Host rule: like events (0018), adults/admins manage any poll, kids and guests only their own.
 create or replace function private.can_manage_poll(pol uuid) returns boolean
 language sql stable security definer set search_path = public as $$
@@ -87,8 +83,8 @@ language sql stable security definer set search_path = public as $$
       and (not private.is_limited_editor(p.family_id) or p.created_by = private.my_member_id(p.family_id))
   )
 $$;
-revoke execute on function private.poll_votable(uuid, uuid, uuid), private.poll_open(uuid), private.can_manage_poll(uuid) from public, anon;
-grant execute on function private.poll_votable(uuid, uuid, uuid), private.poll_open(uuid), private.can_manage_poll(uuid) to authenticated;
+revoke execute on function private.poll_votable(uuid, uuid, uuid), private.can_manage_poll(uuid) from public, anon;
+grant execute on function private.poll_votable(uuid, uuid, uuid), private.can_manage_poll(uuid) to authenticated;
 
 -- ---------- Access: read your family's polls; write polls and options only through the functions ----------
 revoke all on public.event_polls, public.event_date_options, public.event_date_votes from anon, authenticated;
@@ -112,8 +108,9 @@ create policy "vote for myself" on public.event_date_votes for insert
 create policy "change my vote" on public.event_date_votes for update
   using (member_id = private.my_member_id(family_id))
   with check (member_id = private.my_member_id(family_id) and private.poll_votable(option_id, poll_id, family_id));
+-- Results freeze at the deadline: after it you can't change or clear a vote either.
 create policy "clear my vote" on public.event_date_votes for delete
-  using (member_id = private.my_member_id(family_id) and private.poll_open(poll_id));
+  using (member_id = private.my_member_id(family_id) and private.poll_votable(option_id, poll_id, family_id));
 
 -- ---------- Start a poll ----------
 -- options: a JSON list like [{"starts_at": "2026-12-19T18:00:00Z", "all_day": false}, ...]
@@ -128,16 +125,23 @@ begin
   if jsonb_typeof(poll_options) is distinct from 'array' then raise exception 'Pick a few times' using errcode = '22023'; end if;
   n := jsonb_array_length(poll_options);
   if n not between 2 and 8 then raise exception 'Pick 2 to 8 times' using errcode = '22023'; end if;
+  if coalesce(poll_minutes, 60) not between 15 and 1440 then raise exception 'A poll''s event can last 15 minutes to a day' using errcode = '22023'; end if;
+  perform pg_advisory_xact_lock(hashtext('event_polls:' || fam::text)); -- so two people can't both slip past the cap below
   if (select count(*) from public.event_polls where family_id = fam and status = 'open') >= 10 then
     raise exception 'Close an open poll before starting another' using errcode = '54000';
   end if;
   if exists (select 1 from jsonb_array_elements(poll_options) e where (e->>'starts_at')::timestamptz <= now()) then
     raise exception 'Pick times in the future' using errcode = '22023';
   end if;
+  if exists (select 1 from jsonb_array_elements(poll_options) e where (e->>'starts_at')::timestamptz > now() + interval '400 days') then
+    raise exception 'Pick times within the next year' using errcode = '22023';
+  end if;
   if (select count(distinct (e->>'starts_at')::timestamptz) from jsonb_array_elements(poll_options) e) <> n then
     raise exception 'Each time can be listed once' using errcode = '22023';
   end if;
-  if voting_closes is not null and voting_closes <= now() then raise exception 'The deadline has to be in the future' using errcode = '22023'; end if;
+  if voting_closes is not null and (voting_closes <= now() or voting_closes > now() + interval '400 days') then
+    raise exception 'The deadline has to be within the next year' using errcode = '22023';
+  end if;
   insert into public.event_polls (family_id, title, duration_minutes, closes_at, created_by)
     values (fam, btrim(poll_title), coalesce(poll_minutes, 60), voting_closes, me) returning id into pid;
   insert into public.event_date_options (poll_id, family_id, starts_at, all_day, position)
@@ -148,7 +152,9 @@ end $$;
 
 -- ---------- Close it: the host picks the time, the event is made ----------
 -- Returns the new event's id. Yes voters are put on the event as suggestions; no RSVPs are written.
--- The event's creator is whoever closes the poll (the events trigger from 0018 records that).
+-- The event keeps the poll's creator (so a kid who planned it can still edit it), as 0018's trigger allows
+-- when an adult/admin closes it; a kid closing their own poll is the creator anyway. If the creator has left,
+-- whoever closes it becomes the creator.
 create or replace function public.close_event_poll(poll_id uuid, option_id uuid)
 returns uuid language plpgsql security definer set search_path = public as $$
 declare p public.event_polls; o public.event_date_options; eid uuid; yes_ids uuid[];
@@ -161,10 +167,10 @@ begin
   if o.id is null then raise exception 'Pick one of the poll''s times' using errcode = '22023'; end if;
   select coalesce(array_agg(v.member_id order by v.member_id), '{}') into yes_ids
     from public.event_date_votes v where v.option_id = o.id and v.vote = 'yes';
-  insert into public.events (family_id, title, kind, starts_at, ends_at, all_day, assigned_member_ids)
+  insert into public.events (family_id, title, kind, starts_at, ends_at, all_day, assigned_member_ids, created_by)
     values (p.family_id, p.title, 'event', o.starts_at,
             case when o.all_day then null else o.starts_at + make_interval(mins => p.duration_minutes) end,
-            o.all_day, yes_ids)
+            o.all_day, yes_ids, p.created_by)
     returning id into eid;
   update public.event_polls set status = 'closed', chosen_option_id = o.id, event_id = eid, closed_at = now() where id = p.id;
   return eid;
@@ -174,6 +180,9 @@ end $$;
 create or replace function public.delete_event_poll(poll_id uuid)
 returns void language plpgsql security definer set search_path = public as $$
 begin
+  if not exists (select 1 from public.event_polls p where p.id = delete_event_poll.poll_id and private.is_member(p.family_id)) then
+    raise exception 'That poll is gone' using errcode = 'P0002';
+  end if;
   if not private.can_manage_poll(delete_event_poll.poll_id) then
     raise exception 'Only the host can delete this poll' using errcode = '42501';
   end if;
@@ -194,4 +203,10 @@ drop trigger if exists event_date_votes_delete_pulse on public.event_date_votes;
 create trigger event_date_votes_delete_pulse after delete on public.event_date_votes
   referencing old table as old_rows for each statement execute function private.touch_family_on_delete();
 
-alter publication supabase_realtime add table public.event_polls, public.event_date_options, public.event_date_votes;
+-- (re-runnable: a table that is already published is skipped)
+do $$ declare t text; begin
+  foreach t in array array['event_polls', 'event_date_options', 'event_date_votes'] loop
+    begin execute format('alter publication supabase_realtime add table public.%I', t);
+    exception when duplicate_object then null; end;
+  end loop;
+end $$;

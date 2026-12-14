@@ -71,11 +71,11 @@ select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
 select 'TEST poll saved with trimmed title and three options', (select title from event_polls) = 'Game night'
   and (select count(*) from event_date_options) = 3 and (select all_day from event_date_options where position = 2) as pass;
 select 'TEST options are real timestamps with a time zone', (select data_type from information_schema.columns where table_name = 'event_date_options' and column_name = 'starts_at') = 'timestamp with time zone' as pass;
-select 'TEST one option is not enough', pg_temp.fails(format('select public.create_event_poll(%L, ''x'', %L::jsonb)', pg_temp.id('fam'), '[{"starts_at":"2099-01-01T10:00:00Z"}]')) as pass;
+select 'TEST one option is not enough', pg_temp.fails(format('select public.create_event_poll(%L, ''x'', %L::jsonb)', pg_temp.id('fam'), '[{"starts_at":"2027-01-01T10:00:00Z"}]')) as pass;
 select 'TEST nine options are too many', pg_temp.fails(format('select public.create_event_poll(%L, ''x'', (select jsonb_agg(jsonb_build_object(''starts_at'', now() + (g || '' days'')::interval)) from generate_series(1, 9) g))', pg_temp.id('fam'))) as pass;
-select 'TEST past times refused', pg_temp.fails(format('select public.create_event_poll(%L, ''x'', %L::jsonb)', pg_temp.id('fam'), '[{"starts_at":"2001-01-01T10:00:00Z"},{"starts_at":"2099-01-01T10:00:00Z"}]')) as pass;
-select 'TEST the same time twice refused', pg_temp.fails(format('select public.create_event_poll(%L, ''x'', %L::jsonb)', pg_temp.id('fam'), '[{"starts_at":"2099-01-01T10:00:00Z"},{"starts_at":"2099-01-01T10:00:00Z"}]')) as pass;
-select 'TEST blank title refused', pg_temp.fails(format('select public.create_event_poll(%L, ''   '', %L::jsonb)', pg_temp.id('fam'), '[{"starts_at":"2099-01-01T10:00:00Z"},{"starts_at":"2099-01-02T10:00:00Z"}]')) as pass;
+select 'TEST past times refused', pg_temp.fails(format('select public.create_event_poll(%L, ''x'', %L::jsonb)', pg_temp.id('fam'), '[{"starts_at":"2001-01-01T10:00:00Z"},{"starts_at":"2027-01-01T10:00:00Z"}]')) as pass;
+select 'TEST the same time twice refused', pg_temp.fails(format('select public.create_event_poll(%L, ''x'', %L::jsonb)', pg_temp.id('fam'), '[{"starts_at":"2027-01-01T10:00:00Z"},{"starts_at":"2027-01-01T10:00:00Z"}]')) as pass;
+select 'TEST blank title refused', pg_temp.fails(format('select public.create_event_poll(%L, ''   '', %L::jsonb)', pg_temp.id('fam'), '[{"starts_at":"2027-01-01T10:00:00Z"},{"starts_at":"2027-01-02T10:00:00Z"}]')) as pass;
 select 'TEST nobody writes polls or options directly', pg_temp.fails(format('insert into event_polls (family_id, title) values (%L, ''x'')', pg_temp.id('fam')))
   and pg_temp.fails(format('update event_polls set title = ''hacked'' where id = %L', pg_temp.id('poll')))
   and pg_temp.fails(format('insert into event_date_options (poll_id, family_id, starts_at) values (%L, %L, now())', pg_temp.id('poll'), pg_temp.id('fam')))
@@ -113,7 +113,7 @@ select pg_temp.as_user('77777777-7777-7777-7777-777777777777');
 insert into t select 'fam2', public.create_family('Others', 'Olly', 'x')::text;
 select 'TEST another family sees no polls, options or votes', (select count(*) from event_polls) = 0 and (select count(*) from event_date_options) = 0 and (select count(*) from event_date_votes) = 0 as pass;
 select 'TEST another family cannot vote, start, close or delete here', pg_temp.fails(format('insert into event_date_votes values (%L, %L, %L, %L, ''yes'')', pg_temp.id('o1'), pg_temp.id('poll'), pg_temp.id('fam'), pg_temp.id('fam2')))
-  and pg_temp.fails(format('select public.create_event_poll(%L, ''x'', %L::jsonb)', pg_temp.id('fam'), '[{"starts_at":"2099-01-01T10:00:00Z"},{"starts_at":"2099-01-02T10:00:00Z"}]'))
+  and pg_temp.fails(format('select public.create_event_poll(%L, ''x'', %L::jsonb)', pg_temp.id('fam'), '[{"starts_at":"2027-01-01T10:00:00Z"},{"starts_at":"2027-01-02T10:00:00Z"}]'))
   and pg_temp.fails(format('select public.close_event_poll(%L, %L)', pg_temp.id('poll'), pg_temp.id('o1')))
   and pg_temp.fails(format('select public.delete_event_poll(%L)', pg_temp.id('poll'))) as pass;
 reset role;
@@ -147,25 +147,33 @@ select 'TEST deleting the poll keeps the event', (select count(*) from events wh
 
 -- ---------- Kids host their own; deadline; the open-poll cap ----------
 select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
-insert into t select 'kidpoll', public.create_event_poll(pg_temp.id('fam'), 'Movie?', '[{"starts_at":"2099-01-01T10:00:00Z"},{"starts_at":"2099-01-02T10:00:00Z"}]'::jsonb, 120, now() + interval '1 day')::text;
+insert into t select 'kidpoll', public.create_event_poll(pg_temp.id('fam'), 'Movie?', '[{"starts_at":"2027-01-01T10:00:00Z"},{"starts_at":"2027-01-02T10:00:00Z"}]'::jsonb, 120, now() + interval '1 day')::text;
 reset role;
 insert into t select 'ko1', id::text from event_date_options where poll_id = pg_temp.id('kidpoll') and position = 0;
 set role authenticated;
 select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
 select 'TEST an adult can close a kid''s poll', public.close_event_poll(pg_temp.id('kidpoll'), pg_temp.id('ko1')) is not null as pass;
+select 'TEST the kid who planned it stays the event''s creator', (select created_by = pg_temp.id('kid') from events where title = 'Movie?') as pass;
 select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
-insert into t select 'kidpoll2', public.create_event_poll(pg_temp.id('fam'), 'Pizza?', '[{"starts_at":"2099-01-01T10:00:00Z"},{"starts_at":"2099-01-02T10:00:00Z"}]'::jsonb, 60, now() + interval '1 day')::text;
+select 'TEST the kid can still edit that event', pg_temp.changed('update events set notes = ''popcorn'' where title = ''Movie?''') = 1 as pass;
+select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
+select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+insert into t select 'kidpoll2', public.create_event_poll(pg_temp.id('fam'), 'Pizza?', '[{"starts_at":"2027-01-01T10:00:00Z"},{"starts_at":"2027-01-02T10:00:00Z"}]'::jsonb, 60, now() + interval '1 day')::text;
 reset role;
 insert into t select 'kp2o', id::text from event_date_options where poll_id = pg_temp.id('kidpoll2') and position = 0;
+insert into event_date_votes values (pg_temp.id('kp2o'), pg_temp.id('kidpoll2'), pg_temp.id('fam'), pg_temp.id('dan'), 'yes');
 update event_polls set closes_at = now() - interval '1 minute' where id = pg_temp.id('kidpoll2');
 set role authenticated;
 select pg_temp.as_user('22222222-2222-2222-2222-222222222222');
 select 'TEST no votes after the deadline', pg_temp.fails(format('insert into event_date_votes values (%L, %L, %L, %L, ''yes'')', pg_temp.id('kp2o'), pg_temp.id('kidpoll2'), pg_temp.id('fam'), pg_temp.id('dan'))) as pass;
+select 'TEST nor can a vote be cleared after the deadline', pg_temp.changed(format('delete from event_date_votes where member_id = %L and poll_id = %L', pg_temp.id('dan'), pg_temp.id('kidpoll2'))) = 0 as pass;
 select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
 select 'TEST the kid can close their own poll', public.close_event_poll(pg_temp.id('kidpoll2'), pg_temp.id('kp2o')) is not null as pass;
 select public.delete_event_poll(pg_temp.id('kidpoll2'));
 select 'TEST the kid can delete their own poll', (select count(*) from event_polls where id = pg_temp.id('kidpoll2')) = 0 as pass;
 select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
-select count(public.create_event_poll(pg_temp.id('fam'), 'Poll ' || g, '[{"starts_at":"2099-01-01T10:00:00Z"},{"starts_at":"2099-01-02T10:00:00Z"}]'::jsonb)) from generate_series(1, 10) g;
-select 'TEST at most 10 open polls', pg_temp.fails(format('select public.create_event_poll(%L, ''one too many'', %L::jsonb)', pg_temp.id('fam'), '[{"starts_at":"2099-01-01T10:00:00Z"},{"starts_at":"2099-01-02T10:00:00Z"}]')) as pass;
+select count(public.create_event_poll(pg_temp.id('fam'), 'Poll ' || g, '[{"starts_at":"2027-01-01T10:00:00Z"},{"starts_at":"2027-01-02T10:00:00Z"}]'::jsonb)) from generate_series(1, 10) g;
+select 'TEST times more than a year out are refused', pg_temp.fails(format('select public.create_event_poll(%L, ''x'', %L::jsonb)', pg_temp.id('fam'), '[{"starts_at":"2099-01-01T10:00:00Z"},{"starts_at":"2099-01-02T10:00:00Z"}]')) as pass;
+select 'TEST a missing poll says so', pg_temp.fails(format('select public.delete_event_poll(%L)', gen_random_uuid())) as pass;
+select 'TEST at most 10 open polls', pg_temp.fails(format('select public.create_event_poll(%L, ''one too many'', %L::jsonb)', pg_temp.id('fam'), '[{"starts_at":"2027-01-01T10:00:00Z"},{"starts_at":"2027-01-02T10:00:00Z"}]')) as pass;
 reset role;

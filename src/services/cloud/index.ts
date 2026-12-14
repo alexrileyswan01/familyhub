@@ -393,8 +393,10 @@ export interface PollsSnapshot { polls: EventPoll[]; options: PollOption[]; vote
 /** The database says a table or function isn't there (migration 0021 not applied yet), as opposed to being offline. */
 const isMissing = (e: unknown) => {
   const x = e as { code?: string; message?: string } | null;
+  // Codes first. The message check is narrow on purpose: a missing column (PGRST204, "column ... does not exist")
+  // is a real error to surface, not "polls aren't switched on yet".
   return Boolean(x && (x.code === '42P01' || x.code === 'PGRST205' || x.code === 'PGRST202' || x.code === '42883'
-    || /does not exist|schema cache|could not find the (table|function)/i.test(x.message ?? '')));
+    || /relation .* does not exist|could not find the (table|function)/i.test(x.message ?? '')));
 };
 const pollFromRow = (r: Row): EventPoll => ({
   id: r.id, familyId: r.family_id, title: r.title, durationMinutes: r.duration_minutes, status: r.status,
@@ -409,13 +411,26 @@ const voteFromRow = (r: Row): PollVote => ({ optionId: r.option_id, pollId: r.po
  * app can hide "Find a time". Any other failure (offline, a server error) is an error, not "missing".
  */
 export const fetchPolls = (familyId: ID) => wrap<PollsSnapshot | null>(async () => {
-  const [p, o, v] = await Promise.all([
-    supabase.from('event_polls').select('*').eq('family_id', familyId).order('created_at', { ascending: false }).limit(40),
-    supabase.from('event_date_options').select('*').eq('family_id', familyId).order('position'),
-    supabase.from('event_date_votes').select('*').eq('family_id', familyId),
-  ]);
-  for (const r of [p, o, v]) if (r.error) { if (isMissing(r.error)) return null; throw r.error; }
-  return { polls: (p.data as Row[]).map(pollFromRow), options: (o.data as Row[]).map(optionFromRow), votes: (v.data as Row[]).map(voteFromRow) };
+  const p = await supabase.from('event_polls').select('*').eq('family_id', familyId).order('created_at', { ascending: false }).limit(30);
+  if (p.error) { if (isMissing(p.error)) return null; throw p.error; }
+  const pollRows = p.data as Row[];
+  if (!pollRows.length) return { polls: [], options: [], votes: [] };
+  const ids = pollRows.map((r) => r.id as string);
+  // Options and votes only for these polls, read page by page: the API returns at most 1000 rows per request,
+  // and a silently cut-off list would give wrong tallies.
+  const all = async (table: string, order: string[]) => {
+    const rows: Row[] = [];
+    for (let from = 0; ; from += 1000) {
+      let q = supabase.from(table).select('*').in('poll_id', ids);
+      for (const o of order) q = q.order(o);
+      const r = await q.range(from, from + 999);
+      if (r.error) throw r.error;
+      rows.push(...(r.data as Row[]));
+      if ((r.data as Row[]).length < 1000) return rows;
+    }
+  };
+  const [o, v] = await Promise.all([all('event_date_options', ['poll_id', 'position']), all('event_date_votes', ['poll_id', 'option_id', 'member_id'])]);
+  return { polls: pollRows.map(pollFromRow), options: o.map(optionFromRow), votes: v.map(voteFromRow) };
 });
 export const createPoll = (familyId: ID, title: string, options: { start: string; allDay: boolean }[], minutes: number, closesAt?: string) =>
   wrap(async () => must(await supabase.rpc('create_event_poll', {

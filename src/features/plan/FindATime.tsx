@@ -255,7 +255,7 @@ function PollDetail({ poll, onGone }: { poll: EventPoll; onGone: () => void }) {
         </Glass>
       ) : (
         <Text style={[type.small, { marginBottom: spacing.md }]}>
-          {open ? 'Tap Yes or Maybe on every time that could work. No answer means you can’t make it.' : 'Voting has ended.'}
+          {open ? 'Tap Yes or Maybe on every time that could work (tap again to clear). No answer means you can’t make it.' : 'Voting has ended.'}
           {open && tie ? ' It’s a tie, so the host picks.' : ''}
           {open && waiting.length > 0 ? ' Waiting on ' + waiting.map(firstName).join(', ') + '.' : ''}
         </Text>
