@@ -193,3 +193,36 @@ export interface GameSession {
   startedAt: ISODate;
   finishedAt?: ISODate;
 }
+
+// ---------- "Find a time" polls (migration 0021) ----------
+export type PollVoteKind = 'yes' | 'maybe'; // no vote = can't make it
+
+export interface EventPoll {
+  id: ID;
+  familyId: ID;
+  title: string;
+  durationMinutes: number;
+  status: 'open' | 'closed';
+  closesAt?: ISODate;
+  /** The event made when the poll closed. */
+  eventId?: ID;
+  chosenOptionId?: ID;
+  createdBy?: ID;
+  createdAt: ISODate;
+}
+
+/** One candidate time. Stored as a real instant, so each phone shows it in its own time zone. */
+export interface PollOption {
+  id: ID;
+  pollId: ID;
+  start: ISODate;
+  allDay: boolean;
+  position: number;
+}
+
+export interface PollVote {
+  optionId: ID;
+  pollId: ID;
+  memberId: ID;
+  vote: PollVoteKind;
+}

@@ -17,6 +17,8 @@ import {
   summarizeSlots,
 } from '../src/features/calendar-reminders/booking.ts';
 import { rsvpFromRow, rsvpToRow, slotFromRow, slotToRow } from '../src/services/cloud/mappers.ts';
+import { applyVote, buildSamplePoll, canManagePoll, isTie, isVotingOpen, leadingOptions, needsConfirm, nextVote, pollProblem, pollsNeedingMyVote, rankOptions, suggestedOption, tallyOption, waitingOn, yesVoters } from '../src/features/plan/pollLogic.ts';
+
 import { availabilityGrid, everyoneFree, statusFor, touchesDay, visibleMemberIds, weekDays } from '../src/features/plan/availability.ts';
 
 import {
@@ -464,6 +466,68 @@ test('cloud: rsvp and slot rows round trip, claims are never written directly', 
   assert.equal('claimed_by' in s, false);
   assert.deepEqual(slotFromRow({ ...s, claimed_by: null, created_by: 'h' }), { id: 's', eventId: 'e', label: 'Dessert', position: 2, claimedById: undefined, createdBy: 'h' });
   assert.deepEqual(Object.keys(slotToRow({ label: 'Pie' })).sort(), ['label', 'updated_at']); // a rename sends only the label
+});
+
+// ---- Plan: Find a time polls ----
+test('polls: tally, ranking, leader and ties (the host breaks ties)', () => {
+  const { poll, options, votes } = buildSamplePoll('f');
+  assert.deepEqual(tallyOption(votes, 'po2'), { yes: 4, maybe: 1 });
+  assert.deepEqual(rankOptions(options, votes).map((r) => r.option.id), ['po2', 'po1', 'po3']);
+  assert.deepEqual(leadingOptions(options, votes).map((o) => o.id), ['po2']);
+  assert.equal(suggestedOption(options, votes)?.id, 'po2');
+  assert.equal(isTie(options, votes), false);
+  // Maria joins po1 with Yes votes until it ties po2: 4 yes, 1 maybe each. No option is preselected.
+  let v = applyVote(votes, { optionId: 'po1', pollId: poll.id }, 'u_maria', 'yes');
+  v = applyVote(v, { optionId: 'po1', pollId: poll.id }, 'u_leo', 'yes');
+  v = applyVote(v, { optionId: 'po1', pollId: poll.id }, 'u_joe', 'yes');
+  assert.deepEqual(tallyOption(v, 'po1'), { yes: 4, maybe: 2 });
+  v = applyVote(v, { optionId: 'po1', pollId: poll.id }, 'u_rosa', null); // Rosa can't make po1 after all
+  assert.deepEqual(tallyOption(v, 'po1'), { yes: 4, maybe: 1 });
+  assert.equal(isTie(options, v), true);
+  assert.equal(suggestedOption(options, v), undefined);
+  assert.deepEqual(leadingOptions(options, []), []); // nobody voted: no leader
+});
+
+test('polls: votes replace, clear and only the caller changes', () => {
+  assert.equal(nextVote(undefined, 'yes'), 'yes');
+  assert.equal(nextVote('yes', 'yes'), null); // same answer again clears it
+  assert.equal(nextVote('yes', 'maybe'), 'maybe');
+  const v1 = applyVote([], { optionId: 'a', pollId: 'p' }, 'm1', 'maybe');
+  const v2 = applyVote(v1, { optionId: 'a', pollId: 'p' }, 'm1', 'yes');
+  assert.deepEqual(v2.map((x) => x.vote), ['yes']);
+  assert.deepEqual(applyVote(v2, { optionId: 'a', pollId: 'p' }, 'm2', 'yes').length, 2);
+  assert.deepEqual(yesVoters(v2, 'a'), ['m1']);
+  assert.deepEqual(waitingOn(['m1', 'm2'], v2, 'p'), ['m2']);
+});
+
+test('polls: who is the host, when voting is open, who must confirm', () => {
+  const poll = { id: 'p', familyId: 'f', title: 'x', durationMinutes: 60, status: 'open' as const, createdBy: 'kid', createdAt: '' };
+  assert.equal(canManagePoll(false, 'dad', poll), true);   // adults manage any poll
+  assert.equal(canManagePoll(true, 'kid', poll), true);    // a kid manages their own
+  assert.equal(canManagePoll(true, 'other-kid', poll), false);
+  assert.equal(isVotingOpen(poll), true);
+  assert.equal(isVotingOpen({ ...poll, closesAt: new Date(Date.now() - 1000).toISOString() }), false);
+  assert.equal(isVotingOpen({ ...poll, status: 'closed' }), false);
+  const closed = { ...poll, status: 'closed' as const, eventId: 'e1', chosenOptionId: 'a' };
+  const votes = [{ optionId: 'a', pollId: 'p', memberId: 'm1', vote: 'yes' as const }, { optionId: 'a', pollId: 'p', memberId: 'm2', vote: 'maybe' as const }];
+  assert.equal(needsConfirm(closed, votes, [], 'm1'), true);                                  // Yes voter, no answer yet
+  assert.equal(needsConfirm(closed, votes, [{ eventId: 'e1', memberId: 'm1' }], 'm1'), false); // already answered
+  assert.equal(needsConfirm(closed, votes, [], 'm2'), false);                                  // Maybe voters aren't suggested
+  assert.equal(needsConfirm(poll, votes, [], 'm1'), false);                                    // still open
+  const p = pollsNeedingMyVote([poll], votes, 'm9');
+  assert.equal(p.length, 1);
+  assert.equal(pollsNeedingMyVote([poll], votes, 'm1').length, 0);
+});
+
+test('polls: a new poll needs 2 to 8 future, different times', () => {
+  const now = Date.UTC(2026, 11, 14);
+  const t = (d: number) => ({ start: new Date(now + d * 864e5).toISOString() });
+  assert.equal(pollProblem('Game night', [t(1), t(2)], now), null);
+  assert.match(pollProblem('', [t(1), t(2)], now)!, /title/);
+  assert.match(pollProblem('x', [t(1)], now)!, /at least 2/);
+  assert.match(pollProblem('x', Array.from({ length: 9 }, (_, i) => t(i + 1)), now)!, /Up to 8/);
+  assert.match(pollProblem('x', [t(-1), t(2)], now)!, /future/);
+  assert.match(pollProblem('x', [t(1), t(1)], now)!, /once/);
 });
 
 test('guest links: a guest-held slot is taken; only the host can free it', () => {

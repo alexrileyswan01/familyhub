@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { Screen, Segmented } from '@/components/ui';
 import { CalendarView, RoundButton, type CalendarRequest } from '@/features/calendar-reminders/CalendarView';
+import { FindATimeCard } from './FindATime';
 import { TodosView } from '@/features/calendar-reminders/TodosView';
 import { planIntent, type PlanView } from './planLogic';
 import { WhosFreeView } from './WhosFreeView';
@@ -39,7 +40,11 @@ export default function PlanScreen() {
       : undefined}>
       <Segmented value={view} onChange={setView} options={[{ id: 'calendar', label: 'Calendar' }, { id: 'free', label: 'Who’s free' }, { id: 'todos', label: 'To-dos' }]} />
       {/* Both stay mounted so switching back and forth keeps the picked day and filter. */}
-      <View style={{ display: view === 'calendar' ? 'flex' : 'none' }}><CalendarView showMonth={showMonth} request={calRequest} /></View>
+      <View style={{ display: view === 'calendar' ? 'flex' : 'none' }}>
+        {/* Hidden until the database has polls (migration 0021). */}
+        <FindATimeCard />
+        <CalendarView showMonth={showMonth} request={calRequest} />
+      </View>
       <View style={{ display: view === 'todos' ? 'flex' : 'none' }}><TodosView request={todoRequest} /></View>
       {view === 'free' && <WhosFreeView onPlanDay={(day) => {
         // a new event on that day, at 6 PM as a friendly default
