@@ -3,13 +3,13 @@ import { Tabs } from 'expo-router';
 import type { BottomTabBarButtonProps } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
 import React, { useState } from 'react';
-import { Easing, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { BottomTabBar } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { QuickAddSheet } from '@/components/QuickAddSheet';
-import { BouncyTabIcon, GlidingPill, MeasuredTabButton, PillTarget, PlusButton, TabPillProvider, useTabBarRef } from '@/components/TabMotion';
+import { BouncyTabIcon, GlidingPill, MeasuredTabButton, PillTarget, PlusButton, TabPillProvider, tabFadeOptions, useTabBarRef } from '@/components/TabMotion';
 import { useBlur } from '@/components/ui';
 import { haptics } from '@/services/haptics';
 import { colors, fonts, scheme } from '@/theme';
@@ -84,13 +84,9 @@ export default function TabsLayout() {
         screenListeners={{ tabPress: () => haptics.select() }}
         screenOptions={{
           headerShown: false,
-          // Switching sections cross-fades quietly: no sliding or shaking. About 230ms (was the 150ms default).
-          // With the phone's reduce-motion setting on, tabs switch instantly.
-          animation: reduced ? 'none' : 'fade',
-          transitionSpec: {
-            animation: 'timing',
-            config: { duration: 230, easing: Easing.out(Easing.cubic) },
-          },
+          // Switching sections: a ~300ms fade with a small rise (see tabFadeOptions). It also runs with the
+          // phone's reduce-motion setting on, just plainer and shorter, so tabs never just snap.
+          ...tabFadeOptions(reduced),
           lazy: false, // build every section at launch so the first tap on Plan or Gifts is instant
           tabBarHideOnKeyboard: true, // get the floating bar out of the way while typing
           tabBarActiveTintColor: colors.tabActive,
