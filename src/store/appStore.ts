@@ -6,13 +6,14 @@ import { toast } from '@/components/Toast';
 import { buildSampleFamily } from '@/data/seed';
 import * as cloud from '@/services/cloud';
 import {
-  eventToRow, groupToRow, ideaToRow, memberToRow, reminderToRow,
+  eventToRow, groupToRow, ideaToRow, memberToRow, reminderToRow, slotToRow,
 } from '@/services/cloud/mappers';
+import { applyRsvp, slotsFor } from '@/features/calendar-reminders/booking';
 import { canChangeItem, canToggleReminder, isLimitedEditor, isToggleOnlyPatch, NOT_YOURS_MESSAGE } from '@/services/editRights';
 import { cancelAllReminders, syncReminderAlerts } from '@/services/notificationService';
 import type {
-  ChatMessage, ConnectedRetailerAccount, FamilyEvent, FamilyInvite, FamilyRole, FamilySpace,
-  GameSession, GiftAssignment, GiftIdea, GiftingGroup, ID, InviteChannel, ReminderItem, User,
+  ChatMessage, ConnectedRetailerAccount, EventRsvp, EventSlot, FamilyEvent, FamilyInvite, FamilyRole, FamilySpace,
+  GameSession, GiftAssignment, GiftIdea, GiftingGroup, ID, InviteChannel, ReminderItem, RsvpStatus, User,
 } from '@/types/models';
 import { makeId, makeInviteCode, nowISO } from '@/utils/id';
 import { avatarPalette, ThemePreference } from '@/theme';
@@ -37,6 +38,11 @@ interface AppState {
   // calendar & reminders
   events: FamilyEvent[];
   reminders: ReminderItem[];
+  // RSVPs and sign-up slots on events (the bookable calendar)
+  rsvps: EventRsvp[];
+  slots: EventSlot[];
+  /** Shared families: false until the database has the RSVP/slot tables (migration 0020). Always true in the sample family. */
+  bookingReady: boolean;
   // gifting
   groups: GiftingGroup[];
   ideas: GiftIdea[];
@@ -88,6 +94,17 @@ interface AppState {
   /** Put back something just deleted (the Undo button on the toast). Keeps the same id. */
   restoreEvent: (e: FamilyEvent) => void;
 
+  /** Your own RSVP on an event; null clears it. */
+  setRsvp: (eventId: ID, status: RsvpStatus | null) => void;
+  /** Host: add sign-up slots to an event (after the event itself is saved). */
+  addSlots: (eventId: ID, labels: string[]) => void;
+  /** Host: rename a slot. */
+  renameSlot: (id: ID, label: string) => void;
+  /** Host: remove a slot. */
+  removeSlot: (id: ID) => void;
+  /** Claim an open slot, let go of your own, or (host) free someone else's. */
+  toggleSlot: (id: ID) => Promise<void>;
+
   addReminder: (r: Draft<ReminderItem>) => ReminderItem;
   updateReminder: (id: ID, patch: Partial<ReminderItem>) => void;
   toggleReminder: (id: ID) => void;
@@ -119,7 +136,7 @@ interface AppState {
 }
 
 const empty = {
-  currentUserId: null, users: {}, family: null, invites: [], events: [], reminders: [], groups: [],
+  currentUserId: null, users: {}, family: null, invites: [], events: [], reminders: [], rsvps: [] as EventRsvp[], slots: [] as EventSlot[], bookingReady: true, groups: [],
   ideas: [], assignments: [], accounts: [], messages: [], sessions: [], mode: null as DataMode | null, isGuest: false,
 };
 
@@ -132,6 +149,11 @@ const removeTracked = (table: Parameters<typeof cloud.cloudWrite.remove>[0], id:
   return p;
 };
 const afterDelete = (id: ID) => pendingDeletes.get(id) ?? Promise.resolve();
+// New events still on their way to the server, so slots added straight away wait for their event.
+const pendingInserts = new Map<string, Promise<unknown>>();
+const afterInsert = (id: ID) => pendingInserts.get(id) ?? Promise.resolve();
+// What an event delete took with it (its slots and RSVPs), so Undo can put them back.
+const deletedExtras = new Map<string, { slots: EventSlot[]; rsvps: EventRsvp[] }>();
 
 /** Send a change to Supabase. If it fails, say so and reload, so the phone never drifts from the family copy. */
 const save = (p: Promise<cloud.CloudResult<unknown>>) => {
@@ -221,6 +243,7 @@ export const useAppStore = create<AppState>()(
             events: snap.events.map((e) => ({ ...e, deviceCalendarEventId: deviceCal[e.id] })),
             reminders: snap.reminders.map((r) => ({ ...r, notificationId: notif[r.id] })),
             groups: snap.groups, ideas: snap.ideas,
+            rsvps: snap.rsvps, slots: snap.slots, bookingReady: snap.bookingReady,
             assignments: snap.assignments.map((a) => ({ ...a, revealed: a.revealed || seen.has(a.id) })),
             // carry the appearance choice over from the placeholder account to the real member
             themeByUser: placeholder && s.themeByUser[placeholder] ? { ...s.themeByUser, [snap.meId]: s.themeByUser[placeholder] } : s.themeByUser,
@@ -330,7 +353,7 @@ export const useAppStore = create<AppState>()(
           set({
             ...empty,
             users: Object.fromEntries(seed.users.map((u) => [u.id, u])),
-            family: seed.family, events: seed.events, reminders: seed.reminders, groups: seed.groups,
+            family: seed.family, events: seed.events, reminders: seed.reminders, rsvps: seed.rsvps, slots: seed.slots, groups: seed.groups,
             ideas: seed.ideas, accounts: seed.accounts, currentUserId: seed.currentUserId, mode: 'demo',
           });
         },
@@ -385,7 +408,12 @@ export const useAppStore = create<AppState>()(
         addEvent: (e) => {
           const event: FamilyEvent = { ...e, id: makeId('evt'), familyId: famId(), createdBy: me() };
           set((s) => ({ events: [...s.events, event] }));
-          if (isCloud()) save(cloud.cloudWrite.insert('events', eventToRow(event)));
+          if (isCloud()) {
+            const p = cloud.cloudWrite.insert('events', eventToRow(event));
+            pendingInserts.set(event.id, p);
+            p.finally(() => pendingInserts.delete(event.id));
+            save(p);
+          }
           return event;
         },
         updateEvent: (id, patch) => {
@@ -395,12 +423,76 @@ export const useAppStore = create<AppState>()(
         },
         deleteEvent: (id) => {
           if (!mayChange(get().events.find((x) => x.id === id))) return;
-          set((s) => ({ events: s.events.filter((e) => e.id !== id) }));
+          // its slots and RSVPs go with it (the database cascades the same way)
+          deletedExtras.set(id, { slots: get().slots.filter((x) => x.eventId === id), rsvps: get().rsvps.filter((x) => x.eventId === id) });
+          set((s) => ({ events: s.events.filter((e) => e.id !== id), slots: s.slots.filter((x) => x.eventId !== id), rsvps: s.rsvps.filter((x) => x.eventId !== id) }));
           if (isCloud()) save(removeTracked('events', id));
         },
         restoreEvent: (e) => {
-          set((s) => ({ events: s.events.some((x) => x.id === e.id) ? s.events : [...s.events, e] }));
-          if (isCloud()) save(afterDelete(e.id).then(() => cloud.cloudWrite.insert('events', eventToRow(e))));
+          const extras = deletedExtras.get(e.id);
+          deletedExtras.delete(e.id);
+          const meId = get().currentUserId;
+          // In a shared family, slots come back open and only your own RSVP returns: nobody can claim or answer for someone else.
+          const slots = (extras?.slots ?? []).map((x) => (isCloud() ? { ...x, claimedById: undefined } : x));
+          const rsvps = (extras?.rsvps ?? []).filter((r) => !isCloud() || r.memberId === meId);
+          set((s) => ({
+            events: s.events.some((x) => x.id === e.id) ? s.events : [...s.events, e],
+            slots: [...s.slots.filter((x) => x.eventId !== e.id), ...slots],
+            rsvps: [...s.rsvps.filter((x) => x.eventId !== e.id), ...rsvps],
+          }));
+          if (!isCloud()) return;
+          const fam = famId();
+          save(afterDelete(e.id).then(() => cloud.cloudWrite.insert('events', eventToRow(e))).then(async (r) => {
+            if (!r.ok || !get().bookingReady) return r;
+            if (slots.length) { const sr = await cloud.cloudWrite.insert('event_slots', slots.map((x) => slotToRow(x, fam))); if (!sr.ok) return sr; }
+            const mine = rsvps.find((x) => x.memberId === meId);
+            return mine ? cloud.setMyRsvp(fam, e.id, mine.memberId, mine.status) : r;
+          }));
+        },
+
+        setRsvp: (eventId, status) => {
+          const meId = get().currentUserId;
+          if (!meId) return;
+          set((s) => ({ rsvps: applyRsvp(s.rsvps, eventId, meId, status) }));
+          if (isCloud()) save(afterInsert(eventId).then(() => cloud.setMyRsvp(famId(), eventId, meId, status)));
+        },
+        addSlots: (eventId, labels) => {
+          const event = get().events.find((x) => x.id === eventId);
+          if (!labels.length || !mayChange(event)) return;
+          const start = slotsFor(get().slots, eventId).reduce((m, x) => Math.max(m, x.position + 1), 0);
+          const added: EventSlot[] = labels.map((label, i) => ({ id: makeId('slot'), eventId, label, position: start + i, createdBy: me() }));
+          set((s) => ({ slots: [...s.slots, ...added] }));
+          if (isCloud()) save(afterInsert(eventId).then(() => cloud.cloudWrite.insert('event_slots', added.map((x) => slotToRow(x, famId())))));
+        },
+        renameSlot: (id, label) => {
+          const slot = get().slots.find((x) => x.id === id);
+          if (!slot || !label.trim() || !mayChange(get().events.find((x) => x.id === slot.eventId))) return;
+          set((s) => ({ slots: s.slots.map((x) => (x.id === id ? { ...x, label: label.trim() } : x)) }));
+          if (isCloud()) save(cloud.cloudWrite.update('event_slots', id, slotToRow({ label })));
+        },
+        removeSlot: (id) => {
+          const slot = get().slots.find((x) => x.id === id);
+          if (!slot || !mayChange(get().events.find((x) => x.id === slot.eventId))) return;
+          set((s) => ({ slots: s.slots.filter((x) => x.id !== id) }));
+          if (isCloud()) save(cloud.cloudWrite.remove('event_slots', id));
+        },
+        toggleSlot: async (id) => {
+          const slot = get().slots.find((x) => x.id === id);
+          const meId = get().currentUserId;
+          if (!slot || !meId) return;
+          const take = !slot.claimedById;
+          // Someone else's slot: only the host may free it.
+          if (!take && slot.claimedById !== meId && !mayChange(get().events.find((x) => x.id === slot.eventId))) return;
+          const before = slot.claimedById;
+          set((s) => ({ slots: s.slots.map((x) => (x.id === id ? { ...x, claimedById: take ? meId : undefined } : x)) }));
+          if (!isCloud()) return;
+          await afterInsert(slot.eventId);
+          const r = await cloud.claimEventSlot(id, take);
+          if (r.ok && r.data) return;
+          // Put it back the way it was, say why, and catch up with whoever got there first.
+          set((s) => ({ slots: s.slots.map((x) => (x.id === id ? { ...x, claimedById: before } : x)) }));
+          toast(r.ok ? (take ? 'Someone just claimed that one. Pick another?' : 'That slot already changed.') : `Couldn’t save that: ${r.error}`, 'warn');
+          get().refreshFromCloud();
         },
 
         addReminder: (r) => {
