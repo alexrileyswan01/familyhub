@@ -10,7 +10,7 @@ import { camera, CAST, CastMember, DOG, dogPose, Hair, lerp, pose, SNAP } from '
 /**
  * The "family snap": two people stand in the middle, the family runs in from both sides in two waves (legs and arms
  * swinging, the dog trotting) and gathers close: grown-ups across the back, kids and cousins in front, the dog at
- * their feet. A few raise one hand in a friendly wave with a bent elbow and a couple of gentle sways; everyone else
+ * their feet. A few raise one hand in a friendly wave with a bent elbow and a gentle sway; everyone else
  * keeps their arms relaxed. Everyone smiles at the camera for a beat; then a shutter, one soft flash, and the moment
  * settles into a polaroid with a caption. It plays on its own, once.
  * - One shared progress value drives every layer through the pure functions in ./timing (one timing table).
@@ -200,7 +200,8 @@ const FORE = { y: -4, w: 10, h: FORE_LEN + 10 };
  * Arms, drawn in a layer just above this person's body, and behind the next person along the row, so a relaxed arm
  * never shows across a neighbour. Each arm has an upper arm and a forearm joined at the elbow. They swing straight
  * while running and hang relaxed at the sides for the photo, except a few people who raise their outer hand in a
- * friendly wave: upper arm out to the side, forearm bent up, with a couple of gentle sways.
+ * friendly wave: upper arm out to the side, forearm bent up, with a gentle sway.
+ * The couple's inner arms are left out, so their hands never meet in the middle and look like holding hands.
  * Positive angles swing an arm outward: clockwise for the left arm, anticlockwise for the right.
  */
 function PersonArms({ c, t, k }: { c: CastMember; t: SharedValue<number>; k: number }) {
@@ -227,16 +228,18 @@ function PersonArms({ c, t, k }: { c: CastMember; t: SharedValue<number>; k: num
     </Svg>
   );
   return (
+    <>
     <Animated.View pointerEvents="none" style={[frame, style]}>
-      <Animated.View style={[upperBox(-12), left]}>
+      {c.tuck !== 'L' && <Animated.View style={[upperBox(-12), left]}>
         {upper}
         <Animated.View style={[foreBox, foreL]}>{fore}</Animated.View>
-      </Animated.View>
-      <Animated.View style={[upperBox(12), right]}>
+      </Animated.View>}
+      {c.tuck !== 'R' && <Animated.View style={[upperBox(12), right]}>
         {upper}
         <Animated.View style={[foreBox, foreR]}>{fore}</Animated.View>
-      </Animated.View>
+      </Animated.View>}
     </Animated.View>
+    </>
   );
 }
 
