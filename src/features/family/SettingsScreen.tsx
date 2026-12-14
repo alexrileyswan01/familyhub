@@ -1,8 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React from 'react';
-import { Alert, Pressable, Text, View } from 'react-native';
-import { Button, Glass, Screen, SectionHeader, Segmented } from '@/components/ui';
+import { Alert, Platform, Pressable, Text, View } from 'react-native';
+import { Button, Chip, ChipRow, Glass, Screen, SectionHeader, Segmented } from '@/components/ui';
+import { toast } from '@/components/Toast';
+import { ensurePermission } from '@/services/notificationService';
+import { useEventAlertPrefs } from '@/store/eventAlertPrefs';
 import { useAppStore, useCurrentUser, useThemePreference } from '@/store/appStore';
 import { colors, fonts, scheme, spacing, ThemePreference, type } from '@/theme';
 import { AddEmailCard } from './AddEmailCard';
@@ -44,12 +47,27 @@ export default function SettingsScreen() {
   const hasFamily = useAppStore((s) => Boolean(s.family && s.currentUserId && s.family.memberIds.includes(s.currentUserId)));
   const themePref = useThemePreference();
   const setThemePreference = useAppStore((s) => s.setThemePreference);
+  const alertPrefs = useEventAlertPrefs();
+  /** Turning slot alerts on is the first moment we may ask for the notification permission. */
+  const toggleSlots = async () => {
+    if (alertPrefs.slots) return alertPrefs.setPref({ slots: false });
+    if (Platform.OS !== 'web' && !(await ensurePermission())) return toast('Turn on notifications for Merrily in your phone’s settings to get alerts.', 'warn');
+    alertPrefs.setPref({ slots: true });
+  };
 
   return (
     <Screen title="Settings" edges={[]}>
       <SectionHeader title="Appearance" />
       <Text style={[type.small, { marginBottom: spacing.sm }]}>Auto matches your phone. Just for you: everyone in the family picks their own.</Text>
       <Segmented options={APPEARANCE} value={themePref} onChange={(id) => me && setThemePreference(me.id, id)} />
+
+      <SectionHeader title="Event alerts" />
+      <Text style={[type.small, { marginBottom: spacing.sm }]}>Only on this phone, and nothing is sent to anyone. Pick “Remind me” on any event for a reminder before it.</Text>
+      <ChipRow>
+        <Chip label={(alertPrefs.slots ? '✓ ' : '') + 'Slots I’ve claimed, the evening before'} selected={alertPrefs.slots} onPress={toggleSlots} />
+        <Chip label={(alertPrefs.quiet ? '✓ ' : '') + 'Quiet hours 10 PM – 7 AM'} selected={alertPrefs.quiet} onPress={() => alertPrefs.setPref({ quiet: !alertPrefs.quiet })} />
+        <Chip label={(alertPrefs.details ? '✓ ' : '') + 'Show details on the lock screen'} selected={alertPrefs.details} onPress={() => alertPrefs.setPref({ details: !alertPrefs.details })} />
+      </ChipRow>
 
       <SectionHeader title="Account" />
       <Glass rounded={24} style={{ paddingHorizontal: spacing.lg, paddingVertical: 2, marginBottom: spacing.md }}>

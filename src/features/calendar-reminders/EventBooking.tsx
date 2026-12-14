@@ -100,12 +100,14 @@ export function EventBooking({ eventId, canHost, draft, onDraftChange }: {
               <View key={slot.id} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 52, paddingVertical: 6,
                 paddingHorizontal: spacing.md, marginBottom: 6, borderRadius: radius.sm, borderCurve: 'continuous',
                 backgroundColor: mine ? colors.accent + '1F' : colors.surfaceAlt }}>
-                {claimedBy ? <Avatar user={claimedBy} size={28} /> : (
+                {claimedBy ? <Avatar user={claimedBy} size={28} /> : slot.claimedByGuest ? (
+                  <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: colors.sky, alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontSize: 12 }}>👋</Text></View>
+                ) : (
                   <View style={{ width: 28, height: 28, borderRadius: 14, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.textMuted }} />
                 )}
                 <View style={{ flex: 1 }}>
                   <Text style={{ fontFamily: fonts.bodyBold, fontSize: 15, color: colors.text }} numberOfLines={2}>{slot.label}</Text>
-                  <Text style={type.small}>{isDraft ? 'Open once saved' : claimedBy ? (mine ? 'You’re on it ✓' : claimedBy.name) : 'Open'}</Text>
+                  <Text style={type.small}>{isDraft ? 'Open once saved' : claimedBy ? (mine ? 'You’re on it ✓' : claimedBy.name) : slot.claimedByGuest ? 'A guest' : 'Open'}</Text>
                 </View>
                 {action !== 'none' && (
                   <Pressable onPress={() => { haptics.select(); toggleSlot(slot.id); }} hitSlop={6} accessibilityRole="button"

@@ -320,6 +320,30 @@ export const setMyRsvp = (familyId: ID, eventId: ID, memberId: ID, status: Event
 export const claimEventSlot = (slotId: ID, take: boolean) =>
   wrap(async () => Boolean(must(await supabase.rpc('claim_event_slot', { slot_id: slotId, take }))));
 
+// ---------- guest links (migration 0022) ----------
+/** The public guest page. The token goes after # so it is never sent to the web server or in a referrer. */
+export const GUEST_PAGE_URL = process.env.EXPO_PUBLIC_GUEST_PAGE_URL ?? 'https://alexrileyswan01.github.io/familyhub/e.html';
+export const guestLinkUrl = (token: string) => GUEST_PAGE_URL + '#t=' + token;
+
+export interface GuestLinkStatus { on: boolean; showGuestList?: boolean; guests: { id: ID; name: string; status: EventRsvp['status'] }[] }
+/** null when the database doesn't have guest links yet (migration 0022 not applied): the app then hides them. */
+export const guestLinkStatus = (eventId: ID) => wrap<GuestLinkStatus | null>(async () => {
+  const [link, guests] = await Promise.all([
+    supabase.from('event_guest_links').select('show_guest_list').eq('event_id', eventId).maybeSingle(),
+    supabase.from('event_guests').select('id, name, status').eq('event_id', eventId).order('created_at'),
+  ]);
+  if (link.error || guests.error) return null;
+  const l = link.data as { show_guest_list: boolean } | null;
+  return { on: Boolean(l), showGuestList: l?.show_guest_list, guests: (guests.data ?? []) as GuestLinkStatus['guests'] };
+});
+/** Turn the guest link on or reset it. The token comes back only now: only its hash is stored. */
+export const createGuestLink = (eventId: ID, showGuestList: boolean) =>
+  wrap(async () => must(await supabase.rpc('create_event_guest_link', { event_id: eventId, show_guest_list: showGuestList })) as string);
+export const disableGuestLink = (eventId: ID, deleteGuests: boolean) =>
+  wrap(async () => { must(await supabase.rpc('disable_event_guest_link', { event_id: eventId, delete_guests: deleteGuests })); });
+export const removeEventGuest = (guestId: ID) =>
+  wrap(async () => { must(await supabase.rpc('remove_event_guest', { guest_id: guestId })); });
+
 // ---------- saving changes ----------
 type Table = 'members' | 'invites' | 'events' | 'reminders' | 'gift_groups' | 'gift_ideas' | 'gift_claims' | 'event_slots';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

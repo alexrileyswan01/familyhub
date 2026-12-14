@@ -4,7 +4,7 @@
  */
 
 /** The Plan tab shows one of two views. */
-export type PlanView = 'calendar' | 'todos';
+export type PlanView = 'calendar' | 'free' | 'todos';
 /** What Plan should open on arrival: a new event, a new to-do, or nothing. */
 export type PlanOpen = 'event' | 'todo' | null;
 export type TodoFilter = 'open' | 'mine' | 'done';
@@ -20,7 +20,7 @@ export function planIntent(params: Params): { view: PlanView; open: PlanOpen } {
   const n = one(params.new);
   const v = one(params.view);
   const open: PlanOpen = n === 'todo' ? 'todo' : n === 'event' || n === '1' || n === 'true' ? 'event' : null;
-  const view: PlanView = open === 'todo' ? 'todos' : open === 'event' ? 'calendar' : v === 'todos' ? 'todos' : 'calendar';
+  const view: PlanView = open === 'todo' ? 'todos' : open === 'event' ? 'calendar' : v === 'todos' ? 'todos' : v === 'free' ? 'free' : 'calendar';
   return { view, open };
 }
 
