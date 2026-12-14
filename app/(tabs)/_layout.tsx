@@ -81,10 +81,7 @@ export default function TabsLayout() {
             </>
           );
         }}
-        screenListeners={({ navigation }) => ({
-          // One light tick when you switch to a different tab (not when re-tapping the one you're on).
-          tabPress: () => { if (!navigation.isFocused()) haptics.tab(); },
-        })}
+        screenListeners={{ tabPress: () => haptics.select() }}
         screenOptions={{
           headerShown: false,
           // Switching sections cross-fades quietly: no sliding or shaking. About 230ms (was the 150ms default).

@@ -15,6 +15,4 @@ export const haptics = {
   success: silent,
   warn: silent,
   heavy: () => safe(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy)),
-  // The lively tab bar: one light tick when you switch tabs. Kept apart from the silent everyday taps.
-  tab: () => safe(() => Haptics.selectionAsync()),
 };
