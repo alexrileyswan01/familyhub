@@ -98,7 +98,7 @@ export default function HomeScreen() {
     event: { label: 'See details', icon: 'calendar-outline' },
     holiday: { label: 'Plan something', icon: 'add' },
     birthday: { label: 'Plan a gift', icon: 'gift-outline' },
-    'gift-deadline': { label: 'Open gift swap', icon: 'gift-outline' },
+    'gift-deadline': { label: 'Open gift exchange', icon: 'gift-outline' },
     todo: { label: 'Open to-dos', icon: 'checkbox-outline' },
   };
   const isTodos = filter.kinds?.[0] === 'todo';
@@ -197,7 +197,7 @@ export default function HomeScreen() {
               <View style={{ flex: 1 }}>
                 <Text textBreakStrategy="simple" numberOfLines={1} style={{ fontFamily: fonts.bodyBold, fontSize: 15, color: colors.text }}>{e.title}</Text>
                 <Text textBreakStrategy="simple" numberOfLines={1} style={{ fontFamily: fonts.body, fontSize: 13, color: colors.textMuted }}>
-                  {relativeDay(e.start)}{e.allDay ? '' : ` · ${timeOf(e)}`}{e.kind === 'todo' ? ' · to-do' : e.href ? ' · gift swap' : ''}
+                  {relativeDay(e.start)}{e.allDay ? '' : ` · ${timeOf(e)}`}{e.kind === 'todo' ? ' · to-do' : e.href ? ' · gift exchange' : ''}
                 </Text>
               </View>
               <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />

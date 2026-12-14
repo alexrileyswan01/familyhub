@@ -4,7 +4,7 @@
 
 Merrily is a warm, shared home base where your family plans, remembers, gives gifts and plays together.
 It runs on iOS and Android and is built with Expo, React Native, TypeScript and Supabase. It covers a shared
-calendar, reminders, gifting groups with spoiler-safe wishlists, a Secret Santa shuffle wheel, an AI helper and
+calendar, reminders, gifting groups with spoiler-safe wishlists, a gift exchange shuffle wheel for any occasion, an AI helper and
 pass-and-play games.
 
 > The repository is still named `familyhub`, the app's earlier working name.

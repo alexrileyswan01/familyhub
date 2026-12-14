@@ -18,7 +18,8 @@ import { MatchLinksSheet } from './MatchLinksSheet';
 import { SecretQuestions } from './SecretQuestions';
 import { ShoppingProgress } from './ShoppingProgress';
 import { CountdownBar, GlassButton, StatTile, SwapGift, swapHero, SwapSky, TagPill } from './SwapHero';
-import { isoToDay, SecretSantaCard, SwapSettings, swapDayLabel } from './SwapSettings';
+import { isoToDay, SecretGiverCard, SwapSettings, swapDayLabel } from './SwapSettings';
+import { exchangeLabel } from './occasion';
 import { ShuffleWheel } from './ShuffleWheel';
 
 export default function ShuffleScreen() {
@@ -78,7 +79,9 @@ export default function ShuffleScreen() {
   };
   const setExchange = (patch: Partial<typeof exchange>) => updateGroup(group.id, { exchange: { ...exchange, ...patch } });
   const swapSettings = (
-    <SwapSettings date={group.date} onDate={(iso) => updateGroup(group.id, { date: iso, ...(iso ? {} : { exchange: { ...exchange, earlyReveal: false } }) })}
+    <SwapSettings date={group.date} occasionLabel={group.occasionLabel}
+      onOccasionLabel={(label) => updateGroup(group.id, { occasionLabel: label })}
+      onDate={(iso) => updateGroup(group.id, { date: iso, ...(iso ? {} : { exchange: { ...exchange, earlyReveal: false } }) })}
       earlyReveal={Boolean(exchange.earlyReveal)} onEarlyReveal={(v) => setExchange({ earlyReveal: v })} />
   );
 
@@ -131,7 +134,7 @@ export default function ShuffleScreen() {
   const wishCount = receiver ? ideas.filter((i) => i.forMemberId === receiver.id && !i.groupId).length : 0;
   const organizerName = users[group.createdBy]?.name.split(' ')[0];
   const canPeek = drawn && Boolean(mine) && (isCloud || Boolean(receiver));
-  const tag = spinning ? 'Drawing names…' : !drawn ? `Secret Santa · ${participants.length} people` : holding ? 'Only you can see this' : 'Names are drawn 🤫';
+  const tag = spinning ? 'Drawing names…' : !drawn ? `${exchangeLabel(group.occasionLabel)} · ${participants.length} people` : holding ? 'Only you can see this' : 'Names are drawn 🤫';
   const title = spinning ? 'Spinning…'
     : !drawn ? 'Ready to draw names'
     : holding && receiverFirst ? `You’re gifting ${receiverFirst}`
@@ -140,20 +143,20 @@ export default function ShuffleScreen() {
     : !drawn ? (isOrganizer ? 'Tap the button and everyone gets a match at once.' : `${organizerName ?? 'The organizer'} will draw names soon.`)
     : holding && receiverFirst ? (wishCount ? `Their wishlist has ${wishCount} idea${wishCount === 1 ? '' : 's'}.` : 'No wishlist yet. Try a secret question below!')
     : canPeek ? 'Press and hold the button to peek. Let go to hide it.'
-    : isCloud ? 'You’re not in this swap.' : 'Pass the phone around: tap your name below to peek.';
+    : isCloud ? 'You’re not in this gift exchange.' : 'Pass the phone around: tap your name below to peek.';
   const daysLeft = group.date ? Math.max(0, Math.round((isoToDay(group.date).getTime() - new Date(new Date().toDateString()).getTime()) / 864e5)) : undefined;
   const showWho = () => Alert.alert(`Who’s in (${participants.length})`, participants.map((p) => `${p.avatarEmoji} ${p.name}`).join('\n') || 'Nobody yet.');
   const confirmRedraw = () => Alert.alert('Redraw everyone?', 'Everyone will get a new person. Anyone who already peeked will need to look again.', [
     { text: 'Keep current draw', style: 'cancel' }, { text: 'Redraw', style: 'destructive', onPress: () => clearAssignments(group.id) },
   ]);
-  const confirmDelete = () => Alert.alert('Delete this swap?', 'The draw, questions and ideas in it will be removed for everyone.', [
+  const confirmDelete = () => Alert.alert('Delete this gift exchange?', 'The draw, questions and ideas in it will be removed for everyone.', [
     { text: 'Keep it', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => { deleteGroup(group.id); router.back(); } },
   ]);
   // the ⋯ menu: a bottom sheet, because Android pop-ups only fit three buttons
   const menu: { icon: keyof typeof Ionicons.glyphMap; label: string; danger?: boolean; onPress: () => void }[] = [
     ...(isCloud && drawn ? [{ icon: 'link-outline' as const, label: 'Send match links', onPress: () => setSendingLinks(true) }] : []),
     ...(drawn ? [{ icon: 'refresh' as const, label: 'Redraw names', danger: true, onPress: confirmRedraw }] : []),
-    { icon: 'trash-outline' as const, label: 'Delete this swap', danger: true, onPress: confirmDelete },
+    { icon: 'trash-outline' as const, label: 'Delete this gift exchange', danger: true, onPress: confirmDelete },
   ];
 
   return (
@@ -185,11 +188,11 @@ export default function ShuffleScreen() {
           <Text textBreakStrategy="simple" accessibilityLiveRegion="polite" style={{ marginTop: 10, fontFamily: fonts.displayMedium, fontSize: 32, lineHeight: 36, letterSpacing: -0.5, color: swapHero.text }}>{title}</Text>
           <Text textBreakStrategy="simple" style={{ marginTop: 6, fontFamily: fonts.body, fontSize: 15, lineHeight: 21, color: swapHero.muted }}>{sub}</Text>
 
-          {group.date && <CountdownBar swapDate={isoToDay(group.date)} buyByLabel={`Swap ${swapDayLabel(group.date)}`} />}
+          {group.date && <CountdownBar swapDate={isoToDay(group.date)} buyByLabel={`Exchange ${swapDayLabel(group.date)}`} />}
 
           <View style={{ flexDirection: 'row', gap: 10, marginTop: 18 }}>
             {daysLeft !== undefined
-              ? <StatTile label="Swap in" value={daysLeft === 0 ? 'Today!' : daysLeft === 1 ? '1 day' : `${daysLeft} days`} />
+              ? <StatTile label="Exchange in" value={daysLeft === 0 ? 'Today!' : daysLeft === 1 ? '1 day' : `${daysLeft} days`} />
               : <StatTile label="Playing" value={`${participants.length} people`} />}
             <StatTile label="Spend up to" value={exchange.budgetCap ? `$${exchange.budgetCap}` : 'No limit'} />
           </View>
@@ -297,7 +300,7 @@ export default function ShuffleScreen() {
                   </View>
                 </Pressable>
               )}
-              {isCloud && mine && <SecretSantaCard key={`s-${exchange.drawnAt}`} groupId={group.id} liveKey={group} />}
+              {isCloud && mine && <SecretGiverCard key={`s-${exchange.drawnAt}`} groupId={group.id} liveKey={group} />}
               {isCloud && <SecretQuestions key={`q-${exchange.drawnAt}`} groupId={group.id} inSwap={Boolean(mine)} liveKey={group} />}
               {isCloud && isOrganizer && <Overline first={!mine}>Organizer</Overline>}
               {isCloud && isOrganizer && <ShoppingProgress key={exchange.drawnAt} groupId={group.id} groupName={group.name} date={group.date} refreshKey={String(mine?.bought)} liveKey={group} />}

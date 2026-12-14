@@ -17,9 +17,9 @@ import type { AssistantAction, ChatMessage } from '@/types/models';
 const SUGGESTIONS = [
   'Gift ideas for Grandma under $40',
   'Remind me to wrap presents Friday at 8pm',
-  'How do I start a gift swap?',
+  'How do I start a gift exchange?',
   'What’s coming up?',
-  'Set up a holiday gift swap',
+  'Set up a gift exchange',
 ];
 
 /** Release builds without an AI service: no pretend "demo brain", just a friendly note and a disabled box. */

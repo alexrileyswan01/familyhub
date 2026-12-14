@@ -78,6 +78,8 @@ export interface GiftingGroup {
   familyId: ID;
   name: string;
   occasion: Occasion;
+  /** Optional occasion name for a gift exchange, e.g. "Birthday". Empty = plain "Gift Exchange". */
+  occasionLabel?: string;
   date?: ISODate;
   emoji: string;
   memberIds: ID[];

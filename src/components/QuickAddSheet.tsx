@@ -15,7 +15,7 @@ const ACTIONS: Action[] = [
   { icon: 'alarm-outline', title: 'Reminder', sub: 'Ping someone later', tint: '#FFE2D8', href: '/reminders?new=1' },
   { icon: 'calendar-outline', title: 'Event', sub: 'Add to the calendar', tint: '#E6E0FF', href: '/(tabs)/calendar?new=1' },
   { icon: 'heart-outline', title: 'Gift idea', sub: 'Save to a wishlist', tint: '#FFEBDD', href: '/(tabs)/gifting?new=idea' },
-  { icon: 'sync-circle-outline', title: 'Gift swap', sub: 'Draw names', tint: '#D6F2E4', href: '/(tabs)/gifting?new=swap' },
+  { icon: 'sync-circle-outline', title: 'Gift exchange', sub: 'Draw names', tint: '#D6F2E4', href: '/(tabs)/gifting?new=swap' },
 ];
 const INK = '#2B2350';
 

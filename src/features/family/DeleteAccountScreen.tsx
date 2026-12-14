@@ -11,7 +11,7 @@ const GOES = [
   'Your sign-in, so this email can’t be used to get back in',
   'Your profile: name, photo, birthday and interests',
   'Reminders you created, and gift ideas saved for you',
-  'Your gift claims, Secret Santa matches and questions',
+  'Your gift claims, gift exchange matches and questions',
 ];
 
 function Bullet({ children }: { children: string }) {
@@ -65,8 +65,8 @@ export default function DeleteAccountScreen() {
         {families?.map((f) => (
           <Text key={f.familyName} style={[type.body, { marginBottom: 6 }]}>
             {f.familyDeleted
-              ? `${f.familyName} will be deleted too, with its calendar, reminders, gift lists and swaps, because no one else in it has an account.`
-              : `${f.familyName} stays for the ${f.otherAccounts} other ${f.otherAccounts === 1 ? 'person' : 'people'} with an account. Events you added stay; you’re taken off them. If a Secret Santa was already drawn, the organizer will need to redraw.`}
+              ? `${f.familyName} will be deleted too, with its calendar, reminders, gift lists and gift exchanges, because no one else in it has an account.`
+              : `${f.familyName} stays for the ${f.otherAccounts} other ${f.otherAccounts === 1 ? 'person' : 'people'} with an account. Events you added stay; you’re taken off them. If a gift exchange was already drawn, the organizer will need to redraw.`}
           </Text>
         ))}
       </Card>

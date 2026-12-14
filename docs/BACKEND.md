@@ -19,7 +19,7 @@ The sample Rivera family is a separate **demo mode** that stays on one phone and
 Defined in `supabase/migrations/`, tested in `supabase/tests/rls_test.sql` (24 checks):
 - You only see families you belong to. Members without an account (Grandma, kids) are still full members.
 - Gift ideas others add for you are hidden from you, and so is who claimed or bought any gift for you.
-- Secret Santa draws run on the server (`draw_exchange`); each person can read only their own match.
+- Gift exchange draws run on the server (`draw_exchange`); each person can read only their own match.
 - Personal reminders are visible only to their creator.
 - Only admins change roles; nobody can re-link a member to another account by hand.
 - Profile photos sit in a private storage bucket readable only by that family.

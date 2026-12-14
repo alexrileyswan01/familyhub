@@ -81,7 +81,7 @@ export const reminderToRow = (x: Partial<ReminderItem>): Row => {
 
 // ---------- gifting ----------
 export const groupFromRow = (r: Row): GiftingGroup => ({
-  id: r.id, familyId: r.family_id, name: r.name, occasion: r.occasion, emoji: r.emoji,
+  id: r.id, familyId: r.family_id, name: r.name, occasion: r.occasion, occasionLabel: opt(r.occasion_label), emoji: r.emoji,
   date: r.date ? `${r.date}T12:00:00.000Z` : undefined,
   memberIds: r.member_ids ?? [], recipientIds: r.recipient_ids ?? [], budgetCap: num(r.budget_cap),
   exchange: r.exchange_participant_ids
@@ -99,6 +99,7 @@ export const groupToRow = (g: Partial<GiftingGroup>): Row => {
   if ('familyId' in g) row.family_id = g.familyId;
   if ('name' in g) row.name = g.name;
   if ('occasion' in g) row.occasion = g.occasion;
+  if ('occasionLabel' in g) row.occasion_label = g.occasionLabel?.trim() || null;
   if ('emoji' in g) row.emoji = g.emoji;
   if ('date' in g) row.date = g.date ? g.date.slice(0, 10) : null;
   if ('memberIds' in g) row.member_ids = g.memberIds ?? [];

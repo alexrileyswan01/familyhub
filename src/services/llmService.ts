@@ -124,7 +124,7 @@ export function mockReply(input: string, ctx: AssistantContext): LLMReply {
   // How-to questions first, so "how do I set a reminder" doesn't create one.
   if (/how (do|can) i|where (do|can) i|help me find/.test(t)) {
     if (/shuffle|swap|secret santa|draw names|exchange/.test(t))
-      return { text: 'Tap **+** and pick **Gift swap** (or open **Gifting** and tap **+ New group**). Choose who’s playing, add pairs who shouldn’t draw each other, set a spending limit, then tap **Draw names**. Everyone presses and holds the eye button on their own phone to see who they got. 🎁',
+      return { text: 'Tap **+** and pick **Gift exchange** (or open **Gifting** and tap **+ New group**). Choose who’s playing, add pairs who shouldn’t draw each other, set a spending limit, then tap **Draw names**. Everyone presses and holds the eye button on their own phone to see who they got. 🎁',
         actions: [{ type: 'navigate', route: '/(tabs)/gifting', label: 'Go to Gifting' }] };
     if (/remind/.test(t))
       return { text: 'Tap **+** and pick **Reminder**, or tap the bell on Home (or just tell me, like “remind me to order flowers Friday at 5pm”). You can set a time, repeat it, and assign it to anyone in the family. 🔔',
@@ -157,7 +157,7 @@ export function mockReply(input: string, ctx: AssistantContext): LLMReply {
 
   if (/group|swap|secret santa|exchange/.test(t)) {
     const occasion = /birthday/.test(t) ? 'birthday' : /swap|exchange|santa/.test(t) ? 'exchange' : 'holiday';
-    const name = member ? `${member.name}'s ${occasion === 'birthday' ? 'Birthday' : 'Gifts'}` : occasion === 'exchange' ? 'Holiday Gift Swap' : 'Holiday Gifts';
+    const name = member ? `${member.name}'s ${occasion === 'birthday' ? 'Birthday' : 'Gifts'}` : occasion === 'exchange' ? 'Gift Exchange' : 'Holiday Gifts';
     return { text: `Let’s set up **${name}**. Once it’s created, add ideas and invite the family.`, actions: [{ type: 'create_gift_group', name, occasion }] };
   }
 

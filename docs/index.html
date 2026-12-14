@@ -81,7 +81,7 @@
       <div id="wishes"></div>
     </div>
     <div class="card fade hidden" id="santaCard" style="border:1.5px solid var(--gold)">
-      <div class="label">Who's my Secret Santa? 🎅</div>
+      <div class="label">Who's buying for me? 🎁</div>
       <div id="santa"></div>
     </div>
     <div class="card fade hidden" id="inboxCard">
@@ -103,7 +103,7 @@
   <div class="card reveal hidden" id="bad">
     <div class="gift">🔍</div>
     <p style="font-size:18px;margin:0 0 6px"><b>This link didn't work</b></p>
-    <p class="muted" style="margin:0">Try opening it again from your text message. If it still doesn't work, the names may have been drawn again, so ask the person who set up the swap for a new link.</p>
+    <p class="muted" style="margin:0">Try opening it again from your text message. If it still doesn't work, the names may have been drawn again, so ask the person who set up the gift exchange for a new link.</p>
   </div>
 </main>
 <script>
@@ -131,13 +131,13 @@
   }).then(function (r) { return r.ok ? r.json() : null; }).then(function (m) {
     if (!m || !m.receiver) { show('bad'); return; }
     var first = String(m.giver || '').split(' ')[0];
-    $('title').textContent = (m.group_emoji ? m.group_emoji + ' ' : '') + (m.group || 'Gift swap');
-    $('hi').innerHTML = 'Hi <b>' + esc(first) + '</b>! Your match for <b>' + esc(m.group || 'the gift swap') + '</b> is ready.';
+    $('title').textContent = (m.group_emoji ? m.group_emoji + ' ' : '') + (m.group || 'Gift exchange');
+    $('hi').innerHTML = 'Hi <b>' + esc(first) + '</b>! Your match for <b>' + esc(m.group || 'the gift exchange') + '</b> is ready.';
     $('emoji').textContent = m.receiver_emoji || '🎁';
     $('receiver').textContent = m.receiver;
     var facts = [];
     if (m.budget) facts.push('Up to ' + money(m.budget));
-    if (m.date) { var d = new Date(m.date + 'T12:00:00'); if (!isNaN(d)) facts.push('Swap on ' + d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })); }
+    if (m.date) { var d = new Date(m.date + 'T12:00:00'); if (!isNaN(d)) facts.push('Exchange on ' + d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })); }
     $('facts').innerHTML = facts.map(function (f) { return '<span class="fact">' + esc(f) + '</span>'; }).join('');
     var w = m.wishlist || [];
     $('wishes').innerHTML = w.length ? w.map(function (i) {
@@ -145,7 +145,7 @@
       var link = /^https?:\/\//i.test(i.link || '') ? '<small><a href="' + esc(i.link) + '" target="_blank" rel="noopener noreferrer">Open link</a></small>' : '';
       return '<div class="wish"><b>' + esc(i.title) + '</b>' + (i.priority === 'high' ? '<span class="hot">★ really wants</span>' : '') +
         (i.notes ? '<small>' + esc(i.notes) + '</small>' : '') + (price ? '<small>' + esc(price) + '</small>' : '') + link + '</div>';
-    }).join('') : '<p class="muted" style="margin:0">' + esc(String(m.receiver).split(' ')[0]) + " hasn't added a wishlist yet. Check back closer to the swap!</p>";
+    }).join('') : '<p class="muted" style="margin:0">' + esc(String(m.receiver).split(' ')[0]) + " hasn't added a wishlist yet. Check back closer to the exchange!</p>";
     var isBought = !!m.bought;
     var paintBought = function () {
       $('bought').className = 'bought' + (isBought ? ' on' : '');
