@@ -13,9 +13,15 @@ import { planReminderSync, reminderSignature, REMINDER_ALERT_KIND } from '../src
 import { createChunkedStorage, type KeyValueBackend } from '../src/services/cloud/chunkedStorage.ts';
 import { clampStep, filterTodos, homeFeed, isGenericHoliday, legacyPlanParams, planIntent, SWAP_STEPS } from '../src/features/plan/planLogic.ts';
 import {
-  applyRsvp, bookingLine, isBookableKind, nextRsvp, parseSlotLabels, slotAction, slotsFor, summarizeRsvps, summarizeSlots,
+  applyRsvp, bookingLine, eventEndsAt, isBookableKind, needsAnswer, nextRsvp, parseSlotLabels, slotAction, slotNudge, slotsFor, summarizeRsvps,
+  summarizeSlots,
 } from '../src/features/calendar-reminders/booking.ts';
 import { rsvpFromRow, rsvpToRow, slotFromRow, slotToRow } from '../src/services/cloud/mappers.ts';
+import { availabilityGrid, everyoneFree, statusFor, touchesDay, visibleMemberIds, weekDays } from '../src/features/plan/availability.ts';
+
+import {
+  applyQuietHours, DEFAULT_EVENT_ALERT_PREFS, diffEventAlerts, EVENT_ALERT_KIND, leadSkippedByQuietHours, leadTime, planEventAlerts, staleLeads,
+} from '../src/services/eventAlerts.ts';
 import { cleanOccasionLabel, exchangeLabel, OCCASION_SUGGESTIONS } from '../src/features/shuffle-wheel/occasion.ts';
 
 let passed = 0;
@@ -467,6 +473,149 @@ test('guest links: a guest-held slot is taken; only the host can free it', () =>
   assert.deepEqual(summarizeSlots([g, { id: 't', eventId: 'e', label: 'Pie', position: 1 }], 'e', 'leo'), { total: 2, open: 1, mine: 0 });
   assert.equal(slotFromRow({ id: 's', event_id: 'e', label: 'Rolls', position: 0, claimed_by: null, claimed_by_guest: 'g1' }).claimedByGuest, true);
   assert.equal('claimedByGuest' in slotFromRow({ id: 's', event_id: 'e', label: 'Rolls', position: 0 }), false); // before 0022: unchanged rows
+});
+
+// ---- Plan: Who's free? ----
+test('who’s free: going/assigned busy, maybe, can’t go is free, all-day covers the day, no gift deadlines', () => {
+  const days = weekDays(new Date(2026, 11, 14, 15));
+  assert.equal(days.length, 7);
+  assert.equal(days[0].getTime(), new Date(2026, 11, 14).getTime());
+  const ev = (id: string, d: number, extra = {}) => ({ id, familyId: 'f', title: 'secret ' + id, kind: 'event' as const, start: new Date(2026, 11, d, 18).toISOString(), allDay: false, assignedMemberIds: [] as string[], createdBy: 'x', ...extra });
+  const events = [
+    ev('dinner', 14, { assignedMemberIds: ['a', 'b'] }), ev('game', 15), ev('trip', 16, { allDay: true, start: new Date(2026, 11, 16).toISOString(), end: new Date(2026, 11, 18).toISOString(), assignedMemberIds: ['c'] }),
+    ev('swap', 18, { kind: 'gift-deadline' as const, assignedMemberIds: ['a', 'b', 'c'] }),
+  ];
+  const rsvps = [{ eventId: 'dinner', memberId: 'b', status: 'no' as const }, { eventId: 'game', memberId: 'c', status: 'maybe' as const }, { eventId: 'game', memberId: 'a', status: 'going' as const }];
+  assert.equal(statusFor(events[0], 'a', rsvps), 'busy');
+  assert.equal(statusFor(events[0], 'b', rsvps), 'free'); // said Can't go
+  const g = availabilityGrid(events, rsvps, ['a', 'b', 'c'], days);
+  assert.deepEqual(g.a.slice(0, 5), ['busy', 'busy', 'free', 'free', 'free']);
+  assert.deepEqual(g.b.slice(0, 5), ['free', 'free', 'free', 'free', 'free']);
+  assert.deepEqual(g.c.slice(0, 5), ['free', 'maybe', 'busy', 'busy', 'free']); // two-day trip, gift deadline ignored
+  assert.deepEqual(everyoneFree(g), [4, 5, 6]);
+  assert.deepEqual(everyoneFree({ a: g.a }), []); // one person: nothing to call out
+  assert.equal(JSON.stringify(g).includes('secret'), false); // titles never reach the grid
+  assert.equal(touchesDay(events[0], days[1]), false);
+  // all-day end at local midnight is exclusive; any other end time includes its day
+  const allDay = (end: Date) => ({ start: new Date(2026, 11, 16).toISOString(), end: end.toISOString(), allDay: true });
+  assert.equal(touchesDay(allDay(new Date(2026, 11, 17)), days[3]), false);
+  assert.equal(touchesDay(allDay(new Date(2026, 11, 17, 12)), days[3]), true);
+  assert.equal(touchesDay(allDay(new Date(2026, 11, 16)), days[2]), true); // end == start still covers the day
+  // before migration 0020 there are no RSVPs: assigned members only, nothing throws
+  assert.deepEqual(availabilityGrid(events, [], ['b'], days).b.slice(0, 2), ['busy', 'free']);
+});
+
+test('who’s free: kids and guests see only their own row', () => {
+  assert.deepEqual(visibleMemberIds(['a', 'kid', 'b'], 'kid', true), ['kid']);
+  assert.deepEqual(visibleMemberIds(['a', 'kid', 'b'], 'a', false), ['a', 'kid', 'b']);
+});
+
+// ---- event alerts (reminders before events) ----
+test('event alerts: lead times, 1 day before is calendar-based across daylight saving', () => {
+  const e = { start: new Date(2027, 2, 14, 10, 0).toISOString(), allDay: false }; // US clocks change on Mar 14, 2027
+  assert.equal(leadTime(e, 'at').getTime(), new Date(2027, 2, 14, 10, 0).getTime());
+  assert.equal(leadTime(e, '1h').getTime(), new Date(2027, 2, 14, 9, 0).getTime());
+  assert.equal(leadTime(e, '1d').getTime(), new Date(2027, 2, 13, 10, 0).getTime()); // same wall-clock time, not minus 24h
+  const allDay = { start: new Date(2027, 0, 5).toISOString(), allDay: true };
+  assert.equal(leadTime(allDay, 'at').getTime(), new Date(2027, 0, 5, 9).getTime());
+  assert.equal(leadTime(allDay, '1d').getTime(), new Date(2027, 0, 4, 9).getTime());
+});
+
+test('event alerts: quiet hours shift to 7 AM, or drop if that is after the start', () => {
+  const q = { quiet: true, quietStart: 22, quietEnd: 7 };
+  const start = new Date(2026, 11, 20, 18);
+  assert.equal(applyQuietHours(new Date(2026, 11, 19, 23), start, q)!.getTime(), new Date(2026, 11, 20, 7).getTime()); // 11 PM -> next 7 AM
+  assert.equal(applyQuietHours(new Date(2026, 11, 20, 6, 30), start, q)!.getTime(), new Date(2026, 11, 20, 7).getTime()); // 6:30 -> 7
+  assert.equal(applyQuietHours(new Date(2026, 11, 20, 12), start, q)!.getTime(), new Date(2026, 11, 20, 12).getTime()); // daytime stays
+  assert.equal(applyQuietHours(new Date(2026, 11, 20, 6), new Date(2026, 11, 20, 7), q), null); // 7 AM would be at the start: dropped
+  assert.equal(applyQuietHours(new Date(2026, 11, 19, 23), start, { ...q, quiet: false })!.getHours(), 23);
+});
+
+test('event alerts: per person, Can’t go cancels, slots the evening before, generic text by default', () => {
+  const now = new Date(2026, 11, 14, 9).getTime();
+  const ev = (id: string, d: number, h = 18) => ({ id, familyId: 'f', title: 'Dinner ' + id, kind: 'event' as const, start: new Date(2026, 11, d, h).toISOString(), allDay: false, assignedMemberIds: [], createdBy: 'x' });
+  const events = [ev('a', 20), ev('b', 21), ev('past', 13), ev('far', 14 + 60)];
+  const prefs = { ...DEFAULT_EVENT_ALERT_PREFS, leads: { a: '1h' as const, b: '1d' as const, past: '1h' as const, far: '1d' as const } };
+  const slots = [{ id: 's1', eventId: 'a', label: 'Flan', position: 0, claimedById: 'me' }, { id: 's2', eventId: 'a', label: 'Ice', position: 1, claimedById: 'rosa' }];
+  let plan = planEventAlerts(events, [], slots, 'me', prefs, now);
+  assert.deepEqual(plan.map((p) => p.key), ['event:a:slot:s1', 'event:a:lead', 'event:b:lead']);
+  assert.equal(plan[0].at, new Date(2026, 11, 19, 18).getTime());
+  assert.equal(plan[0].body.includes('Flan'), false); // details off: nothing about the event on the lock screen
+  assert.equal(planEventAlerts(events, [], slots, 'me', { ...prefs, details: true }, now)[0].title, 'You’re bringing Flan tomorrow');
+  plan = planEventAlerts(events, [{ eventId: 'a', memberId: 'me', status: 'no' }], slots, 'me', prefs, now);
+  assert.deepEqual(plan.map((p) => p.key), ['event:b:lead']); // Can't go: no alerts for that event
+  assert.deepEqual(planEventAlerts(events, [], slots, 'me', { ...prefs, slots: false }, now).map((p) => p.key), ['event:a:lead', 'event:b:lead']);
+  assert.deepEqual(planEventAlerts(events, [], slots, null, prefs, now), []);
+  assert.equal(planEventAlerts(events, [], slots, 'me', prefs, now, 1).length, 1); // the iOS cap: soonest kept
+});
+
+test('event alerts: sync keeps matching alerts, replaces changed ones, never touches to-do alerts', () => {
+  const now = new Date(2026, 11, 14, 9).getTime();
+  const e = { id: 'a', familyId: 'f', title: 'Dinner', kind: 'event' as const, start: new Date(2026, 11, 20, 18).toISOString(), allDay: false, assignedMemberIds: [], createdBy: 'x' };
+  const prefs = { ...DEFAULT_EVENT_ALERT_PREFS, leads: { a: '1h' as const } };
+  const [want] = planEventAlerts([e], [], [], 'me', prefs, now);
+  const keep = { id: 'n1', kind: EVENT_ALERT_KIND, key: want.key, sig: want.sig };
+  assert.deepEqual(diffEventAlerts([want], [keep, { id: 'todo', kind: 'reminder' }, { id: 'swap', kind: 'swap' }]), { cancel: [], schedule: [] });
+  const moved = planEventAlerts([{ ...e, start: new Date(2026, 11, 20, 19).toISOString() }], [], [], 'me', prefs, now);
+  assert.deepEqual(diffEventAlerts(moved, [keep]), { cancel: ['n1'], schedule: moved }); // event moved: reschedule
+  assert.deepEqual(diffEventAlerts([], [keep, { ...keep, id: 'dup' }]).cancel, ['n1', 'dup']); // turned off: cancelled
+});
+
+test('event alerts: "At the time" ignores quiet hours; skipped leads are flagged; stale choices found', () => {
+  const now = new Date(2026, 11, 14, 9).getTime();
+  const late = { id: 'late', familyId: 'f', title: 'Late show', kind: 'event' as const, start: new Date(2026, 11, 20, 23).toISOString(), allDay: false, assignedMemberIds: [], createdBy: 'x' };
+  const at = planEventAlerts([late], [], [], 'me', { ...DEFAULT_EVENT_ALERT_PREFS, leads: { late: 'at' } }, now);
+  assert.equal(at[0].at, new Date(2026, 11, 20, 23).getTime()); // 11 PM, as asked
+  const q = DEFAULT_EVENT_ALERT_PREFS;
+  assert.equal(leadSkippedByQuietHours(late, '1h', q), true); // 10 PM -> 7 AM, after the start
+  assert.equal(leadSkippedByQuietHours(late, 'at', q), false);
+  assert.equal(leadSkippedByQuietHours(late, '1d', q), false); // 11 PM the day before -> 7 AM, still before
+  assert.deepEqual(staleLeads({ late: '1h', gone: '1d', past: 'at' }, [late, { id: 'past', start: new Date(2026, 11, 1).toISOString() }], now).sort(), ['gone', 'past']);
+});
+
+// ---- Home: "Needs your answer" ----
+test('needs answer: unanswered, upcoming, bookable events, soonest then title', () => {
+  const now = new Date(2026, 11, 14, 9, 0);
+  const at = (d: number, h = 18) => new Date(2026, 11, d, h, 0).toISOString();
+  const ev = (id: string, title: string, start: string, kind = 'event', extra = {}) => ({ id, title, kind, start, allDay: false, ...extra });
+  const events = [
+    ev('b', 'Bake-off', at(20)), ev('a', 'Art night', at(20)), ev('soon', 'Dinner', at(15)),
+    ev('past', 'Lunch', at(13)), ev('gift', 'Swap day', at(16), 'gift-deadline'), ev('far', 'Trip', at(14 + 70)),
+    ev('bday', 'Rosa turns 9', at(17), 'birthday'), ev('hol', 'New Year party', at(31), 'holiday'),
+    ev('done', 'Movie', at(18)), ev('running', 'Fair', at(14, 8), 'event', { end: at(14, 12) }),
+  ];
+  const rsvps = [{ eventId: 'done', memberId: 'me', status: 'going' as const }, { eventId: 'hol', memberId: 'rosa', status: 'going' as const }];
+  const ids = (xs: { id: string }[]) => xs.map((x) => x.id);
+  // running (still on), soon, the two at the same time by title, holiday with RSVPs set up. Not: past, gift deadline,
+  // beyond 60 days, a birthday with no RSVP set up, or an event I already answered.
+  assert.deepEqual(ids(needsAnswer(events, rsvps, [], 'me', now)), ['running', 'soon', 'a', 'b', 'hol']);
+  assert.deepEqual(ids(needsAnswer(events, rsvps, [], 'me', now, { excludeId: 'soon', keepIds: ['done'] })), ['running', 'done', 'a', 'b', 'hol']);
+  assert.deepEqual(needsAnswer(events, rsvps, [], undefined, now), []); // nobody signed in: no card
+  // the hero's event is never repeated, whatever its kind (a holiday with RSVPs here)
+  assert.equal(ids(needsAnswer(events, rsvps, [], 'me', now, { excludeId: 'hol' })).includes('hol'), false);
+  // a birthday with a slot set up counts
+  assert.ok(ids(needsAnswer(events, rsvps, [{ id: 's', eventId: 'bday', label: 'Cake', position: 0 }], 'me', now)).includes('bday'));
+});
+
+test('needs answer: all-day events last until the end of their day', () => {
+  const d = new Date(2026, 11, 14).toISOString();
+  assert.equal(eventEndsAt({ start: d, allDay: true }), new Date(2026, 11, 15).getTime());
+  const ev = [{ id: 'x', title: 'Picnic', kind: 'event', start: d, allDay: true }];
+  assert.equal(needsAnswer(ev, [], [], 'me', new Date(2026, 11, 14, 20)).length, 1);
+  assert.equal(needsAnswer(ev, [], [], 'me', new Date(2026, 11, 15, 0, 1)).length, 0);
+});
+
+test('needs answer: slot nudge only for Going or unanswered, one claimable slot', () => {
+  const slots = [
+    { id: '2', eventId: 'e', label: 'Drinks', position: 1 },
+    { id: '1', eventId: 'e', label: 'Drive home', position: 0, claimedById: 'rosa' },
+  ];
+  assert.equal(slotNudge(slots, 'e', 'me', undefined)?.id, '2');
+  assert.equal(slotNudge(slots, 'e', 'me', 'going')?.id, '2');
+  assert.equal(slotNudge(slots, 'e', 'me', 'maybe'), undefined);
+  assert.equal(slotNudge(slots, 'e', 'me', 'no'), undefined);
+  assert.equal(slotNudge([...slots, { id: '3', eventId: 'e', label: 'Ice', position: 2, claimedById: 'me' }], 'e', 'me', 'going'), undefined); // already on one
+  assert.equal(slotNudge(slots, 'e', undefined, undefined), undefined);
 });
 
 await Promise.all(pending);

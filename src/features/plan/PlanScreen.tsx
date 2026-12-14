@@ -5,11 +5,12 @@ import { Screen, Segmented } from '@/components/ui';
 import { CalendarView, RoundButton, type CalendarRequest } from '@/features/calendar-reminders/CalendarView';
 import { TodosView } from '@/features/calendar-reminders/TodosView';
 import { planIntent, type PlanView } from './planLogic';
+import { WhosFreeView } from './WhosFreeView';
 
 /**
- * Plan: the family calendar and the to-do list in one tab, switched with Calendar | To-dos.
+ * Plan: the family calendar, "Who's free?" and the to-do list in one tab, switched with Calendar | Who's free | To-dos.
  * It replaces the old Today tab and the separate Reminders screen.
- * Links: ?view=todos, ?new=event|todo (older ?new=1 means a new event), ?date=, ?title=.
+ * Links: ?view=todos|free, ?new=event|todo (older ?new=1 means a new event), ?date=, ?title=.
  */
 export default function PlanScreen() {
   const router = useRouter();
@@ -36,10 +37,16 @@ export default function PlanScreen() {
     <Screen title="Plan" subtitle={today} right={view === 'calendar'
       ? <RoundButton icon={showMonth ? 'calendar' : 'calendar-outline'} label={showMonth ? 'Show the week' : 'Show the whole month'} onPress={() => setShowMonth(!showMonth)} />
       : undefined}>
-      <Segmented value={view} onChange={setView} options={[{ id: 'calendar', label: 'Calendar' }, { id: 'todos', label: 'To-dos' }]} />
+      <Segmented value={view} onChange={setView} options={[{ id: 'calendar', label: 'Calendar' }, { id: 'free', label: 'Who’s free' }, { id: 'todos', label: 'To-dos' }]} />
       {/* Both stay mounted so switching back and forth keeps the picked day and filter. */}
       <View style={{ display: view === 'calendar' ? 'flex' : 'none' }}><CalendarView showMonth={showMonth} request={calRequest} /></View>
       <View style={{ display: view === 'todos' ? 'flex' : 'none' }}><TodosView request={todoRequest} /></View>
+      {view === 'free' && <WhosFreeView onPlanDay={(day) => {
+        // a new event on that day, at 6 PM as a friendly default
+        const at = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 18);
+        setView('calendar');
+        setCalRequest({ key: ++counter.current, newEvent: true, date: at.toISOString() });
+      }} />}
     </Screen>
   );
 }

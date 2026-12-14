@@ -94,3 +94,52 @@ export function bookingLine(r: RsvpSummary, s: SlotSummary): string {
   if (s.total) parts.push(s.open ? s.open + (s.open === 1 ? ' slot open' : ' slots open') : 'all slots taken');
   return parts.join(' · ');
 }
+
+/** How far ahead "Needs your answer" looks: the same 60 days Home's agenda uses. */
+export const NEEDS_ANSWER_DAYS = 60;
+
+/** When an event is over: its end, or its start when there is no end. All-day events last until the end of their day. */
+export function eventEndsAt(e: { start: string; end?: string; allDay: boolean }): number {
+  const t = new Date(e.end ?? e.start);
+  if (e.allDay) return new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1).getTime();
+  return t.getTime();
+}
+
+/**
+ * Events this person still needs to answer, for the "Needs your answer" card on Home.
+ * - Only events people can RSVP to (no gift deadlines); birthdays and holidays only when the family set
+ *   up RSVPs or slots on them, so a plain birthday never nags.
+ * - Not over yet (by end time), and starting within the next 60 days.
+ * - Not answered by me. keepIds keeps events I answered this session, so the card can show a summary
+ *   with "Change answer" instead of vanishing.
+ * - excludeId drops the event Home already shows as its hero, so it isn't shown twice.
+ * Sorted soonest first, then by title, so two events at the same time keep a stable order.
+ */
+export function needsAnswer<E extends { id: string; title: string; kind: string; start: string; end?: string; allDay: boolean }>(
+  events: E[], rsvps: EventRsvp[], slots: EventSlot[], meId: string | undefined, now: Date,
+  opts: { keepIds?: Iterable<string>; excludeId?: string; days?: number } = {},
+): E[] {
+  if (!meId) return [];
+  const keep = new Set(opts.keepIds ?? []);
+  const until = now.getTime() + (opts.days ?? NEEDS_ANSWER_DAYS) * 864e5;
+  const hasBooking = (id: string) => rsvps.some((r) => r.eventId === id) || slots.some((s) => s.eventId === id);
+  const answered = (id: string) => rsvps.some((r) => r.eventId === id && r.memberId === meId);
+  return events
+    .filter((e) => isBookableKind(e.kind))
+    .filter((e) => e.kind === 'event' || hasBooking(e.id))
+    .filter((e) => e.id !== opts.excludeId)
+    .filter((e) => eventEndsAt(e) > now.getTime() && new Date(e.start).getTime() <= until)
+    .filter((e) => !answered(e.id) || keep.has(e.id))
+    .sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime() || a.title.localeCompare(b.title));
+}
+
+/**
+ * The one open slot to nudge about on a "Needs your answer" card: only when I said Going or haven't answered
+ * (never after Maybe or Can't go), only a slot I can claim, and only if I don't already have one on that event.
+ */
+export function slotNudge(slots: EventSlot[], eventId: string, meId: string | undefined, mine: RsvpStatus | undefined): EventSlot | undefined {
+  if (!meId || (mine && mine !== 'going')) return undefined;
+  const list = slotsFor(slots, eventId);
+  if (list.some((s) => s.claimedById === meId)) return undefined;
+  return list.find((s) => slotAction(s, meId, false) === 'claim');
+}
