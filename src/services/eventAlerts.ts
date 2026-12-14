@@ -111,7 +111,8 @@ export function planEventAlerts(
     if (rsvps.some((r) => r.eventId === e.id && r.memberId === meId && r.status === 'no')) continue;
     const lead = prefs.leads[e.id];
     if (lead && lead !== 'off') {
-      const at = applyQuietHours(leadTime(e, lead), start, prefs);
+      // "At the time" is exactly what was asked for, so quiet hours never move it.
+      const at = lead === 'at' ? leadTime(e, lead) : applyQuietHours(leadTime(e, lead), start, prefs);
       if (at && at.getTime() > now) {
         const t = leadText(e, lead, at, prefs.details);
         out.push({ key: 'event:' + e.id + ':lead', eventId: e.id, at: at.getTime(), ...t, sig: [e.start, e.allDay, e.title, lead, prefs.details, at.getTime()].join('|') });
@@ -128,6 +129,18 @@ export function planEventAlerts(
     }
   }
   return out.sort((a, b) => a.at - b.at || a.key.localeCompare(b.key)).slice(0, Math.max(0, limit));
+}
+
+/** True when quiet hours would drop this reminder (it would move to or past the start), so the sheet can say so. */
+export function leadSkippedByQuietHours(e: Pick<FamilyEvent, 'start' | 'allDay'>, lead: EventLead, prefs: Pick<EventAlertPrefs, 'quiet' | 'quietStart' | 'quietEnd'>): boolean {
+  if (lead === 'off' || lead === 'at') return false;
+  return applyQuietHours(leadTime(e, lead), new Date(e.start), prefs) === null;
+}
+
+/** Choices for events that are gone or have already started, which can be forgotten. */
+export function staleLeads(leads: Record<ID, EventLead>, events: Pick<FamilyEvent, 'id' | 'start'>[], now = Date.now()): ID[] {
+  const live = new Set(events.filter((e) => new Date(e.start).getTime() > now).map((e) => e.id));
+  return Object.keys(leads).filter((id) => !live.has(id));
 }
 
 /** An event alert already scheduled on this phone. */

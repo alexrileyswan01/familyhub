@@ -17,7 +17,7 @@ import {
 } from '../src/features/calendar-reminders/booking.ts';
 import { rsvpFromRow, rsvpToRow, slotFromRow, slotToRow } from '../src/services/cloud/mappers.ts';
 import {
-  applyQuietHours, DEFAULT_EVENT_ALERT_PREFS, diffEventAlerts, EVENT_ALERT_KIND, leadTime, planEventAlerts,
+  applyQuietHours, DEFAULT_EVENT_ALERT_PREFS, diffEventAlerts, EVENT_ALERT_KIND, leadSkippedByQuietHours, leadTime, planEventAlerts, staleLeads,
 } from '../src/services/eventAlerts.ts';
 import { cleanOccasionLabel, exchangeLabel, OCCASION_SUGGESTIONS } from '../src/features/shuffle-wheel/occasion.ts';
 
@@ -512,6 +512,18 @@ test('event alerts: sync keeps matching alerts, replaces changed ones, never tou
   const moved = planEventAlerts([{ ...e, start: new Date(2026, 11, 20, 19).toISOString() }], [], [], 'me', prefs, now);
   assert.deepEqual(diffEventAlerts(moved, [keep]), { cancel: ['n1'], schedule: moved }); // event moved: reschedule
   assert.deepEqual(diffEventAlerts([], [keep, { ...keep, id: 'dup' }]).cancel, ['n1', 'dup']); // turned off: cancelled
+});
+
+test('event alerts: "At the time" ignores quiet hours; skipped leads are flagged; stale choices found', () => {
+  const now = new Date(2026, 11, 14, 9).getTime();
+  const late = { id: 'late', familyId: 'f', title: 'Late show', kind: 'event' as const, start: new Date(2026, 11, 20, 23).toISOString(), allDay: false, assignedMemberIds: [], createdBy: 'x' };
+  const at = planEventAlerts([late], [], [], 'me', { ...DEFAULT_EVENT_ALERT_PREFS, leads: { late: 'at' } }, now);
+  assert.equal(at[0].at, new Date(2026, 11, 20, 23).getTime()); // 11 PM, as asked
+  const q = DEFAULT_EVENT_ALERT_PREFS;
+  assert.equal(leadSkippedByQuietHours(late, '1h', q), true); // 10 PM -> 7 AM, after the start
+  assert.equal(leadSkippedByQuietHours(late, 'at', q), false);
+  assert.equal(leadSkippedByQuietHours(late, '1d', q), false); // 11 PM the day before -> 7 AM, still before
+  assert.deepEqual(staleLeads({ late: '1h', gone: '1d', past: 'at' }, [late, { id: 'past', start: new Date(2026, 11, 1).toISOString() }], now).sort(), ['gone', 'past']);
 });
 
 await Promise.all(pending);

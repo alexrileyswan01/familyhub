@@ -2,7 +2,7 @@ import React from 'react';
 import { Platform, Text, View } from 'react-native';
 import { Chip, ChipRow } from '@/components/ui';
 import { toast } from '@/components/Toast';
-import { EVENT_LEADS, type EventLead } from '@/services/eventAlerts';
+import { EVENT_LEADS, leadSkippedByQuietHours, type EventLead } from '@/services/eventAlerts';
 import { ensurePermission } from '@/services/notificationService';
 import { useEventAlertPrefs } from '@/store/eventAlertPrefs';
 import { spacing, type } from '@/theme';
@@ -12,8 +12,12 @@ import type { ID } from '@/types/models';
  * "Remind me" in the event sheet: just for you, on this phone. Off by default. The notification permission is only
  * asked the first time someone turns a reminder on; if they say no, the choice stays visibly off.
  */
-export function EventReminderPicker({ eventId }: { eventId: ID }) {
+export function EventReminderPicker({ eventId, start, allDay }: { eventId: ID; start: string; allDay: boolean }) {
   const lead = useEventAlertPrefs((s) => s.leads[eventId] ?? 'off');
+  const quiet = useEventAlertPrefs((s) => s.quiet);
+  const quietStart = useEventAlertPrefs((s) => s.quietStart);
+  const quietEnd = useEventAlertPrefs((s) => s.quietEnd);
+  const skipped = leadSkippedByQuietHours({ start, allDay }, lead, { quiet, quietStart, quietEnd });
   const setLead = useEventAlertPrefs((s) => s.setLead);
 
   const pick = async (next: EventLead) => {
@@ -30,6 +34,7 @@ export function EventReminderPicker({ eventId }: { eventId: ID }) {
       <ChipRow>
         {EVENT_LEADS.map((o) => <Chip key={o.id} label={o.label} selected={lead === o.id} onPress={() => pick(o.id)} />)}
       </ChipRow>
+      {skipped && <Text style={type.small}>This one lands in your quiet hours too close to the start, so it will be skipped. Pick “At the time” or turn off quiet hours in Settings.</Text>}
     </View>
   );
 }

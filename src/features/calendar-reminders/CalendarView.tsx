@@ -309,7 +309,7 @@ export function EventEditor({ initial, onClose }: { initial: Partial<FamilyEvent
       {/* Outside the read-only wrapper: anyone can RSVP and claim a slot, even on an event they can't edit. */}
       {showBooking && <EventBooking eventId={initial.id} canHost={!readOnly} draft={draftSlots} onDraftChange={setDraftSlots} />}
       {/* Your own reminder for a saved event: anyone can set one, even on an event they can't edit. */}
-      {initial.id && <EventReminderPicker eventId={initial.id} />}
+      {initial.id && <EventReminderPicker eventId={initial.id} start={start.toISOString()} allDay={allDay} />}
       {!readOnly && <Button label="Save event" onPress={save} loading={busy} />}
       {initial.id && !readOnly && <Button label="Delete event" variant="danger" style={{ marginTop: spacing.sm }}
         onPress={() => {
