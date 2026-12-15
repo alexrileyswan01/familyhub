@@ -24,7 +24,7 @@ const light = {
   sage: '#237A58', // darkened from #2E8F69 so small green text passes AA (4.5:1) on mint cards
   sun: '#FFD9CC', // peach (dark text on it)
   sky: '#DCD3FF', // lavender (dark text on it)
-  mint: '#CFF2E1', // pastel mint tile (dark text on it), the third pastel next to sun and sky
+  mint: '#CFF2E1', // pastel mint tile (dark text on it), the third pastel tile color next to sun and sky; not the glassTint 'mint'
   plum: '#7C6BD6', // violet, for tags and second picks
   text: '#2B2350', // deep violet ink
   textMuted: '#5F5880', // darkened from #6B6489: passes AA on every light card tint, lavender included
