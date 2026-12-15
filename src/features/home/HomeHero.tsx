@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { ReactNode, useEffect, useState } from 'react';
+import React, { ReactNode, useEffect, useId, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, {
   Easing, cancelAnimation, runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withTiming,
@@ -133,31 +133,31 @@ export function HeroArt({ sunScale = 1, hillsDrop = 0, band, active = true }: { 
     glow: useBreathe(6000, active),
     near: useDrift(18, 6, 12000, active), // the far hill
     far: useDrift(-22, 4, 16000, active), // the near hills, drifting the other way
-    drift: useDrift(40, 0, 50000, active),
+    drift: useDrift(40, 0, 50000, active && !!band), // clouds only show on Home
   };
   const [base, setBase] = useState<DayBand | undefined>(band);
   const [incoming, setIncoming] = useState<DayBand | undefined>(undefined);
   const fade = useSharedValue(0);
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, ''); // gradient ids are document-wide on web: keep each hero's own
+  useEffect(() => () => cancelAnimation(fade), [fade]);
   useEffect(() => {
-    if (band === base && !incoming) return;
-    if (band === incoming) return;
-    if (reduce || !base || !band) { setBase(band); setIncoming(undefined); return; }
-    cancelAnimation(fade);
-    if (incoming) setBase(incoming); // a fade was mid-way: settle it, then fade to the newest band
+    // A fade in progress is never interrupted (no pop): when it finishes this runs again and starts the next one.
+    if (incoming || band === base) return;
+    if (reduce || !base || !band) { setBase(band); return; }
     fade.value = 0;
     setIncoming(band);
     fade.value = withTiming(1, { duration: BAND_FADE_MS, easing: Easing.inOut(Easing.sin) }, (done) => {
       if (done) { runOnJS(setBase)(band); runOnJS(setIncoming)(undefined); }
     });
-  }, [band]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [band, base, incoming, reduce, fade]);
   const fadeStyle = useAnimatedStyle(() => ({ opacity: fade.value }));
   const paint = (b?: DayBand): Scene => (b ? colors.sunsetBands[b] : colors.sunset);
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      <SceneLayer id="a" p={paint(base)} m={m} sunScale={sunScale} hillsDrop={hillsDrop} clouds={!!band} />
+      <SceneLayer id={uid + "a"} p={paint(base)} m={m} sunScale={sunScale} hillsDrop={hillsDrop} clouds={!!band} />
       {incoming && (
         <Animated.View style={[StyleSheet.absoluteFill, fadeStyle]}>
-          <SceneLayer id="b" p={paint(incoming)} m={m} sunScale={sunScale} hillsDrop={hillsDrop} clouds />
+          <SceneLayer id={uid + "b"} p={paint(incoming)} m={m} sunScale={sunScale} hillsDrop={hillsDrop} clouds />
         </Animated.View>
       )}
     </View>

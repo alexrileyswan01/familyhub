@@ -52,7 +52,7 @@ const light = {
   sunsetBands: {
     morning: { sky1: '#FFF3D1', sky2: '#CFE6FF', sun: '#FFD98A', sunDisc: 'rgba(255,255,255,0.9)', hill1: '#F6B29A', hill2: '#C9BDF6', hill3: '#BFE6D2', cloud: 'rgba(255,255,255,0.75)' },
     sunset: { sky1: '#FFE2D2', sky2: '#E3DBFF', sun: '#FFB38A', sunDisc: 'rgba(255,255,255,0.85)', hill1: '#F6B29A', hill2: '#C9BDF6', hill3: '#BFE6D2', cloud: 'rgba(255,255,255,0.6)' },
-    dusk: { sky1: '#F6CFDA', sky2: '#D2C6F5', sun: '#FF9A7A', sunDisc: 'rgba(255,236,226,0.85)', hill1: '#E99F8C', hill2: '#B3A5EE', hill3: '#AFDCC6', cloud: 'rgba(255,255,255,0.45)' },
+    dusk: { sky1: '#F6CFDA', sky2: '#D2C6F5', sun: '#FFAA8E', sunDisc: 'rgba(255,236,226,0.85)', hill1: '#E99F8C', hill2: '#B3A5EE', hill3: '#AFDCC6', cloud: 'rgba(255,255,255,0.45)' },
   },
   // the "family snap" on the welcome screen: outfits (grandpa, kid, the couple, kid, grandma), the dog and the polaroid
   snap: {
