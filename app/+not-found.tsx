@@ -8,7 +8,7 @@ import { spacing, type } from '@/theme';
 export default function NotFoundScreen() {
   const router = useRouter();
   return (
-    <Screen scroll={false}>
+    <Screen>
       <View style={{ marginTop: spacing.lg }}>
         <Card>
           <Text style={[type.title, { marginBottom: spacing.xs }]} accessibilityRole="header">We can’t find that page</Text>
