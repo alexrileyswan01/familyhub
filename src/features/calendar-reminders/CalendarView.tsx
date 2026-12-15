@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { AvatarStack, Button, Card, Chip, ChipRow, EmptyState, Field, Glass, IconButton, SectionHeader, Sheet } from '@/components/ui';
+import { IconTile } from '@/components/IconTile';
 import { toast, undoToast } from '@/components/Toast';
 import { syncEventToDevice, removeEventFromDevice } from '@/services/calendarService';
 import { dispatchZap, isZapConfigured } from '@/services/zapierService';
@@ -231,9 +232,7 @@ export function EventCard({ event, index, onPress, showDate }: { event: AgendaIt
   return (
     <Card index={index} onPress={onPress} style={{ paddingVertical: 14 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-        <View style={{ width: 44, height: 44, borderRadius: 14, borderCurve: 'continuous', backgroundColor: tile, alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ fontSize: 21 }}>{event.emoji ?? k.emoji}</Text>
-        </View>
+        <IconTile icon={k.icon} tint={tile} size={44} rounded={radius.sm} decoration={event.emoji} />
         <View style={{ flex: 1 }}>
           <Text textBreakStrategy="simple" numberOfLines={1} style={[tabular, { fontFamily: fonts.bodyBold, fontSize: 12, lineHeight: 18, color: colors.primaryDark }]}>{when}</Text>
           <Text textBreakStrategy="simple" numberOfLines={2} style={{ fontFamily: fonts.bodyBold, fontSize: 15, lineHeight: 20, color: colors.text }}>{event.title}</Text>
