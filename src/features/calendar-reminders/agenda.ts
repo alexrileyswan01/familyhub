@@ -62,7 +62,7 @@ export function buildAgenda(events: FamilyEvent[], members: User[], from = new D
 
 // icon = what list rows and tiles show (outline icons, #75); emoji stays for the kind chips in the event editor.
 export const kindStyle: Record<FamilyEvent['kind'], { emoji: string; icon: IconName; color: string; label: string }> = {
-  birthday: { emoji: '🎂', icon: 'gift-outline', color: '#C2304A', label: 'Birthday' },
+  birthday: { emoji: '🎂', icon: 'balloon-outline', color: '#C2304A', label: 'Birthday' },
   holiday: { emoji: '🎉', icon: 'sparkles-outline', color: '#2E8F69', label: 'Holiday' },
   'gift-deadline': { emoji: '🎁', icon: 'time-outline', color: '#A0610C', label: 'Gift deadline' },
   event: { emoji: '📌', icon: 'calendar-outline', color: '#4161A8', label: 'Event' },

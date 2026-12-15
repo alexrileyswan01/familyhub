@@ -198,7 +198,8 @@ export default function HomeScreen() {
             <Pressable key={e.id} onPress={() => { view(e); }} accessibilityRole="button"
               style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, opacity: pressed ? 0.7 : 1,
                 borderTopWidth: i ? 1 : 0, borderTopColor: colors.border })}>
-              <IconTile icon={ICON[e.kind]} tint={tileTint[e.kind] + (scheme === 'dark' ? '30' : 'AA')} size={40} rounded={radius.sm} decoration={e.emoji} />
+              <IconTile icon={ICON[e.kind]} tint={tileTint[e.kind] + (scheme === 'dark' ? '30' : 'AA')} size={40} rounded={radius.sm} decoration={e.emoji}
+                ink={scheme === 'dark' ? colors.text : undefined} />
               <View style={{ flex: 1 }}>
                 <Text textBreakStrategy="simple" numberOfLines={1} style={{ fontFamily: fonts.bodyBold, fontSize: 15, color: colors.text }}>{e.title}</Text>
                 <Text textBreakStrategy="simple" numberOfLines={1} style={{ fontFamily: fonts.body, fontSize: 13, color: colors.textMuted }}>
@@ -223,7 +224,7 @@ export default function HomeScreen() {
           <Pressable onPress={() => { router.push(`/shuffle/${exchange.id}`); }} accessibilityRole="button"
             style={({ pressed }) => ({ marginTop: 14, opacity: pressed ? 0.85 : 1 })}>
             <Glass variant="solid" tint="mint" rounded={24} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 }}>
-              <IconTile icon="gift-outline" tint={scheme === 'dark' ? colors.surfaceAlt : '#FFFFFF'} size={44} rounded={radius.sm}
+              <IconTile icon="gift-outline" tint={scheme === 'dark' ? colors.surfaceAlt : '#FFFFFF'} size={44} rounded={radius.sm} ink={scheme === 'dark' ? colors.text : undefined}
                 decoration={exchange.emoji && exchange.emoji !== '🎁' ? exchange.emoji : undefined} />
               <View style={{ flex: 1 }}>
                 <Text textBreakStrategy="simple" numberOfLines={1} style={{ fontFamily: fonts.bodyBold, fontSize: 15, color: colors.text }}>{exchange.name} is ready</Text>
