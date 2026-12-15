@@ -116,7 +116,7 @@ export function NeedsAnswerCard({ events, total, onOpen, onSeeAll }: {
           </Pressable>
         )}
       </View>
-      <Glass tint="peach" rounded={24} style={{ paddingHorizontal: 16, paddingVertical: 2 }}>
+      <Glass variant="solid" tint="peach" rounded={24} style={{ paddingHorizontal: 16, paddingVertical: 2 }}>
         {events.map((e, i) => <NeedsAnswerRow key={e.id} event={e} first={i === 0} onOpen={() => onOpen(e)} />)}
       </Glass>
     </View>

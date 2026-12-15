@@ -21,12 +21,12 @@ const light = {
   primary: '#C63F22', // coral: main buttons and the + (white text on it)
   onPrimary: '#FFFFFF',
   primaryDark: '#A8341B', // links and ghost buttons
-  sage: '#2E8F69',
+  sage: '#237A58', // darkened from #2E8F69 so small green text passes AA (4.5:1) on mint cards
   sun: '#FFD9CC', // peach (dark text on it)
   sky: '#DCD3FF', // lavender (dark text on it)
   plum: '#7C6BD6', // violet, for tags and second picks
   text: '#2B2350', // deep violet ink
-  textMuted: '#6B6489',
+  textMuted: '#5F5880', // darkened from #6B6489: passes AA on every light card tint, lavender included
   border: '#E6DFF5',
   danger: '#B3261E',
   white: '#FFFFFF',
@@ -107,6 +107,18 @@ export const palettes = { light, dark };
 export const colors = { ...light };
 export let scheme: Scheme = 'light';
 export const glassTint = (t: GlassTint = 'clear') => tints[scheme][t];
+
+/**
+ * Opaque warm fills for content cards (Glass variant="solid"). Apple's guidance: Liquid Glass is for controls and
+ * navigation that float above content; content itself sits on calm, solid surfaces, so its text contrast is
+ * dependable (no glow blobs showing through) and Reduce Transparency changes nothing.
+ * Light fills are the old 72% tints over white, a touch lighter; dark fills are the old 92% tints made opaque.
+ */
+const solids: Record<Scheme, Record<GlassTint, string>> = {
+  light: { peach: '#FFEDE6', mint: '#E3F6EC', lavender: '#F0ECFF', butter: '#FFF5E3', clear: '#FFFFFF' },
+  dark: { peach: '#4A2C36', mint: '#1E3A32', lavender: '#2F2860', butter: '#463424', clear: '#242036' },
+};
+export const solidFill = (t: GlassTint = 'clear') => solids[scheme][t];
 
 export const fonts = {
   display: 'Fredoka_700Bold',

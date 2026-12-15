@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import React, { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Dimensions, Image, Keyboard, Modal, Platform, Pressable, ScrollView, StyleProp, StyleSheet,
+  AccessibilityInfo, ActivityIndicator, Dimensions, Image, Keyboard, Modal, Platform, Pressable, ScrollView, StyleProp, StyleSheet,
   NativeScrollEvent, NativeSyntheticEvent, Text, TextInput, TextInputProps, TextStyle, useWindowDimensions, View, ViewStyle,
 } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -11,7 +11,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
-import { colors, fonts, glassTint, GlassTint, inkOf, pastelOf, radius, scheme, shadow, spacing, touch, type } from '@/theme';
+import { colors, fonts, glassTint, GlassTint, solidFill, inkOf, pastelOf, radius, scheme, shadow, spacing, touch, type } from '@/theme';
 import type { User } from '@/types/models';
 
 type IconName = keyof typeof Ionicons.glyphMap;
@@ -69,6 +69,31 @@ export function GlowBackground() {
 /** Real blur is smooth on iPhone; on Android it costs too much while scrolling, so the tint carries the look there. */
 export const useBlur = Platform.OS === 'ios';
 
+/**
+ * iOS "Reduce Transparency" (Settings > Accessibility > Display & Text Size). When it's on, glass drops its blur
+ * and uses the opaque tint, the same look Android already gets. Read once, then kept in sync with the setting.
+ */
+let reduceTransparencyNow = false;
+const reduceTransparencyListeners = new Set<(on: boolean) => void>();
+if (Platform.OS === 'ios') {
+  AccessibilityInfo.isReduceTransparencyEnabled().then((on) => { reduceTransparencyNow = on; reduceTransparencyListeners.forEach((f) => f(on)); }).catch(() => undefined);
+  AccessibilityInfo.addEventListener('reduceTransparencyChanged', (on) => { reduceTransparencyNow = on; reduceTransparencyListeners.forEach((f) => f(on)); });
+}
+export function useReduceTransparency() {
+  const [on, setOn] = useState(reduceTransparencyNow);
+  useEffect(() => {
+    reduceTransparencyListeners.add(setOn);
+    setOn(reduceTransparencyNow);
+    return () => { reduceTransparencyListeners.delete(setOn); };
+  }, []);
+  return on;
+}
+/** True when glass should really blur: iPhone, with Reduce Transparency off. */
+export function useGlassBlur() {
+  const reduce = useReduceTransparency();
+  return useBlur && !reduce;
+}
+
 // ---------- Screen ----------
 export function Screen({ title, subtitle, right, children, scroll = true, edges = ['top'] }: {
   title?: string; subtitle?: string; right?: ReactNode; children: ReactNode; scroll?: boolean;
@@ -103,13 +128,27 @@ export function Screen({ title, subtitle, right, children, scroll = true, edges 
 }
 
 // ---------- Liquid Glass surface ----------
-export function Glass({ children, style, tint = 'clear', rounded = radius.md }: {
-  children?: ReactNode; style?: StyleProp<ViewStyle>; tint?: GlassTint; rounded?: number;
+/**
+ * variant="glass" (default): blur + tint + liquid top edge, for things that float above content.
+ * variant="solid": a calm opaque warm card for content (no blur, no highlight line), same tint family and soft edge.
+ * Home's content cards use solid; floating controls (tab bar, + sheet, hero pill) stay glass.
+ */
+export type SurfaceVariant = 'glass' | 'solid';
+export function Glass({ children, style, tint = 'clear', rounded = radius.md, variant = 'glass' }: {
+  children?: ReactNode; style?: StyleProp<ViewStyle>; tint?: GlassTint; rounded?: number; variant?: SurfaceVariant;
 }) {
+  const blur = useGlassBlur();
+  if (variant === 'solid') {
+    return (
+      <View style={[{ borderRadius: rounded, borderCurve: 'continuous', overflow: 'hidden', borderWidth: 1, borderColor: scheme === 'dark' ? colors.glassEdge : colors.border, backgroundColor: solidFill(tint) }, style]}>
+        {children}
+      </View>
+    );
+  }
   return (
     <View style={[{ borderRadius: rounded, borderCurve: 'continuous', overflow: 'hidden', borderWidth: 1, borderColor: colors.glassEdge }, style]}>
-      {useBlur && <BlurView tint={scheme === 'dark' ? 'dark' : 'light'} intensity={40} style={StyleSheet.absoluteFill} />}
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: useBlur ? glassTint(tint) : solidTint(glassTint(tint)) }]} />
+      {blur && <BlurView tint={scheme === 'dark' ? 'dark' : 'light'} intensity={40} style={StyleSheet.absoluteFill} />}
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: blur ? glassTint(tint) : solidTint(glassTint(tint)) }]} />
       {/* top highlight: the "liquid" edge */}
       <View style={{ position: 'absolute', top: 0, left: 16, right: 16, height: 1, backgroundColor: scheme === 'dark' ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.95)' }} />
       {children}
@@ -118,15 +157,15 @@ export function Glass({ children, style, tint = 'clear', rounded = radius.md }: 
 }
 
 // ---------- Card ----------
-export function Card({ children, style, onPress, index = 0, tint = 'clear' }: {
-  children: ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void; index?: number; tint?: GlassTint;
+export function Card({ children, style, onPress, index = 0, tint = 'clear', variant = 'glass' }: {
+  children: ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void; index?: number; tint?: GlassTint; variant?: SurfaceVariant;
 }) {
   // A card given its own backgroundColor (e.g. a coral banner) stays solid; otherwise it is glass.
   const flat = StyleSheet.flatten(style) ?? {};
   const solid = Boolean(flat.backgroundColor);
   const body = solid
     ? <View style={[{ borderRadius: radius.md, borderCurve: 'continuous', padding: spacing.lg, marginBottom: spacing.md, ...shadow }, style]}>{children}</View>
-    : <Glass tint={tint} style={[{ padding: spacing.lg, marginBottom: spacing.md }, style]}>{children}</Glass>;
+    : <Glass tint={tint} variant={variant} style={[{ padding: spacing.lg, marginBottom: spacing.md }, style]}>{children}</Glass>;
   return (
     <Animated.View entering={FadeIn.duration(160)}>{/* a quick, still fade: no sliding or springing when switching tabs */}
       {onPress ? (

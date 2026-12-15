@@ -13,7 +13,7 @@ type Item = { id: string; start: string; kind: string; assignedMemberIds: string
 export function WeekRibbon({ items, onDay }: { items: Item[]; onDay: (d: Date) => void }) {
   const dot: Record<string, string> = { todo: colors.plum, birthday: colors.primary, event: colors.sage, holiday: colors.primaryDark, 'gift-deadline': colors.primary };
   return (
-    <Glass rounded={22} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 8, paddingVertical: 10, marginBottom: 10 }}>
+    <Glass variant="solid" rounded={22} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 8, paddingVertical: 10, marginBottom: 10 }}>
       {nextSevenDays(items).map(({ date, items: mine }, i) => {
         const wd = date.toLocaleDateString([], { weekday: 'short' });
         const today = i === 0;
