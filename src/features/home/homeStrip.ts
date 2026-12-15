@@ -56,3 +56,10 @@ export function nextSevenDays<T extends Dated>(items: T[], now = new Date()): { 
     return { date, items: kept.filter((it) => dayOf(it) === date.getTime()) };
   });
 }
+
+/**
+ * "Needs your answer" on Home: one waiting event shows its Going / Maybe / Can't go buttons straight away
+ * (answering stays one tap). Two or more start as one quiet line ("2 events need your answer") that opens inline.
+ */
+export const needsAnswerStartsCollapsed = (total: number) => total >= 2;
+export const needsAnswerLine = (total: number) => total + (total === 1 ? ' event needs' : ' events need') + ' your answer';

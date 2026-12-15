@@ -21,7 +21,7 @@ import { applyVote, buildSamplePoll, canManagePoll, isTie, isVotingOpen, leading
 
 import { CHANNEL, CHANNEL_ID, movedContent, movedTrigger, needsMove, OLD_CHANNEL_ID } from '../src/services/notificationChannel.ts';
 import { camera, CAST, DOG, dogPose, pose, RELAXED_ARM, STRIDE, SWAY, TIMING, WAVE_FORE, WAVE_UPPER } from '../src/features/auth/familySnap/timing.ts';
-import { birthdayLabel, birthdaysSoon, nextSevenDays, stripMembers } from '../src/features/home/homeStrip.ts';
+import { birthdayLabel, birthdaysSoon, needsAnswerLine, needsAnswerStartsCollapsed, nextSevenDays, stripMembers } from '../src/features/home/homeStrip.ts';
 import { boxesFit, formatWait, isRateLimit, otpLength, shouldAutoSubmit } from '../src/features/auth/otp.ts';
 import {
   activeMarks, addDays, availabilityGrid, clampRange, coversDay, dayKey, daysBetween, everyoneFree, isValidMark, keyToDate, markOn, MAX_MARK_SPAN, pruneMarks,
@@ -43,6 +43,15 @@ const test = (name: string, fn: () => void | Promise<void>) => {
   if (r) pending.push(r.then(() => ok(name)));
   else ok(name);
 };
+
+// ---- home ----
+test('home: one waiting event stays open, two or more start as one quiet line', () => {
+  assert.equal(needsAnswerStartsCollapsed(1), false);
+  assert.equal(needsAnswerStartsCollapsed(2), true);
+  assert.equal(needsAnswerStartsCollapsed(7), true);
+  assert.equal(needsAnswerLine(1), '1 event needs your answer');
+  assert.equal(needsAnswerLine(3), '3 events need your answer');
+});
 
 // ---- gift exchange draw ----
 test('draw: valid for 2..12 people, 500 runs each', () => {
