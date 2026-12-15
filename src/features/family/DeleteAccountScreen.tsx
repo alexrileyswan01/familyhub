@@ -27,14 +27,22 @@ export default function DeleteAccountScreen() {
   const router = useRouter();
   const me = useCurrentUser();
   const deleteAccount = useAppStore((s) => s.deleteAccount);
+  // The sample family lives only on this phone, so there is no online family to check.
+  const isSample = useAppStore((s) => s.mode === 'demo');
   const [families, setFamilies] = useState<cloud.DeletePreview[] | null>(null);
-  const [previewError, setPreviewError] = useState<string | null>(null);
+  const [previewError, setPreviewError] = useState(false);
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    cloud.deleteAccountPreview().then((r) => (r.ok ? setFamilies(r.data) : setPreviewError(r.error)));
-  }, []);
+    if (isSample) return;
+    // The technical reason stays out of the screen; people only need to know the check didn't work.
+    cloud.deleteAccountPreview().then((r) => {
+      if (r.ok) return setFamilies(r.data);
+      if (__DEV__) console.warn('deleteAccountPreview failed', r.error); // dev builds only, never shown
+      setPreviewError(true);
+    });
+  }, [isSample]);
 
   const confirmed = typed.trim().toUpperCase() === 'DELETE';
   const run = async () => {
@@ -47,20 +55,23 @@ export default function DeleteAccountScreen() {
 
   return (
     <Screen edges={[]}>
-      <Text style={[type.title, { marginTop: spacing.sm }]}>Delete your account</Text>
+      <Text style={[type.title, { marginTop: spacing.sm }]}>{isSample ? 'Clear the sample family' : 'Delete your account'}</Text>
       <Text style={[type.small, { marginBottom: spacing.md }]}>
-        {me?.email ? `Signed in as ${me.email}. ` : ''}This is permanent and can’t be undone.
+        {!isSample && me?.email ? `Signed in as ${me.email}. ` : ''}{isSample ? 'This clears the sample family from this phone.' : 'This is permanent and can’t be undone.'}
       </Text>
 
-      <Card>
-        <Text style={[type.label, { marginBottom: spacing.sm }]}>What gets deleted</Text>
-        {GOES.map((g) => <Bullet key={g}>{g}</Bullet>)}
-      </Card>
+      {!isSample && (
+        <Card>
+          <Text style={[type.label, { marginBottom: spacing.sm }]}>What gets deleted</Text>
+          {GOES.map((g) => <Bullet key={g}>{g}</Bullet>)}
+        </Card>
+      )}
 
       <Card>
         <Text style={[type.label, { marginBottom: spacing.sm }]}>Your family space</Text>
-        {!families && !previewError && <ActivityIndicator color={colors.primaryDark} />}
-        {previewError && <Text style={type.small}>Couldn’t check your family right now ({previewError}). You can still delete your account.</Text>}
+        {isSample && <Text style={type.body}>This is the sample family. It only lives on this phone, so there’s nothing in the cloud to delete.</Text>}
+        {!isSample && !families && !previewError && <ActivityIndicator color={colors.primaryDark} />}
+        {previewError && <Text style={type.small}>We couldn’t check your family space right now. You can still delete your account.</Text>}
         {families?.length === 0 && <Text style={type.body}>You’re not in a family yet, so only your sign-in is deleted.</Text>}
         {families?.map((f) => (
           <Text key={f.familyName} style={[type.body, { marginBottom: 6 }]}>
@@ -74,7 +85,7 @@ export default function DeleteAccountScreen() {
       <Card>
         <Field label="Type DELETE to confirm" value={typed} onChangeText={setTyped} placeholder="DELETE"
           autoCapitalize="characters" autoCorrect={false} editable={!busy} />
-        <Button label="Delete my account permanently" icon="trash-outline" variant="danger"
+        <Button label={isSample ? 'Clear sample family from this phone' : 'Delete my account permanently'} icon="trash-outline" variant="danger"
           disabled={!confirmed || busy} loading={busy} onPress={run} />
         <Button label="Keep my account" variant="ghost" disabled={busy} onPress={() => router.back()} />
       </Card>
