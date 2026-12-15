@@ -146,6 +146,8 @@ export const fonts = {
 export const avatarPalette = ['#E0705A', '#7C6BD6', '#2E8F69', '#D97A9A', '#5B8FD6', '#E09A3C'];
 
 export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 };
+// Use these, not numbers (#79): sm = small tiles and chips inside cards, md = cards and sheets' inner boxes,
+// lg = big surfaces (hero, empty states), pill = buttons and chips. Circles (size / 2), dots and the tab bar keep their own.
 export const radius = { sm: 12, md: 22, lg: 30, pill: 999 };
 
 /** Minimum touch target: 44pt (iOS HIG) / 48dp (Material). We use 48 everywhere. */

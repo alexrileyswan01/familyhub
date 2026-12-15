@@ -65,7 +65,7 @@ export function FindATimeChip({ count, onPress }: { count: number; onPress: () =
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={'Find a time, ' + text}
       style={({ pressed }) => ({ alignSelf: 'flex-start', marginBottom: spacing.md, opacity: pressed ? 0.85 : 1 })}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40, paddingLeft: 8, paddingRight: 14, borderRadius: 20, backgroundColor: colors.surfaceAlt }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40, paddingLeft: 8, paddingRight: 14, borderRadius: radius.pill, backgroundColor: colors.surfaceAlt }}>
         <View style={{ minWidth: 24, height: 24, borderRadius: 12, paddingHorizontal: 6, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' }}>
           <Text style={{ fontFamily: fonts.bodyBold, fontSize: 13, color: colors.onPrimary }}>{count > 9 ? '9+' : count}</Text>
         </View>

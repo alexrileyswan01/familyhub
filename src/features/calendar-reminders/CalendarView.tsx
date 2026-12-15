@@ -176,7 +176,7 @@ function WeekStrip({ selected, all, onPick, onShift }: { selected: Date; all: Ag
           return (
             <Pressable key={d.toISOString()} onPress={() => onPick(d)} accessibilityRole="button" accessibilityState={{ selected: on }}
               accessibilityLabel={`${d.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}${isToday ? ', today' : ''}, ${n} ${n === 1 ? 'plan' : 'plans'}`}
-              style={{ flex: 1, alignItems: 'center', gap: 2, paddingVertical: 8, borderRadius: 16, borderCurve: 'continuous', backgroundColor: on ? colors.accent : 'transparent' }}>
+              style={{ flex: 1, alignItems: 'center', gap: 2, paddingVertical: 8, borderRadius: radius.sm, borderCurve: 'continuous', backgroundColor: on ? colors.accent : 'transparent' }}>
               <Text maxFontSizeMultiplier={1.2} style={{ fontFamily: fonts.body, fontSize: 11, lineHeight: 18, color: on ? colors.onAccent : colors.textMuted }}>
                 {WEEK[d.getDay()]}
               </Text>

@@ -117,7 +117,7 @@ export function QuickAddSheet({ visible, onClose }: { visible: boolean; onClose:
               <Pressable key={a.title} onPress={() => go(a.href)} accessibilityRole="button" accessibilityLabel={`${a.title}: ${a.sub}`}
                 style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 64, paddingVertical: 10, opacity: pressed ? 0.7 : 1,
                   borderTopWidth: i ? 1 : 0, borderTopColor: colors.border })}>
-                <View style={{ width: 44, height: 44, borderRadius: 14, borderCurve: 'continuous', backgroundColor: a.tint, alignItems: 'center', justifyContent: 'center' }}>
+                <View style={{ width: 44, height: 44, borderRadius: radius.sm, borderCurve: 'continuous', backgroundColor: a.tint, alignItems: 'center', justifyContent: 'center' }}>
                   <Ionicons name={a.icon} size={22} color={INK} />
                 </View>
                 <View style={{ flex: 1 }}>
