@@ -11,7 +11,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
-import { colors, fonts, glassTint, GlassTint, solidFill, inkOf, pastelOf, radius, scheme, shadow, spacing, touch, type } from '@/theme';
+import { colors, fonts, glassTint, GlassTint, solidEdge, solidFill, inkOf, pastelOf, radius, scheme, shadow, spacing, touch, type } from '@/theme';
 import type { User } from '@/types/models';
 
 type IconName = keyof typeof Ionicons.glyphMap;
@@ -140,7 +140,7 @@ export function Glass({ children, style, tint = 'clear', rounded = radius.md, va
   const blur = useGlassBlur();
   if (variant === 'solid') {
     return (
-      <View style={[{ borderRadius: rounded, borderCurve: 'continuous', overflow: 'hidden', borderWidth: 1, borderColor: scheme === 'dark' ? colors.glassEdge : colors.border, backgroundColor: solidFill(tint) }, style]}>
+      <View style={[{ borderRadius: rounded, borderCurve: 'continuous', overflow: 'hidden', borderWidth: 1, borderColor: solidEdge(), backgroundColor: solidFill(tint) }, style]}>
         {children}
       </View>
     );
