@@ -21,6 +21,7 @@ import { applyVote, buildSamplePoll, canManagePoll, isTie, isVotingOpen, leading
 
 import { CHANNEL, CHANNEL_ID, movedContent, movedTrigger, needsMove, OLD_CHANNEL_ID } from '../src/services/notificationChannel.ts';
 import { camera, CAST, DOG, dogPose, pose, RELAXED_ARM, STRIDE, SWAY, TIMING, WAVE_FORE, WAVE_UPPER } from '../src/features/auth/familySnap/timing.ts';
+import { DAY_BANDS, getDayBand } from '../src/features/home/dayBand.ts';
 import { birthdayLabel, birthdaysSoon, needsAnswerLine, needsAnswerStartsCollapsed, nextSevenDays, stripMembers } from '../src/features/home/homeStrip.ts';
 import { boxesFit, formatWait, isRateLimit, otpLength, shouldAutoSubmit } from '../src/features/auth/otp.ts';
 import {
@@ -45,6 +46,18 @@ const test = (name: string, fn: () => void | Promise<void>) => {
 };
 
 // ---- home ----
+test('home hero: time of day comes from the device clock in three bands', () => {
+  const at = (h: number, m = 0) => new Date(2026, 11, 15, h, m);
+  assert.equal(getDayBand(at(4, 59)), 'dusk');
+  assert.equal(getDayBand(at(5)), 'morning');
+  assert.equal(getDayBand(at(11, 59)), 'morning');
+  assert.equal(getDayBand(at(12)), 'sunset');
+  assert.equal(getDayBand(at(18, 59)), 'sunset');
+  assert.equal(getDayBand(at(19)), 'dusk');
+  assert.equal(getDayBand(at(0)), 'dusk');
+  const seen = new Set(Array.from({ length: 24 }, (_, h) => getDayBand(at(h))));
+  assert.deepEqual([...seen].sort(), [...DAY_BANDS].sort());
+});
 test('home: one waiting event stays open, two or more start as one quiet line', () => {
   assert.equal(needsAnswerStartsCollapsed(1), false);
   assert.equal(needsAnswerStartsCollapsed(2), true);
