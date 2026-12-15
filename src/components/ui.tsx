@@ -345,7 +345,8 @@ export function EmptyState({ emoji, art, title, body, actionLabel, onAction }: {
   emoji: string; art?: ReactNode; title: string; body?: string; actionLabel?: string; onAction?: () => void;
 }) {
   return (
-    // Quiet on purpose: a plain solid card with the soft edge, so the button is the focus (#77).
+    // Quiet on purpose: a plain solid card with the soft edge, so the button is the focus (#77). Keep tint "clear":
+    // white in light mode and the surface color in dark mode, not a pastel.
     <Glass variant="solid" tint="clear" rounded={radius.lg} style={{ alignItems: 'center', padding: spacing.xl, marginVertical: spacing.sm }}>
       {art ?? <Text style={{ fontSize: 40 }}>{emoji}</Text>}
       <Text style={[type.h2, { textAlign: 'center', marginTop: spacing.sm }]} {...balanced}>{title}</Text>
