@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import { useRouter } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { BackHandler, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { Easing, ReduceMotion, cancelAnimation, interpolate, runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -42,10 +42,20 @@ export function QuickAddSheet({ visible, onClose }: { visible: boolean; onClose:
   const sheetH = useSharedValue(Math.round(screenH * 0.6));
 
   // Navigate just after the close slide finishes, so the new screen never starts under a half-closed sheet.
-  const go = (href: string) => { onClose(); setTimeout(() => router.push(href as never), CLOSE_MS + 10); };
+  // One action per opening: a quick double tap can't push two screens. The timer is cleared if the tabs unmount.
+  const went = useRef(false);
+  const goTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(goTimer.current), []);
+  const go = (href: string) => {
+    if (went.current) return;
+    went.current = true;
+    onClose();
+    goTimer.current = setTimeout(() => router.push(href as never), CLOSE_MS + 10);
+  };
 
   useEffect(() => {
     if (visible) {
+      went.current = false;
       cancelAnimation(drag);
       drag.value = 0;
       setMounted(true);
@@ -97,8 +107,8 @@ export function QuickAddSheet({ visible, onClose }: { visible: boolean; onClose:
           {useBlur && <BlurView tint={scheme === 'dark' ? 'dark' : 'light'} intensity={70} style={StyleSheet.absoluteFill} />}
           <View style={[StyleSheet.absoluteFill, { backgroundColor: scheme === 'dark' ? 'rgba(30,26,46,0.92)' : 'rgb(251,248,255)' }]} />
           <View style={{ padding: spacing.xl, paddingTop: 0, paddingBottom: insets.bottom + spacing.xl }}>
-            <Pressable onPress={onClose} hitSlop={{ top: 12, left: 60, right: 60, bottom: 10 }} accessibilityRole="button" accessibilityLabel="Close" accessibilityHint="Swipe down or tap to close"
-              style={{ alignSelf: 'stretch', alignItems: 'center', paddingTop: spacing.md, paddingBottom: spacing.md }}>
+            <Pressable onPress={onClose} hitSlop={{ left: 60, right: 60, bottom: 6 }} accessibilityRole="button" accessibilityLabel="Close" accessibilityHint="Swipe down or tap to close"
+              style={{ alignSelf: 'stretch', alignItems: 'center', paddingTop: 20, paddingBottom: 20 }}>{/* real padding (45dp row): slop above the sheet's top edge wouldn't register */}
               <View style={{ width: 44, height: 5, borderRadius: 3, backgroundColor: colors.border }} />
             </Pressable>
           <Text textBreakStrategy="simple" style={{ fontFamily: fonts.display, fontSize: 22, color: colors.text, marginBottom: spacing.md }} accessibilityRole="header">Add something</Text>
