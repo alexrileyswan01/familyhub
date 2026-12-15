@@ -193,5 +193,13 @@ const mix = (hex: string, target: number, amt: number) => {
 export const pastelOf = (hex: string) => mix(hex, 255, 0.68);
 export const inkOf = (hex: string) => mix(hex, 0, 0.45);
 
+/**
+ * Light mode only for now (#80). While this is true the app is always light: a saved "Dark" or "Auto" choice and the
+ * phone's dark setting are ignored, and Settings hides the Appearance row. The dark palette and every dark branch
+ * stay in code. To bring dark mode back: set FORCE_LIGHT = false, set "userInterfaceStyle" back to "automatic" in
+ * app.json, make a new native build, and re-check the dark screens once (nothing tests them while this is on).
+ */
+export const FORCE_LIGHT = true;
+
 export const resolveScheme = (pref: ThemePreference, system: string | null | undefined): Scheme =>
-  pref === 'system' ? (system === 'dark' ? 'dark' : 'light') : pref;
+  FORCE_LIGHT ? 'light' : pref === 'system' ? (system === 'dark' ? 'dark' : 'light') : pref;
