@@ -29,9 +29,10 @@ const dayLabel = (iso: string) => {
 };
 
 /**
- * Home, kept calm: a greeting and your avatar (it opens Family), the one thing up next with one
- * action, "Your family" faces (birthdays first), a 7-day ribbon and three rows for this week with a link to Plan, and at most one nudge (a gift exchange
- * waiting for its draw). Everything else lives in Plan, Gifts and Family.
+ * Home, kept calm: a greeting and your avatar (it opens Family), the one thing up next with one action,
+ * "Needs your answer" only when something is waiting (one quiet line when there are 2+), a 7-day ribbon and three rows
+ * for this week with a link to Plan, a small row of family faces (birthdays first), and at most one nudge (a gift
+ * exchange waiting for its draw). Everything else lives in Plan, Gifts and Family.
  */
 export default function HomeScreen() {
   const router = useRouter();
@@ -164,9 +165,6 @@ export default function HomeScreen() {
           onOpen={(e) => router.push(`/(tabs)/plan?view=calendar&date=${encodeURIComponent(e.start)}` as never)}
           onSeeAll={() => router.push('/(tabs)/plan?view=calendar' as never)} />
 
-        {/* ---------- Your family: faces at a glance, birthdays first ---------- */}
-        <FamilyStrip members={members} soon={soon} meId={me?.id} onOpen={() => router.push('/family')} />
-
         {/* ---------- This week: the next 7 days, three rows, the rest is in Plan ---------- */}
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 22, marginBottom: 8 }}>
           <Text textBreakStrategy="simple" accessibilityRole="header" style={{ fontFamily: fonts.displayMedium, fontSize: 20, color: colors.text }}>This week</Text>
@@ -198,6 +196,9 @@ export default function HomeScreen() {
             </Text>
           )}
         </Glass>
+
+        {/* ---------- Your family: a small row of faces under the week, birthdays first ---------- */}
+        <FamilyStrip compact members={members} soon={soon} meId={me?.id} onOpen={() => router.push('/family')} />
 
         {/* ---------- One nudge: a gift exchange waiting for its draw ---------- */}
         {exchange && (

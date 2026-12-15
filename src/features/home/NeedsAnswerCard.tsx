@@ -7,6 +7,7 @@ import { relativeDay } from '@/features/calendar-reminders/agenda';
 import { RSVP_OPTIONS, slotNudge, summarizeRsvps } from '@/features/calendar-reminders/booking';
 import { useAppStore } from '@/store/appStore';
 import { colors, fonts, radius, scheme, spacing } from '@/theme';
+import { needsAnswerLine, needsAnswerStartsCollapsed } from './homeStrip';
 import type { FamilyEvent, RsvpStatus } from '@/types/models';
 
 /** On Home: show at most this many, with "See all (n)" for the rest. */
@@ -100,11 +101,31 @@ function NeedsAnswerRow({ event, first, onOpen }: { event: FamilyEvent; first: b
   );
 }
 
-/** The "Needs your answer" section on Home, just below the hero. Renders nothing when there's nothing to answer. */
+/**
+ * The "Needs your answer" section on Home, just below the hero. Renders nothing when there's nothing to answer.
+ * One event: shown open, so answering is one tap. Two or more: a single quiet line that opens the rows inline
+ * (a plain fade, no bounce). The open state is local and resets when Home is rebuilt; nothing is stored.
+ */
 export function NeedsAnswerCard({ events, total, onOpen, onSeeAll }: {
   events: FamilyEvent[]; total: number; onOpen: (e: FamilyEvent) => void; onSeeAll: () => void;
 }) {
+  const [opened, setOpened] = React.useState(false);
   if (!events.length) return null;
+  if (needsAnswerStartsCollapsed(total) && !opened) {
+    return (
+      <Pressable onPress={() => setOpened(true)} accessibilityRole="button" accessibilityState={{ expanded: false }}
+        accessibilityLabel={needsAnswerLine(total)} accessibilityHint="Shows them here so you can answer"
+        style={({ pressed }) => ({ marginTop: 18, opacity: pressed ? 0.8 : 1 })}>
+        <Glass variant="solid" tint="peach" rounded={20} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingHorizontal: 16 }}>
+          <Ionicons name="help-circle-outline" size={20} color={colors.primaryDark} />
+          <Text textBreakStrategy="simple" numberOfLines={1} maxFontSizeMultiplier={1.3} style={{ flex: 1, fontFamily: fonts.bodyBold, fontSize: 15, color: colors.text }}>
+            {needsAnswerLine(total)}
+          </Text>
+          <Ionicons name="chevron-down" size={18} color={colors.textMuted} />
+        </Glass>
+      </Pressable>
+    );
+  }
   return (
     <View style={{ marginTop: 22 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
@@ -116,9 +137,11 @@ export function NeedsAnswerCard({ events, total, onOpen, onSeeAll }: {
           </Pressable>
         )}
       </View>
-      <Glass variant="solid" tint="peach" rounded={24} style={{ paddingHorizontal: 16, paddingVertical: 2 }}>
-        {events.map((e, i) => <NeedsAnswerRow key={e.id} event={e} first={i === 0} onOpen={() => onOpen(e)} />)}
-      </Glass>
+      <Animated.View entering={opened ? FadeIn.duration(260) : undefined}>
+        <Glass variant="solid" tint="peach" rounded={24} style={{ paddingHorizontal: 16, paddingVertical: 2 }}>
+          {events.map((e, i) => <NeedsAnswerRow key={e.id} event={e} first={i === 0} onOpen={() => onOpen(e)} />)}
+        </Glass>
+      </Animated.View>
     </View>
   );
 }
