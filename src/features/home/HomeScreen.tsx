@@ -228,8 +228,8 @@ export default function HomeScreen() {
                 <Text style={{ fontSize: 20 }}>{exchange.emoji || '🎁'}</Text>
               </View>
               <View style={{ flex: 1 }}>
-                <Text textBreakStrategy="simple" numberOfLines={1} style={{ fontFamily: fonts.bodyBold, fontSize: 15, color: colors.text }}>{exchange.name} is ready</Text>
-                <Text textBreakStrategy="simple" numberOfLines={1} style={{ fontFamily: fonts.body, fontSize: 13, color: colors.textMuted }}>
+                <Text textBreakStrategy="simple" numberOfLines={2} style={{ fontFamily: fonts.bodyBold, fontSize: 15, color: colors.text }}>{exchange.name} is ready</Text>
+                <Text textBreakStrategy="simple" numberOfLines={2} style={{ fontFamily: fonts.body, fontSize: 13, color: colors.textMuted }}>
                   {exchange.exchange!.participantIds.length} people · tap to draw names
                 </Text>
               </View>
