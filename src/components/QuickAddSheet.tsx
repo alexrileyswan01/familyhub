@@ -28,7 +28,7 @@ const IN = Easing.in(Easing.cubic);
 /**
  * Thumb-first "Add something" drawer, opened from the + in the middle of the tab bar.
  * It's drawn in the app itself (not an Android Modal window), so every way out works the same everywhere:
- * swipe it down (it follows your finger, then slides away or springs back), tap the handle, tap the dimmed
+ * swipe it down (it follows your finger, then slides away or eases back into place, no bounce), tap the handle, tap the dimmed
  * area above it, or press the phone's Back button / gesture. The parent just flips "visible"; the + reverses with it.
  * The slide and fade also play with reduce-motion on (they are plain movement, not bounces).
  */
@@ -41,7 +41,8 @@ export function QuickAddSheet({ visible, onClose }: { visible: boolean; onClose:
   const drag = useSharedValue(0); // finger offset while swiping down
   const sheetH = useSharedValue(Math.round(screenH * 0.6));
 
-  const go = (href: string) => { onClose(); setTimeout(() => router.push(href as never), 180); };
+  // Navigate just after the close slide finishes, so the new screen never starts under a half-closed sheet.
+  const go = (href: string) => { onClose(); setTimeout(() => router.push(href as never), CLOSE_MS + 10); };
 
   useEffect(() => {
     if (visible) {
@@ -96,7 +97,7 @@ export function QuickAddSheet({ visible, onClose }: { visible: boolean; onClose:
           {useBlur && <BlurView tint={scheme === 'dark' ? 'dark' : 'light'} intensity={70} style={StyleSheet.absoluteFill} />}
           <View style={[StyleSheet.absoluteFill, { backgroundColor: scheme === 'dark' ? 'rgba(30,26,46,0.92)' : 'rgb(251,248,255)' }]} />
           <View style={{ padding: spacing.xl, paddingTop: 0, paddingBottom: insets.bottom + spacing.xl }}>
-            <Pressable onPress={onClose} hitSlop={{ left: 60, right: 60, bottom: 6 }} accessibilityRole="button" accessibilityLabel="Close" accessibilityHint="Swipe down or tap to close"
+            <Pressable onPress={onClose} hitSlop={{ top: 12, left: 60, right: 60, bottom: 10 }} accessibilityRole="button" accessibilityLabel="Close" accessibilityHint="Swipe down or tap to close"
               style={{ alignSelf: 'stretch', alignItems: 'center', paddingTop: spacing.md, paddingBottom: spacing.md }}>
               <View style={{ width: 44, height: 5, borderRadius: 3, backgroundColor: colors.border }} />
             </Pressable>
