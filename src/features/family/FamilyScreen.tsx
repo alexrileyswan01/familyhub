@@ -6,7 +6,7 @@ import { Avatar, AvatarStack, Button, Chip, ChipRow, Field, Glass, Screen, Sheet
 import { toast } from '@/components/Toast';
 import { pickProfilePhoto } from '@/services/photoService';
 import { useAppStore, useCurrentUser, useFamilyMembers } from '@/store/appStore';
-import { colors, spacing, type } from '@/theme';
+import { colors, radius, spacing, type } from '@/theme';
 import type { User } from '@/types/models';
 import { InviteSheet, ROLES } from './InviteSheet';
 import { Alert } from '@/utils/alert';
@@ -65,7 +65,7 @@ export default function FamilyScreen() {
         <AvatarStack users={members} size={30} />
       </View>
 
-      <Glass rounded={24} style={{ paddingHorizontal: spacing.lg, paddingVertical: 2, marginBottom: spacing.md }}>
+      <Glass variant="solid" rounded={radius.md} style={{ paddingHorizontal: spacing.lg, paddingVertical: 2, marginBottom: spacing.md }}>
         {members.map((m, i) => {
           const canEdit = isAdmin || m.id === me?.id;
           return (
