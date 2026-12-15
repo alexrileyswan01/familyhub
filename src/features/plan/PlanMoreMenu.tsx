@@ -40,14 +40,16 @@ export function PlanMoreMenu({ items, current, badge = 0 }: { items: Item[]; cur
         {badge > 0 && (
           <View style={{ position: 'absolute', top: -3, right: -3, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: colors.primary,
             alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: colors.bg }}>
-            <Text style={{ fontFamily: fonts.bodyBold, fontSize: 10, color: colors.onPrimary }}>{badge}</Text>
+            <Text style={{ fontFamily: fonts.bodyBold, fontSize: 10, color: colors.onPrimary }}>{badge > 9 ? '9+' : badge}</Text>
           </View>
         )}
       </Pressable>
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)} statusBarTranslucent>
-        <Pressable style={{ flex: 1, backgroundColor: scheme === 'dark' ? 'rgba(8,6,16,0.35)' : 'rgba(43,35,80,0.12)' }} onPress={() => setOpen(false)}
-          accessibilityRole="button" accessibilityLabel="Close menu">
-          <View style={{ position: 'absolute', top, right: spacing.lg, width: 230 }} accessibilityViewIsModal>
+        {/* The backdrop is a sibling of the menu, not its parent, so screen readers can reach every item. */}
+        <View style={{ flex: 1 }} accessibilityViewIsModal>
+          <Pressable style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: scheme === 'dark' ? 'rgba(8,6,16,0.35)' : 'rgba(43,35,80,0.12)' }}
+            onPress={() => setOpen(false)} accessibilityRole="button" accessibilityLabel="Close menu" />
+          <View style={{ position: 'absolute', top, right: spacing.lg, width: 230 }} accessibilityRole="menu">
             <Glass rounded={radius.md} style={{ paddingVertical: 6 }}>
               {items.map((it, i) => (
                 <Pressable key={it.id} ref={i === 0 ? first : undefined} onPress={() => { setOpen(false); it.onPress(); }}
@@ -58,7 +60,7 @@ export function PlanMoreMenu({ items, current, badge = 0 }: { items: Item[]; cur
                   <Text style={{ flex: 1, fontFamily: it.selected ? fonts.bodyBold : fonts.semibold, fontSize: 15, color: colors.text }}>{it.label}</Text>
                   {!!it.badge && (
                     <View style={{ minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' }}>
-                      <Text style={{ fontFamily: fonts.bodyBold, fontSize: 12, color: colors.onPrimary }}>{it.badge}</Text>
+                      <Text style={{ fontFamily: fonts.bodyBold, fontSize: 12, color: colors.onPrimary }}>{it.badge > 9 ? '9+' : it.badge}</Text>
                     </View>
                   )}
                   {it.selected && <Ionicons name="checkmark" size={18} color={colors.primaryDark} />}
@@ -66,7 +68,7 @@ export function PlanMoreMenu({ items, current, badge = 0 }: { items: Item[]; cur
               ))}
             </Glass>
           </View>
-        </Pressable>
+        </View>
       </Modal>
     </>
   );

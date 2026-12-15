@@ -67,47 +67,12 @@ export function FindATimeChip({ count, onPress }: { count: number; onPress: () =
       style={({ pressed }) => ({ alignSelf: 'flex-start', marginBottom: spacing.md, opacity: pressed ? 0.85 : 1 })}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40, paddingLeft: 8, paddingRight: 14, borderRadius: 20, backgroundColor: colors.surfaceAlt }}>
         <View style={{ minWidth: 24, height: 24, borderRadius: 12, paddingHorizontal: 6, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ fontFamily: fonts.bodyBold, fontSize: 13, color: colors.onPrimary }}>{count}</Text>
+          <Text style={{ fontFamily: fonts.bodyBold, fontSize: 13, color: colors.onPrimary }}>{count > 9 ? '9+' : count}</Text>
         </View>
-        <Text style={{ fontFamily: fonts.bodyBold, fontSize: 14, color: colors.text }}>{text}</Text>
+        <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={{ flexShrink: 1, fontFamily: fonts.bodyBold, fontSize: 14, color: colors.text }}>{text}</Text>
         <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
       </View>
     </Pressable>
-  );
-}
-
-export function FindATimeCard() {
-  usePolls();
-  const ready = usePollStore((s) => s.ready);
-  const polls = usePollStore((s) => s.polls);
-  const votes = usePollStore((s) => s.votes);
-  const meId = useAppStore((s) => s.currentUserId);
-  const [open, setOpen] = useState(false);
-  if (!ready) return null; // the database doesn't have polls yet (or no family): nothing to show
-
-  const live = openPolls(polls);
-  const mine = pollsNeedingMyVote(polls, votes, meId).length;
-  const sub = live.length === 0 ? 'Not sure when? Suggest a few times and let everyone vote.'
-    : live.length + (live.length === 1 ? ' open poll' : ' open polls') + (mine ? ' · ' + mine + (mine === 1 ? ' needs' : ' need') + ' your vote' : '');
-  return (
-    <>
-      <Pressable onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel={'Find a time. ' + sub}
-        style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1, marginBottom: spacing.md })}>
-        <Glass tint="lavender" rounded={22} style={{ padding: spacing.md, flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-          <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' }}>
-            <Ionicons name="time-outline" size={22} color={colors.primaryDark} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontFamily: fonts.bodyBold, fontSize: 16, color: colors.text }}>Find a time</Text>
-            <Text style={type.small}>{sub}</Text>
-          </View>
-          {mine > 0 && <View style={{ minWidth: 24, height: 24, borderRadius: 12, paddingHorizontal: 6, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' }}>
-            <Text style={{ fontFamily: fonts.bodyBold, fontSize: 13, color: colors.onPrimary }}>{mine}</Text></View>}
-          <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
-        </Glass>
-      </Pressable>
-      {open && <PollSheet onClose={() => setOpen(false)} />}
-    </>
   );
 }
 
