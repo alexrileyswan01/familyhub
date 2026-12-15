@@ -9,14 +9,14 @@ import { BottomTabBar } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { QuickAddSheet } from '@/components/QuickAddSheet';
-import { BouncyTabIcon, GlidingPill, MeasuredTabButton, PillTarget, PlusButton, TabPillProvider, tabFadeOptions, useTabBarRef } from '@/components/TabMotion';
+import { GlidingPill, MeasuredTabButton, PillTarget, PlusButton, TabIcon, TabPillProvider, tabFadeOptions, useTabBarRef } from '@/components/TabMotion';
 import { useBlur } from '@/components/ui';
 import { colors, fonts, scheme } from '@/theme';
 
 // The selected tab sits on a soft lavender pill that glides between tabs (see TabMotion).
 const tab = (icon: keyof typeof Ionicons.glyphMap, iconActive: keyof typeof Ionicons.glyphMap) =>
   ({ color, focused }: { color: string; focused: boolean }) => (
-    <BouncyTabIcon icon={icon} iconActive={iconActive} color={color} focused={focused} />
+    <TabIcon icon={icon} iconActive={iconActive} color={color} focused={focused} />
   );
 const measuredTab = (name: string) => (props: BottomTabBarButtonProps) => <MeasuredTabButton name={name} {...props} />;
 
@@ -82,7 +82,7 @@ export default function TabsLayout() {
         }}
         screenOptions={{
           headerShown: false,
-          // Switching sections: a ~300ms fade with a small rise (see tabFadeOptions). It also runs with the
+          // Switching sections: a slow ~450ms fade with a small rise (see tabFadeOptions). It also runs with the
           // phone's reduce-motion setting on, just plainer and shorter, so tabs never just snap.
           ...tabFadeOptions(reduced),
           lazy: false, // build every section at launch so the first tap on Plan or Gifts is instant

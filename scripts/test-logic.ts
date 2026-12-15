@@ -1,5 +1,6 @@
 // Run: npm run test:logic   (Node 22+, uses --experimental-strip-types)
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { drawNames, isValidDraw } from '../src/features/shuffle-wheel/derangement.ts';
 import { parseProductUrl, safeWebUrl } from '../src/services/retailers/parse.ts';
 import { mockReply, parseWhen } from '../src/services/llmService.ts';
@@ -974,6 +975,16 @@ test('web alert: confirm runs the action on OK and Cancel on decline; info-only 
   const l6: string[] = []; webAlert({ alert: () => undefined, confirm: () => false }, 'T', 'M', [
     { text: 'Cancel', style: 'cancel', onPress: () => l6.push('cancelled') }, { text: 'Turn off', onPress: () => l6.push('off') }, { text: 'Delete answers', style: 'destructive', onPress: () => l6.push('delete') }]);
   assert.deepEqual(l6, ['cancelled']);
+});
+
+// ---- design rule: tab bar motion is smooth and slow, never springy ----
+test('tabs: no spring or bounce in the tab bar, slow 450ms fade', () => {
+  const src = String(readFileSync(new URL('../src/components/TabMotion.tsx', import.meta.url)));
+  assert.ok(!/withSpring\s*\(/.test(src), 'TabMotion.tsx must not use withSpring');
+  assert.ok(!/BOUNCE_|SPRING/.test(src), 'no spring or bounce constants left');
+  assert.match(src, /export const TAB_FADE_MS = 450;/);
+  assert.match(src, /export const PILL_MS = 400;/);
+  assert.match(src, /cancelAnimation\(press\)/, 'a new press cancels a half-finished press-out');
 });
 
 await Promise.all(pending);
