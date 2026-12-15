@@ -172,7 +172,7 @@ export default function HomeScreen() {
         </View>
 
         {/* ---------- Needs your answer: its own section just below the hero ---------- */}
-        <NeedsAnswerCard events={needingShown} total={needing.length}
+        <NeedsAnswerCard key={focusKey} events={needingShown} total={needing.length}
           onOpen={(e) => router.push(`/(tabs)/plan?view=calendar&date=${encodeURIComponent(e.start)}` as never)}
           onSeeAll={() => router.push('/(tabs)/plan?view=calendar' as never)} />
 

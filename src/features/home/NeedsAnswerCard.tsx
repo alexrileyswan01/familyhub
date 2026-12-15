@@ -104,7 +104,8 @@ function NeedsAnswerRow({ event, first, onOpen }: { event: FamilyEvent; first: b
 /**
  * The "Needs your answer" section on Home, just below the hero. Renders nothing when there's nothing to answer.
  * One event: shown open, so answering is one tap. Two or more: a single quiet line that opens the rows inline
- * (a plain fade, no bounce). The open state is local and resets when Home is rebuilt; nothing is stored.
+ * (a plain fade, no bounce). Once opened it stays open until Home next comes into focus (HomeScreen keys it on
+ * focus), on purpose there is no collapse button; nothing is stored.
  */
 export function NeedsAnswerCard({ events, total, onOpen, onSeeAll }: {
   events: FamilyEvent[]; total: number; onOpen: (e: FamilyEvent) => void; onSeeAll: () => void;
@@ -115,8 +116,8 @@ export function NeedsAnswerCard({ events, total, onOpen, onSeeAll }: {
     return (
       <Pressable onPress={() => setOpened(true)} accessibilityRole="button" accessibilityState={{ expanded: false }}
         accessibilityLabel={needsAnswerLine(total)} accessibilityHint="Shows them here so you can answer"
-        style={({ pressed }) => ({ marginTop: 18, opacity: pressed ? 0.8 : 1 })}>
-        <Glass variant="solid" tint="peach" rounded={20} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingHorizontal: 16 }}>
+        style={({ pressed }) => ({ marginTop: 22, opacity: pressed ? 0.8 : 1 })}>
+        <Glass variant="solid" tint="peach" rounded={24} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingHorizontal: 16 }}>
           <Ionicons name="help-circle-outline" size={20} color={colors.primaryDark} />
           <Text textBreakStrategy="simple" numberOfLines={1} maxFontSizeMultiplier={1.3} style={{ flex: 1, fontFamily: fonts.bodyBold, fontSize: 15, color: colors.text }}>
             {needsAnswerLine(total)}

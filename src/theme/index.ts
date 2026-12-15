@@ -128,7 +128,7 @@ export const glassTint = (t: GlassTint = 'clear') => tints[scheme][t];
  */
 const solids: Record<Scheme, Record<GlassTint, string>> = {
   light: { peach: '#FFEDE6', mint: '#E3F6EC', lavender: '#F0ECFF', butter: '#FFF5E3', clear: '#FFFFFF' },
-  dark: { peach: '#4A2C36', mint: '#1E3A32', lavender: '#2F2860', butter: '#463424', clear: '#242036' },
+  dark: { peach: '#4A2C36', mint: '#1E3A32', lavender: '#2F2860', butter: '#463424', clear: '#241F36' }, // clear = colors.surface, so solid cards match other dark surfaces
 };
 export const solidFill = (t: GlassTint = 'clear') => solids[scheme][t];
 

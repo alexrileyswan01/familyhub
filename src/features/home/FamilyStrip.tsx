@@ -18,7 +18,7 @@ export function FamilyStrip({ members, soon, meId, onOpen, compact = false }: {
   const firstName = (m: User) => (m.id === meId ? 'You' : m.name.split(' ')[0]);
   const size = compact ? 40 : 46;
   return (
-    <View style={{ marginTop: compact ? 16 : 22 }} accessibilityLabel={compact ? 'Your family' : undefined}>
+    <View style={{ marginTop: compact ? 16 : 22 }}>
       {!compact && <Text textBreakStrategy="simple" accessibilityRole="header" style={{ fontFamily: fonts.displayMedium, fontSize: 20, color: colors.text, marginBottom: 10 }}>Your family</Text>}
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
         {shown.map((m) => {
@@ -30,7 +30,7 @@ export function FamilyStrip({ members, soon, meId, onOpen, compact = false }: {
               <View>
                 <Avatar user={m} size={size} ring={d != null} />
                 {d != null && (
-                  <View style={{ position: 'absolute', right: -4, bottom: -2, width: 22, height: 22, borderRadius: 11, backgroundColor: colors.sun, borderWidth: 2, borderColor: colors.bg,
+                  <View style={{ position: 'absolute', right: -4, bottom: -2, width: compact ? 20 : 22, height: compact ? 20 : 22, borderRadius: compact ? 10 : 11, backgroundColor: colors.sun, borderWidth: 2, borderColor: colors.bg,
                     alignItems: 'center', justifyContent: 'center' }}>
                     <Text style={{ fontSize: 11 }}>🎂</Text>
                   </View>
