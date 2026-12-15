@@ -2,7 +2,7 @@ import { BlurView } from 'expo-blur';
 import { Tabs } from 'expo-router';
 import type { BottomTabBarButtonProps } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { BottomTabBar } from '@react-navigation/bottom-tabs';
@@ -65,6 +65,7 @@ const TAB_SCREENS = new Set(['index', 'plan', 'gifting', 'games']);
 
 export default function TabsLayout() {
   const [sheetOpen, setSheetOpen] = useState(false);
+  const closeSheet = useCallback(() => setSheetOpen(false), []); // stable, so the sheet's Back-button listener isn't re-added every render
   const reduced = useReducedMotion();
   const insets = useSafeAreaInsets(); // keeps the bar above Android's own nav buttons / the iPhone home bar
   return (
@@ -108,7 +109,7 @@ export default function TabsLayout() {
       </Tabs>
       {/* A solid strip under the floating bar, so scrolled content never shows in the phone's own navigation area. */}
       <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: insets.bottom + 12, backgroundColor: colors.bg }} />
-      <QuickAddSheet visible={sheetOpen} onClose={() => setSheetOpen(false)} />
+      <QuickAddSheet visible={sheetOpen} onClose={closeSheet} />
     </TabPillProvider>
   );
 }
