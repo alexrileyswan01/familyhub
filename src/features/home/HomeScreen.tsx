@@ -11,7 +11,7 @@ import { useAppStore, useCurrentUser, useFamilyMembers } from '@/store/appStore'
 import { colors, fonts, radius, scheme, shadow, spacing } from '@/theme';
 import type { EventKind } from '@/types/models';
 import { HeroArt, hero } from './HomeHero';
-import { getDayBand } from './dayBand';
+import { BAND_CHECK_MS, getDayBand } from './dayBand';
 import { FamilyStrip } from './FamilyStrip';
 import { birthdaysSoon } from './homeStrip';
 import { NEEDS_ANSWER_CAP, NeedsAnswerCard } from './NeedsAnswerCard';
@@ -67,6 +67,14 @@ export default function HomeScreen() {
   const [focused, setFocused] = useState(true);
   const [appActive, setAppActive] = useState(AppState.currentState === 'active');
   useFocusEffect(useCallback(() => { setFocused(true); setBand(getDayBand(new Date())); return () => setFocused(false); }, []));
+  // While Home is focused and the app is in the foreground, re-check once a minute so the hero follows the clock
+  // even if Home stays open across 05:00, 12:00 or 19:00. No timer runs otherwise. Same band = no re-render; a
+  // change starts the slow crossfade (a fade already running is never interrupted, see HeroArt).
+  useEffect(() => {
+    if (!focused || !appActive) return;
+    const id = setInterval(() => setBand(getDayBand(new Date())), BAND_CHECK_MS);
+    return () => clearInterval(id);
+  }, [focused, appActive]);
   useEffect(() => {
     const sub = AppState.addEventListener('change', (s) => { setAppActive(s === 'active'); if (s === 'active') setBand(getDayBand(new Date())); });
     return () => sub.remove();

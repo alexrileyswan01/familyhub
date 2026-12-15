@@ -21,7 +21,7 @@ import { applyVote, buildSamplePoll, canManagePoll, isTie, isVotingOpen, leading
 
 import { CHANNEL, CHANNEL_ID, movedContent, movedTrigger, needsMove, OLD_CHANNEL_ID } from '../src/services/notificationChannel.ts';
 import { camera, CAST, DOG, dogPose, pose, RELAXED_ARM, STRIDE, SWAY, TIMING, WAVE_FORE, WAVE_UPPER } from '../src/features/auth/familySnap/timing.ts';
-import { DAY_BANDS, getDayBand } from '../src/features/home/dayBand.ts';
+import { BAND_CHECK_MS, DAY_BANDS, getDayBand } from '../src/features/home/dayBand.ts';
 import { birthdayLabel, birthdaysSoon, needsAnswerLine, needsAnswerStartsCollapsed, nextSevenDays, stripMembers } from '../src/features/home/homeStrip.ts';
 import { boxesFit, formatWait, isRateLimit, otpLength, shouldAutoSubmit } from '../src/features/auth/otp.ts';
 import {
@@ -55,6 +55,7 @@ test('home hero: time of day comes from the device clock in three bands', () => 
   assert.equal(getDayBand(at(18, 59)), 'sunset');
   assert.equal(getDayBand(at(19)), 'dusk');
   assert.equal(getDayBand(at(0)), 'dusk');
+  assert.equal(BAND_CHECK_MS, 60_000, 'a slow once-a-minute check keeps battery use low');
   const seen = new Set(Array.from({ length: 24 }, (_, h) => getDayBand(at(h))));
   assert.deepEqual([...seen].sort(), [...DAY_BANDS].sort());
 });
