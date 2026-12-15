@@ -175,7 +175,7 @@ export default function HomeScreen() {
           </Pressable>
         </View>
         <WeekRibbon items={items} onDay={(d) => router.push(('/(tabs)/plan?view=calendar&date=' + encodeURIComponent(d.toISOString())) as never)} />
-        <Glass rounded={24} style={{ paddingHorizontal: 16, paddingVertical: 4 }}>
+        <Glass variant="solid" rounded={24} style={{ paddingHorizontal: 16, paddingVertical: 4 }}>
           {thisWeek.map((e, i) => (
             <Pressable key={e.id} onPress={() => { view(e); }} accessibilityRole="button"
               style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, opacity: pressed ? 0.7 : 1,
@@ -203,7 +203,7 @@ export default function HomeScreen() {
         {exchange && (
           <Pressable onPress={() => { router.push(`/shuffle/${exchange.id}`); }} accessibilityRole="button"
             style={({ pressed }) => ({ marginTop: 14, opacity: pressed ? 0.85 : 1 })}>
-            <Glass tint="mint" rounded={24} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 }}>
+            <Glass variant="solid" tint="mint" rounded={24} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 }}>
               <View style={{ width: 44, height: 44, borderRadius: 14, borderCurve: 'continuous', backgroundColor: scheme === 'dark' ? colors.surfaceAlt : '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
                 <Text style={{ fontSize: 20 }}>{exchange.emoji || '🎁'}</Text>
               </View>
