@@ -18,7 +18,7 @@ import { colors } from '@/theme';
  * - A soft lavender pill glides behind the selected tab's icon over ~400ms (ease-in-out).
  * - The selected tab's icon just switches to its filled version; no pop.
  * - The coral + opens the quick-add drawer with a gentle eased pulse when tapped, and keeps its 220ms spin.
- * Everything animates on the UI thread through reanimated shared values; React state is not involved.
+ * The pill and the + animate on the UI thread through reanimated shared values; React state is not involved.
  * With the phone's reduce-motion setting on, the pill jumps straight to the new tab and the + doesn't pulse.
  */
 
@@ -201,7 +201,7 @@ export function PlusButton({ open, onPress }: { open: boolean; onPress: () => vo
 /**
  * Soft page fade between tabs. It always runs, even when the phone's reduce-motion / "Remove animations"
  * setting is on (a quiet cross-fade is gentle enough, and skipping it made tabs look like they snap).
- * Normal: a slow ~450ms ease-in-out fade plus a small 12dp rise (as slow as the pill glide, so they finish together). Reduce motion: a plainer, shorter fade with no movement.
+ * Normal: a slow ~450ms ease-in-out fade plus a small 12dp rise (about as slow as the 400ms pill glide). Reduce motion: a plainer, shorter fade with no movement.
  * It runs on bottom-tabs' own native-driver Animated value, so it isn't tied to the JS thread or the OS animator scale.
  */
 export const TAB_FADE_MS = 450;

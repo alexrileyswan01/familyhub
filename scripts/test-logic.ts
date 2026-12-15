@@ -982,6 +982,7 @@ test('tabs: no spring or bounce in the tab bar, slow 450ms fade', () => {
   const src = readFileSync('src/components/TabMotion.tsx', 'utf8'); // npm runs this from the repo root
   assert.ok(!/withSpring\s*\(/.test(src), 'TabMotion.tsx must not use withSpring');
   assert.ok(!/BOUNCE_|SPRING/.test(src), 'no spring or bounce constants left');
+  assert.ok(!/withDecay|Easing\.(bounce|elastic|back)\b/.test(src), 'no decay, bounce, elastic or back easing either');
   assert.match(src, /export const TAB_FADE_MS = 450;/);
   assert.match(src, /export const PILL_MS = 400;/);
   assert.match(src, /cancelAnimation\(press\)/, 'a new press cancels a half-finished press-out');
