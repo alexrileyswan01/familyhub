@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FFE2D2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#3A2350" media="(prefers-color-scheme: dark)">
+<meta name="description" content="How to delete your Merrily account and data, what is removed, and what to do if you no longer have the app.">
+<title>Delete your account · Merrily</title>
+<link rel="canonical" href="https://alexrileyswan01.github.io/familyhub/delete-account.html">
+<style>
+  /* Pastel Liquid Glass × warm hearth, the same palette as the app (src/theme). Light and dark follow the phone. */
+  :root {
+    --bg:#FBF8FF; --sky1:#FFE2D2; --sky2:#E3DBFF; --sun:#FFB38A; --glass:rgba(255,255,255,.72); --edge:rgba(255,255,255,.9);
+    --text:#2B2350; --muted:#6B6489; --border:#E6DFF5; --link:#A8341B; --chip:#FFD9CC; --todo:#FFF0D6; --shadow:rgba(110,80,170,.14);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg:#14121F; --sky1:#3A2350; --sky2:#1E1838; --sun:#F47A3C; --glass:rgba(36,32,54,.92); --edge:rgba(255,255,255,.14);
+      --text:#F3EFFF; --muted:#B8B0D6; --border:rgba(255,255,255,.14); --link:#FFA48C; --chip:#4A2C36; --todo:#46342A; --shadow:rgba(0,0,0,.35);
+    }
+  }
+  * { box-sizing:border-box; }
+  html, body { margin:0; min-height:100%; }
+  body { font-family:ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--text); background:var(--bg); -webkit-font-smoothing:antialiased; line-height:1.55; }
+  .hero { background:linear-gradient(180deg, var(--sky1), var(--sky2)); padding:calc(env(safe-area-inset-top) + 28px) 22px 72px; text-align:center; position:relative; overflow:hidden; }
+  .hero::after { content:""; position:absolute; right:-40px; top:-40px; width:200px; height:200px; border-radius:50%; background:var(--sun); opacity:.35; filter:blur(8px); }
+  .hero > * { position:relative; z-index:1; }
+  .brand { font-weight:800; font-size:13px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); margin-top:6px; }
+  h1 { font-weight:700; font-size:30px; line-height:1.15; letter-spacing:-.3px; margin:14px 0 6px; }
+  .sub { color:var(--muted); margin:0 auto; max-width:420px; }
+  main { max-width:560px; margin:-44px auto 0; padding:0 16px calc(env(safe-area-inset-bottom) + 32px); position:relative; z-index:2; }
+  .card { background:var(--glass); border:1px solid var(--edge); border-radius:24px; padding:20px 20px 16px; box-shadow:0 10px 30px var(--shadow); margin-bottom:14px;
+    -webkit-backdrop-filter:blur(18px); backdrop-filter:blur(18px); animation:fade .35s ease-out both; }
+  @keyframes fade { from { opacity:0; } to { opacity:1; } }
+  @media (prefers-reduced-motion: reduce) { .card { animation:none; } }
+  h2 { font-weight:700; font-size:20px; line-height:1.25; margin:0 0 8px; }
+  ol, ul { margin:6px 0 4px; padding-left:22px; }
+  li { margin-bottom:6px; }
+  .muted { color:var(--muted); font-size:14px; }
+  a { color:var(--link); font-weight:700; }
+  b { font-weight:800; }
+  .pill { display:inline-block; background:var(--chip); border-radius:999px; padding:1px 10px; font-weight:700; font-size:14px; }
+  /* FILL-IN placeholders Alex fills in before this page goes live (grep FILL-IN). */
+  mark.fill { background:var(--todo); color:inherit; border:1px dashed var(--link); border-radius:6px; padding:0 4px; font-weight:800; }
+  footer { text-align:center; color:var(--muted); font-size:13px; margin-top:18px; }
+</style>
+</head>
+<body>
+<header class="hero">
+  <svg class="logo" width="64" height="64" viewBox="-104 -104 208 208" role="img" aria-label="Merrily"><defs><linearGradient id="o0" gradientUnits="userSpaceOnUse" x1="-79.76" y1="37.19" x2="-44" y2="-76.21"><stop offset="0" stop-color="#EA6A3D" stop-opacity="0"/><stop offset="1" stop-color="#EA6A3D"/></linearGradient><linearGradient id="o1" gradientUnits="userSpaceOnUse" x1="-67.07" y1="-31.27" x2="39.21" y2="-62.76"><stop offset="0" stop-color="#2A9D8F" stop-opacity="0"/><stop offset="1" stop-color="#2A9D8F"/></linearGradient><linearGradient id="o2" gradientUnits="userSpaceOnUse" x1="77.94" y1="-36.35" x2="45.57" y2="72.93"><stop offset="0" stop-color="#D9A23A" stop-opacity="0"/><stop offset="1" stop-color="#D9A23A"/></linearGradient><linearGradient id="o3" gradientUnits="userSpaceOnUse" x1="66.76" y1="26.97" x2="-40.26" y2="59.69"><stop offset="0" stop-color="#F29A72" stop-opacity="0"/><stop offset="1" stop-color="#F29A72"/></linearGradient><linearGradient id="o4" gradientUnits="userSpaceOnUse" x1="-7.52" y1="-53.47" x2="40.13" y2="-36.13"><stop offset="0" stop-color="#2A9D8F" stop-opacity="0"/><stop offset="1" stop-color="#2A9D8F"/></linearGradient><linearGradient id="o5" gradientUnits="userSpaceOnUse" x1="10.81" y1="50.86" x2="-32.01" y2="40.98"><stop offset="0" stop-color="#EA6A3D" stop-opacity="0"/><stop offset="1" stop-color="#EA6A3D"/></linearGradient></defs><path d="M-79.76 37.19A88 88 0 0 1 -44 -76.21" fill="none" stroke="url(#o0)" stroke-width="5" stroke-linecap="round"/><circle cx="-69.34" cy="54.18" r="2.25" fill="#EA6A3D" opacity="0.65"/><circle cx="-62.23" cy="62.23" r="1.90" fill="#EA6A3D" opacity="0.55"/><circle cx="-54.18" cy="69.34" r="1.55" fill="#EA6A3D" opacity="0.45"/><circle cx="-45.32" cy="75.43" r="1.20" fill="#EA6A3D" opacity="0.35"/><circle cx="-35.79" cy="80.39" r="0.90" fill="#EA6A3D" opacity="0.25"/><circle cx="-44" cy="-76.21" r="9" fill="#EA6A3D"/><circle cx="-46.70" cy="-79.09" r="2.88" fill="#fff" opacity=".35"/><path d="M-67.07 -31.27A74 74 0 0 1 39.21 -62.76" fill="none" stroke="url(#o1)" stroke-width="5" stroke-linecap="round"/><circle cx="-72.38" cy="-15.39" r="2.25" fill="#2A9D8F" opacity="0.65"/><circle cx="-73.72" cy="-6.45" r="1.90" fill="#2A9D8F" opacity="0.55"/><circle cx="-73.95" cy="2.58" r="1.55" fill="#2A9D8F" opacity="0.45"/><circle cx="-73.09" cy="11.58" r="1.20" fill="#2A9D8F" opacity="0.35"/><circle cx="-71.13" cy="20.4" r="0.90" fill="#2A9D8F" opacity="0.25"/><circle cx="39.21" cy="-62.76" r="9" fill="#2A9D8F"/><circle cx="36.51" cy="-65.64" r="2.88" fill="#fff" opacity=".35"/><path d="M77.94 -36.35A86 86 0 0 1 45.57 72.93" fill="none" stroke="url(#o2)" stroke-width="5" stroke-linecap="round"/><circle cx="67.77" cy="-52.95" r="2.25" fill="#D9A23A" opacity="0.65"/><circle cx="60.81" cy="-60.81" r="1.90" fill="#D9A23A" opacity="0.55"/><circle cx="52.95" cy="-67.77" r="1.55" fill="#D9A23A" opacity="0.45"/><circle cx="44.29" cy="-73.72" r="1.20" fill="#D9A23A" opacity="0.35"/><circle cx="34.98" cy="-78.56" r="0.90" fill="#D9A23A" opacity="0.25"/><circle cx="45.57" cy="72.93" r="9" fill="#D9A23A"/><circle cx="42.87" cy="70.05" r="2.88" fill="#fff" opacity=".35"/><path d="M66.76 26.97A72 72 0 0 1 -40.26 59.69" fill="none" stroke="url(#o3)" stroke-width="5" stroke-linecap="round"/><circle cx="71.11" cy="11.26" r="2.25" fill="#F29A72" opacity="0.65"/><circle cx="71.96" cy="2.51" r="1.90" fill="#F29A72" opacity="0.55"/><circle cx="71.73" cy="-6.28" r="1.55" fill="#F29A72" opacity="0.45"/><circle cx="70.43" cy="-14.97" r="1.20" fill="#F29A72" opacity="0.35"/><circle cx="68.08" cy="-23.44" r="0.90" fill="#F29A72" opacity="0.25"/><circle cx="-40.26" cy="59.69" r="9" fill="#F29A72"/><circle cx="-42.96" cy="56.81" r="2.88" fill="#fff" opacity=".35"/><path d="M-7.52 -53.47A54 54 0 0 1 40.13 -36.13" fill="none" stroke="url(#o4)" stroke-width="5" stroke-linecap="round"/><circle cx="-19.35" cy="-50.41" r="2.25" fill="#2A9D8F" opacity="0.65"/><circle cx="-25.35" cy="-47.68" r="1.90" fill="#2A9D8F" opacity="0.55"/><circle cx="-30.97" cy="-44.23" r="1.55" fill="#2A9D8F" opacity="0.45"/><circle cx="-36.13" cy="-40.13" r="1.20" fill="#2A9D8F" opacity="0.35"/><circle cx="-40.75" cy="-35.43" r="0.90" fill="#2A9D8F" opacity="0.25"/><circle cx="40.13" cy="-36.13" r="6" fill="#2A9D8F"/><circle cx="38.33" cy="-38.05" r="1.92" fill="#fff" opacity=".35"/><path d="M10.81 50.86A52 52 0 0 1 -32.01 40.98" fill="none" stroke="url(#o5)" stroke-width="5" stroke-linecap="round"/><circle cx="21.98" cy="47.13" r="2.25" fill="#EA6A3D" opacity="0.65"/><circle cx="27.56" cy="44.1" r="1.90" fill="#EA6A3D" opacity="0.55"/><circle cx="32.72" cy="40.41" r="1.55" fill="#EA6A3D" opacity="0.45"/><circle cx="37.41" cy="36.12" r="1.20" fill="#EA6A3D" opacity="0.35"/><circle cx="41.53" cy="31.29" r="0.90" fill="#EA6A3D" opacity="0.25"/><circle cx="-32.01" cy="40.98" r="6" fill="#EA6A3D"/><circle cx="-33.81" cy="39.06" r="1.92" fill="#fff" opacity=".35"/></svg>
+  <div class="brand">Merrily</div>
+  <h1>Delete your account</h1>
+  <p class="sub">How to delete your Merrily account and data, what we remove, and what to do if you no longer have the app.</p>
+</header>
+<main>
+  <section class="card">
+    <h2>Delete it in the app (fastest)</h2>
+    <ol>
+      <li>Open Merrily and sign in.</li>
+      <li>On Home, tap your photo at the top to open <b>Family</b>, then tap <b>Settings</b>.</li>
+      <li>Tap <b>Delete my account</b>, type <span class="pill">DELETE</span> and confirm.</li>
+    </ol>
+    <p class="muted">Your account is deleted right away, and you’re signed out on that phone. This can’t be undone.</p>
+  </section>
+
+  <section class="card">
+    <h2>What we delete</h2>
+    <ul>
+      <li>Your sign-in, so your email can’t be used to get back in</li>
+      <li>Your profile: name, birthday and interests</li>
+      <li>Your profile photo files</li>
+      <li>To-dos and reminders you created, and gift ideas saved for you</li>
+      <li>Your gift claims, gift exchange matches and secret questions</li>
+      <li>Your answers to events (Going, Maybe, Can’t go). Sign-up slots you took open up again for others.</li>
+      <li>Family invites that were sent to your email address</li>
+    </ul>
+  </section>
+
+  <section class="card">
+    <h2>Your family space</h2>
+    <ul>
+      <li><b>If you’re the last person in the family with an account,</b> the whole family space is deleted with you: its calendar, to-dos, gift lists, gift exchanges and the profiles in it, including children’s profiles that don’t have their own account.</li>
+      <li><b>If others in the family have accounts,</b> the family carries on without you. Events and sign-up slots you added stay, but without your name, and you’re taken off events. Gift ideas you added for others stay, without your name. Shared to-dos you created are removed for the whole family. If you were in a gift exchange that was already drawn, your match is removed and you’re taken out of the group; other people’s matches aren’t redrawn. If you were the only admin, the longest-standing member with an account becomes admin.</li>
+    </ul>
+  </section>
+
+  <section class="card">
+    <h2>Children’s profiles</h2>
+    <p>A child’s profile is removed by a family admin (usually a parent) in the app: open <b>Family</b>, tap the child, then tap <b>Remove from family</b>. That deletes the child’s profile with their to-dos, gift ideas saved for them, claims, matches and event answers. Events or gift ideas the child added for others stay, without their name.</p>
+    <p class="muted">Children can’t ask for deletion by email. If no admin can use the app, email us from the family admin’s address and we’ll take it from there.</p>
+  </section>
+
+  <section class="card">
+    <h2>No longer have the app?</h2>
+    <p>Email <mark class="fill">[[FILL-IN: support email]]</mark> from the address you use to sign in, with the subject “Delete my Merrily account”. If an account exists for that address, we’ll email you to confirm, and nothing is deleted until you reply YES. We finish every request within <mark class="fill">[[FILL-IN: 30]]</mark> days.</p>
+    <p class="muted">For your privacy, our first reply is the same whether or not an account exists for that address. If you joined with a family code and no email, delete your account in the app on that phone, or ask a family admin to remove you from Family.</p>
+  </section>
+
+  <section class="card">
+    <h2>Backups</h2>
+    <p>Deleted data may remain in encrypted backups for up to <mark class="fill">[[FILL-IN: N]]</mark> days, and is then removed for good.</p>
+    <p class="muted">If you emailed us, we keep that email thread for <mark class="fill">[[FILL-IN: N]]</mark> days as a record that we did what you asked. Server logs are kept for <mark class="fill">[[FILL-IN: N]]</mark> days.</p>
+  </section>
+
+  <footer>Merrily, by <mark class="fill">[[FILL-IN: developer name]]</mark> · a shared space for family calendars, reminders and gift exchanges.</footer>
+</main>
+</body>
+</html>
