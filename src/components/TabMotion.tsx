@@ -5,26 +5,31 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { Easing as RNEasing, Pressable, View, type View as RNView } from 'react-native';
 import type { BottomTabNavigationOptions } from '@react-navigation/bottom-tabs';
 import Animated, {
-  Easing, ReduceMotion, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring, withTiming,
+  Easing, ReduceMotion, cancelAnimation, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withTiming,
   type AnimatedStyle,
 } from 'react-native-reanimated';
 import type { ViewStyle } from 'react-native';
 import { colors } from '@/theme';
 
 /**
- * Lively tab bar motion (the soft fade between tab screens is set in app/(tabs)/_layout.tsx).
- * - A soft lavender pill glides behind the selected tab's icon with a spring.
- * - The newly selected tab's icon gives a small springy bounce (up to 1.15, then back).
- * - The coral + keeps its look and opens the quick-add drawer, with a quick bounce when pressed.
- * Everything animates on the UI thread through reanimated shared values; React state is not involved.
- * With the phone's reduce-motion setting on, the pill jumps straight to the new tab and nothing bounces.
+ * Calm tab bar motion (the soft fade between tab screens is set in app/(tabs)/_layout.tsx).
+ * Design rule: smooth and slow, never springy. Everything here is withTiming with an ease curve,
+ * so nothing overshoots or bounces back (scripts/test-logic.ts checks there is no withSpring here).
+ * - A soft lavender pill glides behind the selected tab's icon over ~400ms (ease-in-out).
+ * - The selected tab's icon just switches to its filled version; no pop.
+ * - The coral + opens the quick-add drawer with a gentle eased pulse when tapped, and keeps its 220ms spin.
+ * The pill and the + animate on the UI thread through reanimated shared values; React state is not involved.
+ * With the phone's reduce-motion setting on, the pill jumps straight to the new tab and the + doesn't pulse.
  */
 
 export const PILL_W = 46;
 export const PILL_H = 30;
-const PILL_SPRING = { damping: 18, stiffness: 220, mass: 0.8, reduceMotion: ReduceMotion.System };
-const BOUNCE_UP = { damping: 12, stiffness: 420, mass: 0.6, reduceMotion: ReduceMotion.System };
-const BOUNCE_BACK = { damping: 9, stiffness: 260, mass: 0.7, reduceMotion: ReduceMotion.System };
+export const PILL_MS = 400;
+const PILL_GLIDE = { duration: PILL_MS, easing: Easing.inOut(Easing.cubic), reduceMotion: ReduceMotion.System };
+// The + pulse: up to 1.06 and back, both legs eased timing, so it rises and settles without overshooting.
+const PULSE_UP = { duration: 160, easing: Easing.out(Easing.quad), reduceMotion: ReduceMotion.System };
+const PULSE_DOWN = { duration: 240, easing: Easing.inOut(Easing.quad), reduceMotion: ReduceMotion.System };
+const PRESS_OUT = { duration: 200, easing: Easing.out(Easing.cubic) };
 
 type PillCtx = {
   barRef: React.RefObject<RNView | null>;
@@ -58,8 +63,8 @@ export function TabPillProvider({ children }: { children: React.ReactNode }) {
       x.value = spot.x;
       y.value = spot.y;
     } else {
-      x.value = withSpring(spot.x, PILL_SPRING);
-      y.value = withSpring(spot.y, PILL_SPRING);
+      x.value = withTiming(spot.x, PILL_GLIDE);
+      y.value = withTiming(spot.y, PILL_GLIDE);
     }
     placed.current = true;
     shown.value = withTiming(1, { duration: reduced ? 0 : 150 });
@@ -148,25 +153,13 @@ export function MeasuredTabButton({ name, ...props }: BottomTabBarButtonProps & 
   );
 }
 
-/** Tab icon that pops with a spring when its tab becomes selected. */
-export function BouncyTabIcon({ icon, iconActive, color, focused }: {
+/** Tab icon: outline when idle, filled when selected. No pop: the gliding pill already shows the change. */
+export function TabIcon({ icon, iconActive, color, focused }: {
   icon: keyof typeof Ionicons.glyphMap; iconActive: keyof typeof Ionicons.glyphMap; color: string; focused: boolean;
 }) {
-  const reduced = useReducedMotion();
-  const scale = useSharedValue(1);
-  const was = useRef(focused);
-  useEffect(() => {
-    if (focused && !was.current && !reduced) {
-      scale.value = withSequence(withSpring(1.15, BOUNCE_UP), withSpring(1, BOUNCE_BACK));
-    }
-    was.current = focused;
-  }, [focused, reduced, scale]);
-  const style = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   return (
     <View style={{ width: PILL_W, height: PILL_H, alignItems: 'center', justifyContent: 'center' }}>
-      <Animated.View style={style}>
-        <Ionicons name={focused ? iconActive : icon} size={22} color={color} />
-      </Animated.View>
+      <Ionicons name={focused ? iconActive : icon} size={22} color={color} />
     </View>
   );
 }
@@ -174,24 +167,24 @@ export function BouncyTabIcon({ icon, iconActive, color, focused }: {
 /** The round coral + in the middle of the bar: opens the thumb-first "Add something" drawer. */
 export function PlusButton({ open, onPress }: { open: boolean; onPress: () => void }) {
   const reduced = useReducedMotion();
-  const bounce = useSharedValue(1);
+  const pulse = useSharedValue(1);
   const press = useSharedValue(1);
   const spin = useSharedValue(open ? 1 : 0);
   useEffect(() => {
     spin.value = withTiming(open ? 1 : 0, { duration: 220, easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.Never });
   }, [open, spin]);
   const style = useAnimatedStyle(() => ({
-    transform: [{ rotate: `${spin.value * 45}deg` }, { scale: bounce.value * press.value }],
+    transform: [{ rotate: `${spin.value * 45}deg` }, { scale: pulse.value * press.value }],
   }));
   return (
     <View style={{ flex: 1, alignItems: 'center' }}>
       <Pressable
         onPress={() => {
-          if (!reduced) bounce.value = withSequence(withSpring(1.12, BOUNCE_UP), withSpring(1, BOUNCE_BACK));
+          if (!reduced) pulse.value = withSequence(withTiming(1.06, PULSE_UP), withTiming(1, PULSE_DOWN));
           onPress();
         }}
-        onPressIn={() => { press.value = withTiming(0.94, { duration: 80 }); }}
-        onPressOut={() => { press.value = withSpring(1, BOUNCE_BACK); }}
+        onPressIn={() => { cancelAnimation(press); press.value = withTiming(0.94, { duration: 80 }); }}
+        onPressOut={() => { press.value = withTiming(1, PRESS_OUT); }}
         accessibilityRole="button" accessibilityLabel="Add something" accessibilityState={{ expanded: open }}>
         <Animated.View style={[{
           width: 54, height: 54, marginTop: 7, borderRadius: 27, backgroundColor: colors.primary,
@@ -208,21 +201,27 @@ export function PlusButton({ open, onPress }: { open: boolean; onPress: () => vo
 /**
  * Soft page fade between tabs. It always runs, even when the phone's reduce-motion / "Remove animations"
  * setting is on (a quiet cross-fade is gentle enough, and skipping it made tabs look like they snap).
- * Normal: ~300ms fade plus a small 12dp rise. Reduce motion: a plainer, shorter fade with no movement.
+ * Normal: a slow ~450ms ease-in-out fade (the new screen comes in a bit faster than the old one leaves, see TAB_FADE_HOLD) plus a small 12dp rise (about as slow as the 400ms pill glide). Reduce motion: a plainer, shorter fade with no movement.
  * It runs on bottom-tabs' own native-driver Animated value, so it isn't tied to the JS thread or the OS animator scale.
  */
-export const TAB_FADE_MS = 300;
+export const TAB_FADE_MS = 450;
 export const TAB_FADE_REDUCED_MS = 200;
+/**
+ * Overlap: a screen is fully opaque while it is within this share of "current" (|progress| <= 0.45) and only fades
+ * outside it. So the new screen reaches full opacity in the first ~55% of the 450ms, while the old one holds until
+ * ~45% and then fades out. They overlap in the middle, which removes the faint dip a plain 50/50 crossfade shows.
+ */
+export const TAB_FADE_HOLD = 0.45;
 export function tabFadeOptions(reduced: boolean): Pick<BottomTabNavigationOptions, 'animation' | 'transitionSpec' | 'sceneStyleInterpolator'> {
   return {
     animation: 'fade',
     transitionSpec: {
       animation: 'timing',
-      config: { duration: reduced ? TAB_FADE_REDUCED_MS : TAB_FADE_MS, easing: RNEasing.out(RNEasing.cubic) },
+      config: { duration: reduced ? TAB_FADE_REDUCED_MS : TAB_FADE_MS, easing: RNEasing.inOut(RNEasing.cubic) },
     },
     sceneStyleInterpolator: ({ current }) => ({
       sceneStyle: {
-        opacity: current.progress.interpolate({ inputRange: [-1, 0, 1], outputRange: [0, 1, 0] }),
+        opacity: current.progress.interpolate({ inputRange: [-1, -TAB_FADE_HOLD, TAB_FADE_HOLD, 1], outputRange: [0, 1, 1, 0] }),
         ...(reduced ? null : {
           transform: [{ translateY: current.progress.interpolate({ inputRange: [-1, 0, 1], outputRange: [12, 0, 12] }) }],
         }),
