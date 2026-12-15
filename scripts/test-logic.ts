@@ -985,6 +985,8 @@ test('tabs: no spring or bounce in the tab bar, slow 450ms fade', () => {
   assert.ok(!/withDecay|Easing\.(bounce|elastic|back)\b/.test(src), 'no decay, bounce, elastic or back easing either');
   assert.match(src, /export const TAB_FADE_MS = 450;/);
   assert.match(src, /export const PILL_MS = 400;/);
+  assert.match(src, /export const TAB_FADE_HOLD = 0\.45;/, 'the two screens overlap, so there is no dip mid-fade');
+  assert.match(src, /outputRange: \[0, 1, 1, 0\]/);
   assert.match(src, /cancelAnimation\(press\)/, 'a new press cancels a half-finished press-out');
 });
 

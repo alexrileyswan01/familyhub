@@ -201,11 +201,17 @@ export function PlusButton({ open, onPress }: { open: boolean; onPress: () => vo
 /**
  * Soft page fade between tabs. It always runs, even when the phone's reduce-motion / "Remove animations"
  * setting is on (a quiet cross-fade is gentle enough, and skipping it made tabs look like they snap).
- * Normal: a slow ~450ms ease-in-out fade plus a small 12dp rise (about as slow as the 400ms pill glide). Reduce motion: a plainer, shorter fade with no movement.
+ * Normal: a slow ~450ms ease-in-out fade (the new screen comes in a bit faster than the old one leaves, see TAB_FADE_HOLD) plus a small 12dp rise (about as slow as the 400ms pill glide). Reduce motion: a plainer, shorter fade with no movement.
  * It runs on bottom-tabs' own native-driver Animated value, so it isn't tied to the JS thread or the OS animator scale.
  */
 export const TAB_FADE_MS = 450;
 export const TAB_FADE_REDUCED_MS = 200;
+/**
+ * Overlap: a screen is fully opaque while it is within this share of "current" (|progress| <= 0.45) and only fades
+ * outside it. So the new screen reaches full opacity in the first ~55% of the 450ms, while the old one holds until
+ * ~45% and then fades out. They overlap in the middle, which removes the faint dip a plain 50/50 crossfade shows.
+ */
+export const TAB_FADE_HOLD = 0.45;
 export function tabFadeOptions(reduced: boolean): Pick<BottomTabNavigationOptions, 'animation' | 'transitionSpec' | 'sceneStyleInterpolator'> {
   return {
     animation: 'fade',
@@ -215,7 +221,7 @@ export function tabFadeOptions(reduced: boolean): Pick<BottomTabNavigationOption
     },
     sceneStyleInterpolator: ({ current }) => ({
       sceneStyle: {
-        opacity: current.progress.interpolate({ inputRange: [-1, 0, 1], outputRange: [0, 1, 0] }),
+        opacity: current.progress.interpolate({ inputRange: [-1, -TAB_FADE_HOLD, TAB_FADE_HOLD, 1], outputRange: [0, 1, 1, 0] }),
         ...(reduced ? null : {
           transform: [{ translateY: current.progress.interpolate({ inputRange: [-1, 0, 1], outputRange: [12, 0, 12] }) }],
         }),
