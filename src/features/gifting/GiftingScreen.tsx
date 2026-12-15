@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
-import { AvatarStack, Button, Card, Chip, ChipRow, EmptyState, Field, IconBadge, PersonPicker, Screen, SectionHeader, Sheet } from '@/components/ui';
+import { AvatarStack, Button, Card, Chip, ChipRow, EmptyState, Field, PersonPicker, Screen, SectionHeader, Sheet } from '@/components/ui';
 import { relativeDay } from '@/features/calendar-reminders/agenda';
 import { useAppStore, useCurrentUser, useFamilyMembers } from '@/store/appStore';
 import { colors, radius, spacing, type, tabular } from '@/theme';
