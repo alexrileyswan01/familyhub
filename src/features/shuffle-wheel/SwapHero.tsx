@@ -95,7 +95,7 @@ export function CountdownBar({ swapDate, buyByLabel }: { swapDate: Date; buyByLa
 
 export function StatTile({ label, value }: { label: string; value: string }) {
   return (
-    <View style={{ flex: 1, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 18, borderCurve: 'continuous', backgroundColor: swapHero.tile }}>
+    <View style={{ flex: 1, paddingVertical: 12, paddingHorizontal: 14, borderRadius: radius.md, borderCurve: 'continuous', backgroundColor: swapHero.tile }}>
       <Text textBreakStrategy="simple" style={[st.small, { color: swapHero.muted, marginTop: 0 }]}>{label}</Text>
       <Text textBreakStrategy="simple" numberOfLines={1} style={{ marginTop: 2, fontFamily: fonts.displayMedium, fontSize: 20, color: swapHero.text }}>{value}</Text>
     </View>

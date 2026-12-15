@@ -1,6 +1,6 @@
 import React, { forwardRef } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
-import { colors, fonts } from '@/theme';
+import { colors, fonts, radius } from '@/theme';
 
 /**
  * The emailed code as one box per digit. Underneath it's a single hidden text field, so paste and
@@ -17,7 +17,7 @@ export const CodeBoxes = forwardRef<TextInput, { value: string; length: number; 
           {Array.from({ length }, (_, i) => {
             const active = i === Math.min(value.length, length - 1) && value.length < length;
             return (
-              <View key={i} style={{ flex: 1, maxWidth: 52, height: 58, borderRadius: 16, borderCurve: 'continuous', borderWidth: active ? 2 : 1,
+              <View key={i} style={{ flex: 1, maxWidth: 52, height: 58, borderRadius: radius.sm, borderCurve: 'continuous', borderWidth: active ? 2 : 1,
                 borderColor: active ? colors.accent : colors.border, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' }}>
                 <Text style={{ fontFamily: fonts.displayMedium, fontSize: narrow ? 22 : 26, color: colors.text }}>{value[i] ?? ''}</Text>
               </View>

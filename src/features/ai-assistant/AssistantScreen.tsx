@@ -160,7 +160,7 @@ export default function AssistantScreen() {
             if (mine) {
               return (
                 <Animated.View entering={FadeIn.duration(200)} style={{ alignSelf: 'flex-end', maxWidth: '82%', marginBottom: spacing.md }}>
-                  <View style={{ backgroundColor: colors.accent, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 20, borderCurve: 'continuous' }}>
+                  <View style={{ backgroundColor: colors.accent, paddingHorizontal: 14, paddingVertical: 10, borderRadius: radius.md, borderCurve: 'continuous' }}>
                     <Text style={{ color: colors.onAccent, fontFamily: fonts.body, fontSize: 15, lineHeight: 22 }}>{text}</Text>
                   </View>
                 </Animated.View>

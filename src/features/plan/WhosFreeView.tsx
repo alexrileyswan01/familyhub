@@ -94,7 +94,7 @@ export function WhosFreeView({ onPlanDay }: { onPlanDay: (day: Date) => void }) 
             const mine = canMark && m.id === meId;
             return (
               <View key={m.id} style={[{ flexDirection: 'row', alignItems: 'center', paddingVertical: 5, borderTopWidth: 1, borderTopColor: colors.border },
-                mine && { paddingVertical: 0, borderWidth: 1.5, borderColor: colors.plum + '88', borderRadius: 16, marginHorizontal: -6, paddingHorizontal: 5, marginVertical: 2 }]}
+                mine && { paddingVertical: 0, borderWidth: 1.5, borderColor: colors.plum + '88', borderRadius: radius.sm, marginHorizontal: -6, paddingHorizontal: 5, marginVertical: 2 }]}
                 accessible={!mine} accessibilityLabel={mine ? undefined : m.name + ': ' + days.map((d, i) => dayName(d) + ' ' + AVAIL_LABEL[grid[m.id][i]]).join(', ')}>
                 <View style={{ width: mine ? 71 : 76, flexDirection: 'row', alignItems: 'center', gap: 6 }} accessible={mine} accessibilityLabel={mine ? m.name + ', your row' : undefined}>
                   <Avatar user={m} size={26} />

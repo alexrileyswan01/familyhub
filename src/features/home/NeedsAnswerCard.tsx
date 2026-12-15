@@ -117,7 +117,7 @@ export function NeedsAnswerCard({ events, total, onOpen, onSeeAll }: {
       <Pressable onPress={() => setOpened(true)} accessibilityRole="button" accessibilityState={{ expanded: false }}
         accessibilityLabel={needsAnswerLine(total)} accessibilityHint="Shows them here so you can answer"
         style={({ pressed }) => ({ marginTop: 22, opacity: pressed ? 0.8 : 1 })}>
-        <Glass variant="solid" tint="peach" rounded={24} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingHorizontal: 16 }}>
+        <Glass variant="solid" tint="peach" rounded={radius.md} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingHorizontal: 16 }}>
           <Ionicons name="help-circle-outline" size={20} color={colors.primaryDark} />
           <Text textBreakStrategy="simple" numberOfLines={1} maxFontSizeMultiplier={1.3} style={{ flex: 1, fontFamily: fonts.bodyBold, fontSize: 15, color: colors.text }}>
             {needsAnswerLine(total)}
@@ -139,7 +139,7 @@ export function NeedsAnswerCard({ events, total, onOpen, onSeeAll }: {
         )}
       </View>
       <Animated.View entering={opened ? FadeIn.duration(260) : undefined}>
-        <Glass variant="solid" tint="peach" rounded={24} style={{ paddingHorizontal: 16, paddingVertical: 2 }}>
+        <Glass variant="solid" tint="peach" rounded={radius.md} style={{ paddingHorizontal: 16, paddingVertical: 2 }}>
           {events.map((e, i) => <NeedsAnswerRow key={e.id} event={e} first={i === 0} onOpen={() => onOpen(e)} />)}
         </Glass>
       </Animated.View>

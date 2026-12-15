@@ -143,7 +143,7 @@ export default function HomeScreen() {
         </View>
 
         {/* ---------- Up next: the sunset card with one action ---------- */}
-        <View style={{ marginTop: 18, minHeight: Math.min(280, Math.max(250, screenH * 0.3)), borderRadius: 30, borderCurve: 'continuous', overflow: 'hidden',
+        <View style={{ marginTop: 18, minHeight: Math.min(280, Math.max(250, screenH * 0.3)), borderRadius: radius.lg, borderCurve: 'continuous', overflow: 'hidden',
           backgroundColor: hero.sky[0], ...shadow }}>
           <HeroArt band={band} active={focused && appActive} />
           <View style={{ padding: 22, flex: 1, justifyContent: 'space-between' }}>
@@ -162,7 +162,7 @@ export default function HomeScreen() {
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 22 }}>
               <Pressable onPress={() => { act(next); }} accessibilityRole="button"
-                style={({ pressed }) => ({ height: 44, paddingLeft: 14, paddingRight: 18, borderRadius: 22, backgroundColor: hero.cta, flexDirection: 'row', alignItems: 'center', gap: 6, opacity: pressed ? 0.85 : 1 })}>
+                style={({ pressed }) => ({ height: 44, paddingLeft: 14, paddingRight: 18, borderRadius: radius.pill, backgroundColor: hero.cta, flexDirection: 'row', alignItems: 'center', gap: 6, opacity: pressed ? 0.85 : 1 })}>
                 <Ionicons name={next ? action[next.kind].icon : 'add'} size={16} color={hero.ink} />
                 <Text textBreakStrategy="simple" style={{ fontFamily: fonts.bodyBold, fontSize: 14, color: hero.ink }}>{next ? action[next.kind].label : 'Add an event'}</Text>
               </Pressable>
@@ -192,7 +192,7 @@ export default function HomeScreen() {
           </Pressable>
         </View>
         <WeekRibbon items={items} onDay={(d) => router.push(('/(tabs)/plan?view=calendar&date=' + encodeURIComponent(d.toISOString())) as never)} />
-        <Glass variant="solid" rounded={24} style={{ paddingHorizontal: 16, paddingVertical: 4 }}>
+        <Glass variant="solid" rounded={radius.md} style={{ paddingHorizontal: 16, paddingVertical: 4 }}>
           {thisWeek.map((e, i) => (
             <Pressable key={e.id} onPress={() => { view(e); }} accessibilityRole="button"
               style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, opacity: pressed ? 0.7 : 1,
