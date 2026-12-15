@@ -979,7 +979,7 @@ test('web alert: confirm runs the action on OK and Cancel on decline; info-only 
 
 // ---- design rule: tab bar motion is smooth and slow, never springy ----
 test('tabs: no spring or bounce in the tab bar, slow 450ms fade', () => {
-  const src = String(readFileSync(new URL('../src/components/TabMotion.tsx', import.meta.url)));
+  const src = readFileSync('src/components/TabMotion.tsx', 'utf8'); // npm runs this from the repo root
   assert.ok(!/withSpring\s*\(/.test(src), 'TabMotion.tsx must not use withSpring');
   assert.ok(!/BOUNCE_|SPRING/.test(src), 'no spring or bounce constants left');
   assert.match(src, /export const TAB_FADE_MS = 450;/);
