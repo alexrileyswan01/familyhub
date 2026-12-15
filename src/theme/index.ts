@@ -118,7 +118,7 @@ const solids: Record<Scheme, Record<GlassTint, string>> = {
   light: { peach: '#FFEDE6', mint: '#E3F6EC', lavender: '#F0ECFF', butter: '#FFF5E3', clear: '#FFFFFF' },
   dark: { peach: '#4A2C36', mint: '#1E3A32', lavender: '#2F2860', butter: '#463424', clear: '#241F36' }, // clear = colors.surface, so solid cards match other dark surfaces
 };
-/** Edge of a solid card: the soft light border in light mode; in dark mode a clearly visible lighter line (OLED). */
+/** Edge of a solid card: the soft light border in light mode; in dark mode about 0.26 white, chosen so cards show on OLED (0.14 was too faint; don't drop it back in a tidy-up). */
 export const solidEdge = () => (scheme === 'dark' ? 'rgba(255,255,255,0.26)' : colors.border);
 export const solidFill = (t: GlassTint = 'clear') => solids[scheme][t];
 
