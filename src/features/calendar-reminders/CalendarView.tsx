@@ -294,7 +294,7 @@ export function EventEditor({ initial, onClose }: { initial: Partial<FamilyEvent
       {readOnly && <Text style={[type.small, { marginBottom: spacing.md }]}>{NOT_YOURS_MESSAGE} You can still see the details.</Text>}
       <View pointerEvents={readOnly ? 'none' : 'auto'} accessibilityElementsHidden={false} style={{ opacity: readOnly ? 0.7 : 1 }}>
       <Field label="Title" value={title} onChangeText={setTitle} placeholder="Holiday dinner at Grandma’s" editable={!readOnly} />
-      <ChipRow>{KINDS.map((k) => <Chip key={k} label={`${kindStyle[k].emoji} ${kindStyle[k].label}`} selected={kind === k} color={kindStyle[k].color} onPress={() => { setKind(k); if (k !== 'event') setAllDay(true); }} />)}</ChipRow>
+      <ChipRow>{KINDS.map((k) => <Chip key={k} label={`${kindStyle[k].emoji} ${kindStyle[k].label}`} selected={kind === k} onPress={() => { setKind(k); if (k !== 'event') setAllDay(true); }} />)}</ChipRow>
       <WhenPicker value={start} onChange={setStart} allDay={allDay} onAllDayChange={setAllDay} />
       <Text style={[type.label, { marginBottom: 6 }]}>Who’s involved?</Text>
       <ChipRow>
