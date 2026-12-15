@@ -45,6 +45,37 @@ function usePolls() {
   }, [ready, mode, familyId]);
 }
 
+/** Find a time's state for Plan's menu and chip: whether polls exist yet (migration 0021), and how many need my vote. */
+export function useFindATime() {
+  usePolls();
+  const ready = usePollStore((s) => s.ready);
+  const polls = usePollStore((s) => s.polls);
+  const votes = usePollStore((s) => s.votes);
+  const meId = useAppStore((s) => s.currentUserId);
+  return { ready, needMyVote: ready ? pollsNeedingMyVote(polls, votes, meId).length : 0 };
+}
+
+/**
+ * On the calendar, only when a poll needs my vote: one small chip ("1 poll needs your vote") that opens the poll.
+ * Starting a new poll lives in Plan's "⋯" menu, so this never takes room when there's nothing to answer.
+ */
+export function FindATimeChip({ count, onPress }: { count: number; onPress: () => void }) {
+  if (count <= 0) return null;
+  const text = count + (count === 1 ? ' poll needs' : ' polls need') + ' your vote';
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={'Find a time, ' + text}
+      style={({ pressed }) => ({ alignSelf: 'flex-start', marginBottom: spacing.md, opacity: pressed ? 0.85 : 1 })}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40, paddingLeft: 8, paddingRight: 14, borderRadius: 20, backgroundColor: colors.surfaceAlt }}>
+        <View style={{ minWidth: 24, height: 24, borderRadius: 12, paddingHorizontal: 6, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ fontFamily: fonts.bodyBold, fontSize: 13, color: colors.onPrimary }}>{count}</Text>
+        </View>
+        <Text style={{ fontFamily: fonts.bodyBold, fontSize: 14, color: colors.text }}>{text}</Text>
+        <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+      </View>
+    </Pressable>
+  );
+}
+
 export function FindATimeCard() {
   usePolls();
   const ready = usePollStore((s) => s.ready);

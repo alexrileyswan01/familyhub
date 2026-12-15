@@ -2,14 +2,17 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { Screen, Segmented } from '@/components/ui';
+import { spacing } from '@/theme';
 import { CalendarView, RoundButton, type CalendarRequest } from '@/features/calendar-reminders/CalendarView';
-import { FindATimeCard } from './FindATime';
+import { FindATimeChip, PollSheet, useFindATime } from './FindATime';
+import { PlanMoreMenu } from './PlanMoreMenu';
 import { TodosView } from '@/features/calendar-reminders/TodosView';
 import { planIntent, type PlanView } from './planLogic';
 import { WhosFreeView } from './WhosFreeView';
 
 /**
- * Plan: the family calendar, "Who's free?" and the to-do list in one tab, switched with Calendar | Who's free | To-dos.
+ * Plan: the family calendar and "Who's free?" as the two main views (Calendar | Who's free), with the extras,
+ * To-dos and Find a time, behind one "⋯" menu next to them. setView stays the one switch, so every link still works.
  * It replaces the old Today tab and the separate Reminders screen.
  * Links: ?view=todos|free, ?new=event|todo (older ?new=1 means a new event), ?date=, ?title=.
  */
@@ -21,6 +24,8 @@ export default function PlanScreen() {
   const [calRequest, setCalRequest] = useState<CalendarRequest | null>(null);
   const [todoRequest, setTodoRequest] = useState<{ key: number } | null>(null);
   const counter = useRef(0);
+  const findATime = useFindATime();
+  const [pollsOpen, setPollsOpen] = useState(false);
 
   // Act on a link once, then clear it so coming back to the tab doesn't open the editor again.
   useEffect(() => {
@@ -38,11 +43,18 @@ export default function PlanScreen() {
     <Screen title="Plan" subtitle={today} right={view === 'calendar'
       ? <RoundButton icon={showMonth ? 'calendar' : 'calendar-outline'} label={showMonth ? 'Show the week' : 'Show the whole month'} onPress={() => setShowMonth(!showMonth)} />
       : undefined}>
-      <Segmented value={view} onChange={setView} options={[{ id: 'calendar', label: 'Calendar' }, { id: 'free', label: 'Who’s free' }, { id: 'todos', label: 'To-dos' }]} />
-      {/* Both stay mounted so switching back and forth keeps the picked day and filter. */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.md }}>
+        <Segmented style={{ flex: 1, marginBottom: 0 }} value={view} onChange={setView}
+          options={[{ id: 'calendar', label: 'Calendar' }, { id: 'free', label: 'Who’s free' }]} />
+        <PlanMoreMenu current={view === 'todos' ? 'To-dos' : undefined} badge={findATime.needMyVote} items={[
+          { id: 'todos', label: 'To-dos', icon: 'checkbox-outline', selected: view === 'todos', onPress: () => setView('todos') },
+          // Hidden until the database has polls (migration 0021), as before.
+          ...(findATime.ready ? [{ id: 'find', label: 'Find a time', icon: 'time-outline' as const, badge: findATime.needMyVote, onPress: () => setPollsOpen(true) }] : []),
+        ]} />
+      </View>
+      {/* All views stay mounted (Who's free aside) so switching back and forth keeps the picked day and filter. */}
       <View style={{ display: view === 'calendar' ? 'flex' : 'none' }}>
-        {/* Hidden until the database has polls (migration 0021). */}
-        <FindATimeCard />
+        <FindATimeChip count={findATime.needMyVote} onPress={() => setPollsOpen(true)} />
         <CalendarView showMonth={showMonth} request={calRequest} />
       </View>
       <View style={{ display: view === 'todos' ? 'flex' : 'none' }}><TodosView request={todoRequest} /></View>
@@ -52,6 +64,7 @@ export default function PlanScreen() {
         setView('calendar');
         setCalRequest({ key: ++counter.current, newEvent: true, date: at.toISOString() });
       }} />}
+      {pollsOpen && <PollSheet onClose={() => setPollsOpen(false)} />}
     </Screen>
   );
 }
