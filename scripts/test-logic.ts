@@ -46,6 +46,15 @@ const test = (name: string, fn: () => void | Promise<void>) => {
   else ok(name);
 };
 
+// ---- light mode only for now (#80) ----
+test('theme: light only for now, Settings hides Appearance, app.json is light', () => {
+  const theme = readFileSync('src/theme/index.ts', 'utf8');
+  assert.match(theme, /export const FORCE_LIGHT = true;/);
+  assert.match(theme, /FORCE_LIGHT \? 'light' :/);
+  assert.match(theme, /const dark: typeof light = \{/); // the dark palette stays in code
+  assert.match(readFileSync('src/features/family/SettingsScreen.tsx', 'utf8'), /\{!FORCE_LIGHT && \(/);
+  assert.equal(JSON.parse(readFileSync('app.json', 'utf8')).expo.userInterfaceStyle, 'light');
+});
 // ---- home ----
 test('home hero: time of day comes from the device clock in three bands', () => {
   const at = (h: number, m = 0) => new Date(2026, 11, 15, h, m);
