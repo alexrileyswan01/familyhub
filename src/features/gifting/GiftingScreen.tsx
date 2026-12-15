@@ -4,12 +4,13 @@ import { Text, View } from 'react-native';
 import { AvatarStack, Button, Card, Chip, ChipRow, EmptyState, Field, IconBadge, PersonPicker, Screen, SectionHeader, Sheet } from '@/components/ui';
 import { relativeDay } from '@/features/calendar-reminders/agenda';
 import { useAppStore, useCurrentUser, useFamilyMembers } from '@/store/appStore';
-import { colors, spacing, type, tabular } from '@/theme';
+import { colors, radius, spacing, type, tabular } from '@/theme';
 import type { GiftIdea, Occasion } from '@/types/models';
 import { OccasionPicker } from '@/features/shuffle-wheel/OccasionPicker';
 import { cleanOccasionLabel, exchangeLabel } from '@/features/shuffle-wheel/occasion';
 import { IdeaCard, IdeaEditor } from './IdeaComponents';
 import { AnimatedGift } from '@/features/shuffle-wheel/AnimatedGift';
+import { IconTile } from '@/components/IconTile';
 
 const OCCASIONS: { id: Occasion; label: string; emoji: string }[] = [
   { id: 'birthday', label: 'Birthday', emoji: '🎂' }, { id: 'holiday', label: 'Holiday', emoji: '🎄' },
@@ -49,7 +50,7 @@ export default function GiftingScreen() {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
               {g.exchange && (!g.emoji || g.emoji === '🎁')
                 ? <View style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}><AnimatedGift size={46} /></View>
-                : <IconBadge emoji={g.emoji} color={g.exchange ? colors.primary : colors.plum} size={48} />}
+                : <IconTile icon={g.exchange ? 'gift-outline' : 'bulb-outline'} tint={g.exchange ? colors.sun : colors.sky} size={48} rounded={radius.md} decoration={g.emoji} />}
               <View style={{ flex: 1 }}>
                 <Text style={type.label} numberOfLines={1}>{g.name}</Text>
                 <Text style={[type.small, tabular]} numberOfLines={1}>{[g.date && relativeDay(g.date), g.exchange ? (g.exchange.drawnAt ? 'Names drawn' : 'Ready to draw names') : `${count} idea${count === 1 ? '' : 's'}`, g.budgetCap && `$${g.budgetCap} limit`].filter(Boolean).join(' · ')}</Text>

@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AppState, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar, balanced, Glass, GlowBackground } from '@/components/ui';
+import { IconName, IconTile } from '@/components/IconTile';
 import { AgendaItem, buildAgenda, kindStyle, relativeDay } from '@/features/calendar-reminders/agenda';
 import { needsAnswer } from '@/features/calendar-reminders/booking';
 import { canSeeTodo, homeFeed } from '@/features/plan/planLogic';
@@ -21,7 +22,7 @@ type Kind = EventKind | 'todo';
 /** One line on Home: a calendar event, an automatic birthday, or an open to-do (reminder). */
 type HomeItem = Pick<AgendaItem, 'id' | 'title' | 'start' | 'allDay' | 'notes' | 'assignedMemberIds' | 'emoji' | 'href'> & { kind: Kind };
 
-const EMOJI: Record<Kind, string> = { todo: '✅', birthday: kindStyle.birthday.emoji, event: kindStyle.event.emoji, holiday: kindStyle.holiday.emoji, 'gift-deadline': kindStyle['gift-deadline'].emoji };
+const ICON: Record<Kind, IconName> = { todo: 'checkmark-circle-outline', birthday: kindStyle.birthday.icon, event: kindStyle.event.icon, holiday: kindStyle.holiday.icon, 'gift-deadline': kindStyle['gift-deadline'].icon };
 
 const timeOf = (e: Pick<HomeItem, 'allDay' | 'start'>) => (e.allDay ? 'All day' : new Date(e.start).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }));
 const dayLabel = (iso: string) => {
@@ -197,9 +198,7 @@ export default function HomeScreen() {
             <Pressable key={e.id} onPress={() => { view(e); }} accessibilityRole="button"
               style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, opacity: pressed ? 0.7 : 1,
                 borderTopWidth: i ? 1 : 0, borderTopColor: colors.border })}>
-              <View style={{ width: 40, height: 40, borderRadius: 13, borderCurve: 'continuous', backgroundColor: tileTint[e.kind] + (scheme === 'dark' ? '30' : 'AA'), alignItems: 'center', justifyContent: 'center' }}>
-                <Text style={{ fontSize: 18 }}>{e.emoji ?? EMOJI[e.kind]}</Text>
-              </View>
+              <IconTile icon={ICON[e.kind]} tint={tileTint[e.kind] + (scheme === 'dark' ? '30' : 'AA')} size={40} rounded={radius.sm} decoration={e.emoji} />
               <View style={{ flex: 1 }}>
                 <Text textBreakStrategy="simple" numberOfLines={1} style={{ fontFamily: fonts.bodyBold, fontSize: 15, color: colors.text }}>{e.title}</Text>
                 <Text textBreakStrategy="simple" numberOfLines={1} style={{ fontFamily: fonts.body, fontSize: 13, color: colors.textMuted }}>
@@ -224,9 +223,8 @@ export default function HomeScreen() {
           <Pressable onPress={() => { router.push(`/shuffle/${exchange.id}`); }} accessibilityRole="button"
             style={({ pressed }) => ({ marginTop: 14, opacity: pressed ? 0.85 : 1 })}>
             <Glass variant="solid" tint="mint" rounded={24} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 }}>
-              <View style={{ width: 44, height: 44, borderRadius: 14, borderCurve: 'continuous', backgroundColor: scheme === 'dark' ? colors.surfaceAlt : '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
-                <Text style={{ fontSize: 20 }}>{exchange.emoji || '🎁'}</Text>
-              </View>
+              <IconTile icon="gift-outline" tint={scheme === 'dark' ? colors.surfaceAlt : '#FFFFFF'} size={44} rounded={radius.sm}
+                decoration={exchange.emoji && exchange.emoji !== '🎁' ? exchange.emoji : undefined} />
               <View style={{ flex: 1 }}>
                 <Text textBreakStrategy="simple" numberOfLines={1} style={{ fontFamily: fonts.bodyBold, fontSize: 15, color: colors.text }}>{exchange.name} is ready</Text>
                 <Text textBreakStrategy="simple" numberOfLines={1} style={{ fontFamily: fonts.body, fontSize: 13, color: colors.textMuted }}>
