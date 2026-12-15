@@ -62,9 +62,9 @@ export default function HomeScreen() {
   const [focusKey, setFocusKey] = useState(0);
   useFocusEffect(useCallback(() => { shownIds.current = new Set(); setFocusKey((k) => k + 1); }, []));
   // The hero's time of day (device clock, no location) and whether its slow loops should run: only while Home is
-  // on screen and the app is in the foreground. Re-checked on focus and on return to the app, never on a timer.
+  // on screen and the app is in the foreground. Re-checked on focus, on return to the app, and once a minute while visible.
   const [band, setBand] = useState(() => getDayBand(new Date()));
-  const [focused, setFocused] = useState(true);
+  const [focused, setFocused] = useState(false); // useFocusEffect turns it on once Home is really on screen (tabs are built eagerly)
   const [appActive, setAppActive] = useState(AppState.currentState === 'active');
   useFocusEffect(useCallback(() => { setFocused(true); setBand(getDayBand(new Date())); return () => setFocused(false); }, []));
   // While Home is focused and the app is in the foreground, re-check once a minute so the hero follows the clock
