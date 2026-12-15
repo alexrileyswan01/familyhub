@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { AppState, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar, balanced, Glass, GlowBackground } from '@/components/ui';
 import { AgendaItem, buildAgenda, kindStyle, relativeDay } from '@/features/calendar-reminders/agenda';
@@ -11,6 +11,7 @@ import { useAppStore, useCurrentUser, useFamilyMembers } from '@/store/appStore'
 import { colors, fonts, radius, scheme, shadow, spacing } from '@/theme';
 import type { EventKind } from '@/types/models';
 import { HeroArt, hero } from './HomeHero';
+import { BAND_CHECK_MS, getDayBand } from './dayBand';
 import { FamilyStrip } from './FamilyStrip';
 import { birthdaysSoon } from './homeStrip';
 import { NEEDS_ANSWER_CAP, NeedsAnswerCard } from './NeedsAnswerCard';
@@ -60,6 +61,24 @@ export default function HomeScreen() {
   const shownIds = useRef(new Set<string>());
   const [focusKey, setFocusKey] = useState(0);
   useFocusEffect(useCallback(() => { shownIds.current = new Set(); setFocusKey((k) => k + 1); }, []));
+  // The hero's time of day (device clock, no location) and whether its slow loops should run: only while Home is
+  // on screen and the app is in the foreground. Re-checked on focus, on return to the app, and once a minute while visible.
+  const [band, setBand] = useState(() => getDayBand(new Date()));
+  const [focused, setFocused] = useState(false); // useFocusEffect turns it on once Home is really on screen (tabs are built eagerly)
+  const [appActive, setAppActive] = useState(AppState.currentState === 'active');
+  useFocusEffect(useCallback(() => { setFocused(true); setBand(getDayBand(new Date())); return () => setFocused(false); }, []));
+  // While Home is focused and the app is in the foreground, re-check once a minute so the hero follows the clock
+  // even if Home stays open across 05:00, 12:00 or 19:00. No timer runs otherwise. Same band = no re-render; a
+  // change starts the slow crossfade (a fade already running is never interrupted, see HeroArt).
+  useEffect(() => {
+    if (!focused || !appActive) return;
+    const id = setInterval(() => setBand(getDayBand(new Date())), BAND_CHECK_MS);
+    return () => clearInterval(id);
+  }, [focused, appActive]);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => { setAppActive(s === 'active'); if (s === 'active') setBand(getDayBand(new Date())); });
+    return () => sub.remove();
+  }, []);
   const needing = useMemo(() => {
     if (!bookingReady || !me?.id) return [];
     // Hero ids that aren't stored events (to-dos, automatic birthdays, holidays) never match, so excluding them is harmless.
@@ -126,7 +145,7 @@ export default function HomeScreen() {
         {/* ---------- Up next: the sunset card with one action ---------- */}
         <View style={{ marginTop: 18, minHeight: Math.min(280, Math.max(250, screenH * 0.3)), borderRadius: 30, borderCurve: 'continuous', overflow: 'hidden',
           backgroundColor: hero.sky[0], ...shadow }}>
-          <HeroArt />
+          <HeroArt band={band} active={focused && appActive} />
           <View style={{ padding: 22, flex: 1, justifyContent: 'space-between' }}>
             <View>
               <View style={{ alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 5, borderRadius: radius.pill, backgroundColor: hero.pill }}>

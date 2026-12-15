@@ -47,6 +47,13 @@ const light = {
     ink: '#2B2350', muted: '#4A3F96', pill: 'rgba(255,255,255,0.7)', glass: 'rgba(255,255,255,0.6)',
     cta: '#2B2350', ctaInk: '#FFFFFF', track: 'rgba(43,35,80,0.15)', shadow: 'rgba(110,80,170,0.20)',
   },
+  // Home hero art by time of day (see features/home/dayBand.ts). Only the art changes; hero text colors stay the
+  // sunset ones above, and every sky keeps ink >= 9:1 and muted >= 5:1. "sunset" matches the scene above.
+  sunsetBands: {
+    morning: { sky1: '#FFF3D1', sky2: '#CFE6FF', sun: '#FFD98A', sunDisc: 'rgba(255,255,255,0.9)', hill1: '#F6B29A', hill2: '#C9BDF6', hill3: '#BFE6D2', cloud: 'rgba(255,255,255,0.75)' },
+    sunset: { sky1: '#FFE2D2', sky2: '#E3DBFF', sun: '#FFB38A', sunDisc: 'rgba(255,255,255,0.85)', hill1: '#F6B29A', hill2: '#C9BDF6', hill3: '#BFE6D2', cloud: 'rgba(255,255,255,0.6)' },
+    dusk: { sky1: '#F6CFDA', sky2: '#D2C6F5', sun: '#FFAA8E', sunDisc: 'rgba(255,236,226,0.85)', hill1: '#E99F8C', hill2: '#B3A5EE', hill3: '#AFDCC6', cloud: 'rgba(255,255,255,0.45)' },
+  },
   // the "family snap" on the welcome screen: outfits (grandpa, kid, the couple, kid, grandma), the dog and the polaroid
   snap: {
     outfits: ['#3B2F7A', '#C63F22', '#FFB38A', '#7C6BD6', '#2E8F69', '#F6B29A'],
@@ -87,6 +94,11 @@ const dark: typeof light = {
     hill1: '#4E3363', hill2: '#5B2F3E', hill3: '#2B4A40',
     ink: '#FFFFFF', muted: 'rgba(255,255,255,0.78)', pill: 'rgba(255,255,255,0.16)', glass: 'rgba(255,255,255,0.14)',
     cta: '#FFFFFF', ctaInk: '#2B2350', track: 'rgba(255,255,255,0.22)', shadow: 'rgba(0,0,0,0.45)',
+  },
+  sunsetBands: {
+    morning: { sky1: '#3E3160', sky2: '#22304A', sun: '#E8A05A', sunDisc: 'rgba(255,214,170,0.85)', hill1: '#56406E', hill2: '#5B3A4A', hill3: '#2E5046', cloud: 'rgba(255,255,255,0.12)' },
+    sunset: { sky1: '#3A2350', sky2: '#1E1838', sun: '#F47A3C', sunDisc: 'rgba(255,180,140,0.85)', hill1: '#4E3363', hill2: '#5B2F3E', hill3: '#2B4A40', cloud: 'rgba(255,255,255,0.10)' },
+    dusk: { sky1: '#2A1D45', sky2: '#15122A', sun: '#C8603A', sunDisc: 'rgba(255,170,130,0.75)', hill1: '#3F2A55', hill2: '#4A2734', hill3: '#233D35', cloud: 'rgba(255,255,255,0.08)' },
   },
   // brighter outfits so the family stands out on the dusk sky
   snap: {
