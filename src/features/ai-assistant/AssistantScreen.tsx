@@ -173,7 +173,7 @@ export default function AssistantScreen() {
                   <Ionicons name="sparkles" size={14} color={colors.plum} />
                 </View>
                 <View style={{ flexShrink: 1, maxWidth: '86%' }}>
-                  <Glass rounded={20} style={{ paddingHorizontal: 14, paddingVertical: 10, alignSelf: 'flex-start' }}>
+                  <Glass variant="solid" rounded={radius.md} style={{ paddingHorizontal: 14, paddingVertical: 10, alignSelf: 'flex-start' }}>
                     <Text style={{ color: colors.text, fontFamily: fonts.body, fontSize: 15, lineHeight: 22 }}>{text}</Text>
                   </Glass>
                   {!item.streaming && item.actions?.map((a, i) => {

@@ -71,7 +71,7 @@ export default function SettingsScreen() {
       </ChipRow>
 
       <SectionHeader title="Account" />
-      <Glass rounded={24} style={{ paddingHorizontal: spacing.lg, paddingVertical: 2, marginBottom: spacing.md }}>
+      <Glass variant="solid" rounded={24} style={{ paddingHorizontal: spacing.lg, paddingVertical: 2, marginBottom: spacing.md }}>
         <Row first icon={isCloud ? (isGuest ? 'key-outline' : 'mail-outline') : 'sparkles-outline'}
           title={isCloud ? 'Signed in' : 'Sample family'}
           sub={!isCloud ? 'Stays on this phone only' : isGuest ? 'With the family code on this phone' : `${me?.email ?? 'you'} · syncs with your family`} />

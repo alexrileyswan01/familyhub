@@ -19,7 +19,7 @@ export function ReminderRow({ reminder, onEdit }: { reminder: ReminderItem; onEd
   const overdue = !reminder.completed && reminder.dueAt && new Date(reminder.dueAt) < new Date();
   return (
     // Glass, not a translucent fill + elevation: Android draws the shadow through see-through backgrounds as a stray stripe.
-    <Glass rounded={radius.md} style={{ marginBottom: spacing.sm }}>
+    <Glass variant="solid" rounded={radius.md} style={{ marginBottom: spacing.sm }}>
     <View style={{ flexDirection: 'row', alignItems: 'center', paddingRight: spacing.md }}>
       <Pressable onPress={() => { if (!canToggle) return toast(NOT_YOURS_MESSAGE, 'info'); toggle(reminder.id); }}
         accessibilityRole="checkbox" accessibilityState={{ checked: reminder.completed, disabled: !canToggle }} accessibilityLabel={reminder.title}
