@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, findNodeHandle, Modal, Pressable, Text, View, type View as RNView } from 'react-native';
+import { AccessibilityInfo, findNodeHandle, Modal, Platform, Pressable, Text, View, type View as RNView } from 'react-native';
 import { Glass } from '@/components/ui';
 import { colors, fonts, radius, scheme, spacing } from '@/theme';
 
@@ -22,7 +22,10 @@ export function PlanMoreMenu({ items, current, badge = 0 }: { items: Item[]; cur
   };
   useEffect(() => {
     if (!open) return;
-    const t = setTimeout(() => { const n = first.current && findNodeHandle(first.current); if (n) AccessibilityInfo.setAccessibilityFocus(n); }, 250);
+    if (Platform.OS === 'web') return; // findNodeHandle isn't supported on web; the browser keeps its own focus order
+    const t = setTimeout(() => {
+      try { const n = first.current && findNodeHandle(first.current); if (n) AccessibilityInfo.setAccessibilityFocus(n); } catch { /* focus is a nicety */ }
+    }, 250);
     return () => clearTimeout(t);
   }, [open]);
   const label = (current ? current + '. ' : '') + 'More Plan options' + (badge ? ', ' + badge + (badge === 1 ? ' poll needs' : ' polls need') + ' your vote' : '');
