@@ -38,7 +38,7 @@ export function IdeaCard({ idea, index, onEdit }: { idea: GiftIdea; index: numbe
       <View style={{ flexDirection: 'row', gap: spacing.md }}>
         <Avatar user={users[idea.forMemberId]} size={36} />
         <View style={{ flex: 1 }}>
-          <Text style={[type.label, showClaims && idea.purchased && { textDecorationLine: 'line-through', color: colors.textMuted }]}>{idea.title}</Text>
+          <Text numberOfLines={2} ellipsizeMode="tail" style={[type.label, showClaims && idea.purchased && { textDecorationLine: 'line-through', color: colors.textMuted }]}>{idea.title}</Text>
           <Text style={type.small}>{[PRIORITY[idea.priority].label, price(idea), idea.retailer && retailerLabel(idea.retailer)].filter(Boolean).join(' · ')}</Text>
           {idea.notes ? <Text style={[type.small, { marginTop: 2, fontStyle: 'italic' }]}>{idea.notes}</Text> : null}
         </View>
