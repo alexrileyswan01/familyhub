@@ -8,7 +8,7 @@ import { colors, fonts, radius, spacing, type } from '@/theme';
 
 const GAMES = [
   { route: '/games/trivia', emoji: '🧠', title: 'Family Trivia & Would You Rather', blurb: 'Fun facts, questions about your own family, and silly choices.', color: colors.sky },
-  { route: '/games/memory', emoji: '🃏', title: 'Memory Match', blurb: 'Flip cards and find the festive pairs. Great for all ages.', color: colors.sage },
+  { route: '/games/memory', emoji: '🃏', title: 'Memory Match', blurb: 'Flip cards and find the festive pairs. Great for all ages.', color: colors.mint },
   { route: '/games/emoji', emoji: '😄', title: 'Emoji Guess', blurb: 'What do 🎄🎅🎁 spell? Guess the word from the emojis.', color: colors.sun },
 ] as const;
 
