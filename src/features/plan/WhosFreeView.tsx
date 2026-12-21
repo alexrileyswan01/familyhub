@@ -79,7 +79,7 @@ export function WhosFreeView({ onPlanDay }: { onPlanDay: (day: Date) => void }) 
     <View style={{ marginTop: spacing.md }}>
       <Segmented value={week} onChange={setWeek} options={[{ id: 'this', label: 'Next 7 days' }, { id: 'next', label: 'The 7 after' }]} />
       <Animated.View key={week} entering={FadeIn.duration(200)}>
-        <Glass rounded={24} style={{ padding: spacing.md, marginTop: spacing.md }}>
+        <Glass variant="solid" rounded={radius.md} style={{ padding: spacing.md, marginTop: spacing.md }}>
           {/* day header */}
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginBottom: 6 }}>
             <View style={{ width: 76 }} />

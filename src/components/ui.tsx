@@ -131,7 +131,8 @@ export function Screen({ title, subtitle, right, children, scroll = true, edges 
 /**
  * variant="glass" (default): blur + tint + liquid top edge, for things that float above content.
  * variant="solid": a calm opaque warm card for content (no blur, no highlight line), same tint family and soft edge.
- * Home's content cards use solid; floating controls (tab bar, + sheet, hero pill) stay glass.
+ * Content cards everywhere use solid (Card defaults to it); only things that float above content stay glass:
+ * the tab bar, + sheet, hero pill, floating buttons, popovers and the Helper's input bar.
  */
 export type SurfaceVariant = 'glass' | 'solid';
 export function Glass({ children, style, tint = 'clear', rounded = radius.md, variant = 'glass' }: {
@@ -157,7 +158,7 @@ export function Glass({ children, style, tint = 'clear', rounded = radius.md, va
 }
 
 // ---------- Card ----------
-export function Card({ children, style, onPress, index = 0, tint = 'clear', variant = 'glass' }: {
+export function Card({ children, style, onPress, index = 0, tint = 'clear', variant = 'solid' }: {
   children: ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void; index?: number; tint?: GlassTint; variant?: SurfaceVariant;
 }) {
   // A card given its own backgroundColor (e.g. a coral banner) stays solid; otherwise it is glass.

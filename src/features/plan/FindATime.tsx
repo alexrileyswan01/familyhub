@@ -240,7 +240,7 @@ function PollDetail({ poll, onGone }: { poll: EventPoll; onGone: () => void }) {
   return (
     <View>
       {poll.status === 'closed' && chosen ? (
-        <Glass tint="mint" rounded={18} style={{ padding: spacing.md, marginBottom: spacing.md }}>
+        <Glass variant="solid" tint="mint" rounded={radius.md} style={{ padding: spacing.md, marginBottom: spacing.md }}>
           <Text style={{ fontFamily: fonts.bodyBold, fontSize: 15, color: colors.text }}>Picked: {whenText(chosen)}</Text>
           <Text style={type.small}>It's on the calendar. People who voted Yes were suggested for it.</Text>
           {needsConfirm(poll, votes, rsvps, meId) && (
