@@ -103,6 +103,8 @@ export default function RootLayout() {
             <Stack.Screen name="games/memory" options={{ title: 'Memory Match' }} />
             <Stack.Screen name="games/emoji" options={{ title: 'Emoji Guess' }} />
             <Stack.Screen name="join/[code]" options={{ title: 'Join a family' }} />
+            {/* Unknown addresses: our own calm page instead of Expo's default, without a header. */}
+            <Stack.Screen name="+not-found" options={{ headerShown: false }} />
           </Stack>
         </View>
         {!introDone && (
