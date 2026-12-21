@@ -227,8 +227,8 @@ export default function HomeScreen() {
               <IconTile icon="gift-outline" tint={scheme === 'dark' ? colors.surfaceAlt : '#FFFFFF'} size={44} rounded={radius.sm} ink={scheme === 'dark' ? colors.text : undefined}
                 decoration={exchange.emoji && exchange.emoji !== '🎁' ? exchange.emoji : undefined} />
               <View style={{ flex: 1 }}>
-                <Text textBreakStrategy="simple" numberOfLines={1} style={{ fontFamily: fonts.bodyBold, fontSize: 15, color: colors.text }}>{exchange.name} is ready</Text>
-                <Text textBreakStrategy="simple" numberOfLines={1} style={{ fontFamily: fonts.body, fontSize: 13, color: colors.textMuted }}>
+                <Text textBreakStrategy="simple" numberOfLines={2} style={{ fontFamily: fonts.bodyBold, fontSize: 15, color: colors.text }}>{exchange.name} is ready</Text>
+                <Text textBreakStrategy="simple" numberOfLines={2} style={{ fontFamily: fonts.body, fontSize: 13, color: colors.textMuted }}>
                   {exchange.exchange!.participantIds.length} people · tap to draw names
                 </Text>
               </View>

@@ -13,6 +13,8 @@ import { AVAIL_LABEL, AVAIL_MARK, availabilityGrid, dayKey, everyoneFree, markOn
 import { MarkBusySheet, type MarkBusyRequest } from './MarkBusySheet';
 
 const NO_MARKS: BusyMark[] = [];
+// Width of the name column. Wide enough for a first name like “Grandma” next to a 22 px avatar.
+const NAME_COL = 84;
 const tint = (a: Avail) => ({ free: colors.sage, maybe: merrily.honey, busy: colors.primary }[a]);
 
 /**
@@ -68,7 +70,7 @@ export function WhosFreeView({ onPlanDay }: { onPlanDay: (day: Date) => void }) 
     if (removed) undoToast('Busy mark removed', () => restoreBusyMark(removed));
   };
   const cell = (a: Avail, dot: boolean) => (
-    <View style={{ width: 30, height: 30, borderRadius: 10, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center',
+    <View style={{ width: 28, height: 28, borderRadius: 10, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center',
       backgroundColor: tint(a) + (scheme === 'dark' ? '40' : '2E'), borderWidth: 1, borderColor: tint(a) + '66' }}>
       <Text style={{ fontFamily: fonts.bodyBold, fontSize: 14, color: scheme === 'dark' ? colors.text : tint(a) }}>{AVAIL_MARK[a]}</Text>
       {dot && <View style={{ position: 'absolute', top: -3, right: -3, width: 9, height: 9, borderRadius: 5, backgroundColor: colors.plum, borderWidth: 1.5, borderColor: colors.bg }} />}
@@ -82,7 +84,7 @@ export function WhosFreeView({ onPlanDay }: { onPlanDay: (day: Date) => void }) 
         <Glass variant="solid" rounded={radius.md} style={{ padding: spacing.md, marginTop: spacing.md }}>
           {/* day header */}
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginBottom: 6 }}>
-            <View style={{ width: 76 }} />
+            <View style={{ width: NAME_COL }} />
             {days.map((d, i) => (
               <View key={i} style={{ flex: 1, alignItems: 'center' }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
                 <Text style={{ fontFamily: fonts.body, fontSize: 11, color: colors.textMuted }}>{dayName(d).slice(0, 3)}</Text>
@@ -96,10 +98,10 @@ export function WhosFreeView({ onPlanDay }: { onPlanDay: (day: Date) => void }) 
               <View key={m.id} style={[{ flexDirection: 'row', alignItems: 'center', paddingVertical: 5, borderTopWidth: 1, borderTopColor: colors.border },
                 mine && { paddingVertical: 0, borderWidth: 1.5, borderColor: colors.plum + '88', borderRadius: radius.sm, marginHorizontal: -6, paddingHorizontal: 5, marginVertical: 2 }]}
                 accessible={!mine} accessibilityLabel={mine ? undefined : m.name + ': ' + days.map((d, i) => dayName(d) + ' ' + AVAIL_LABEL[grid[m.id][i]]).join(', ')}>
-                <View style={{ width: mine ? 71 : 76, flexDirection: 'row', alignItems: 'center', gap: 6 }} accessible={mine} accessibilityLabel={mine ? m.name + ', your row' : undefined}>
-                  <Avatar user={m} size={26} />
+                <View style={{ width: mine ? NAME_COL - 5 : NAME_COL, flexDirection: 'row', alignItems: 'center', gap: 4 }} accessible={mine} accessibilityLabel={mine ? m.name + ', your row' : undefined}>
+                  <Avatar user={m} size={22} />
                   <View style={{ flex: 1 }}>
-                    <Text numberOfLines={1} style={{ fontFamily: fonts.bodyBold, fontSize: 13, color: colors.text }}>{m.name.split(' ')[0]}</Text>
+                    <Text numberOfLines={1} maxFontSizeMultiplier={1.15} style={{ fontFamily: fonts.bodyBold, fontSize: 13, color: colors.text }}>{m.name.split(' ')[0]}</Text>
                     {mine && <Text style={{ fontFamily: fonts.body, fontSize: 10, color: colors.textMuted, marginTop: -2 }}>you</Text>}
                   </View>
                 </View>

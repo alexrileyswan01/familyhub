@@ -52,10 +52,10 @@ export default function GiftingScreen() {
                 ? <View style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}><AnimatedGift size={46} /></View>
                 : <IconTile icon={g.exchange ? 'gift-outline' : 'bulb-outline'} tint={g.exchange ? colors.sun : colors.sky} size={48} rounded={radius.md} decoration={g.emoji} />}
               <View style={{ flex: 1 }}>
-                <Text style={type.label} numberOfLines={1}>{g.name}</Text>
-                <Text style={[type.small, tabular]} numberOfLines={1}>{[g.date && relativeDay(g.date), g.exchange ? (g.exchange.drawnAt ? 'Names drawn' : 'Ready to draw names') : `${count} idea${count === 1 ? '' : 's'}`, g.budgetCap && `$${g.budgetCap} limit`].filter(Boolean).join(' · ')}</Text>
+                <Text style={type.label} numberOfLines={2}>{g.name}</Text>
+                <Text style={[type.small, tabular]} numberOfLines={2}>{[g.date && relativeDay(g.date), g.exchange ? (g.exchange.drawnAt ? 'Names drawn' : 'Ready to draw names') : `${count} idea${count === 1 ? '' : 's'}`, g.budgetCap && `$${g.budgetCap} limit`].filter(Boolean).join(' · ')}</Text>
               </View>
-              <AvatarStack users={members.filter((m) => g.memberIds.includes(m.id))} size={26} />
+              <AvatarStack users={members.filter((m) => g.memberIds.includes(m.id))} size={22} />
             </View>
           </Card>
         );
