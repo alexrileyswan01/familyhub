@@ -1,6 +1,7 @@
 import type { FamilyEvent, GiftingGroup, User } from '@/types/models';
 import { nextBirthday } from '@/utils/id';
 import { usHolidays } from './holidays';
+import type { IconName } from '@/components/IconTile';
 
 /**
  * virtual = made by the app (birthdays from profiles, holidays, gift swap days); emoji = its own icon;
@@ -59,11 +60,12 @@ export function buildAgenda(events: FamilyEvent[], members: User[], from = new D
   return [...stored, ...birthdays, ...holidays, ...swaps].sort((a, b) => a.start.localeCompare(b.start) || rank(a) - rank(b));
 }
 
-export const kindStyle: Record<FamilyEvent['kind'], { emoji: string; color: string; label: string }> = {
-  birthday: { emoji: '🎂', color: '#C2304A', label: 'Birthday' },
-  holiday: { emoji: '🎉', color: '#2E8F69', label: 'Holiday' },
-  'gift-deadline': { emoji: '🎁', color: '#A0610C', label: 'Gift deadline' },
-  event: { emoji: '📌', color: '#4161A8', label: 'Event' },
+// icon = what list rows and tiles show (outline icons, #75); emoji stays for the kind chips in the event editor.
+export const kindStyle: Record<FamilyEvent['kind'], { emoji: string; icon: IconName; color: string; label: string }> = {
+  birthday: { emoji: '🎂', icon: 'balloon-outline', color: '#C2304A', label: 'Birthday' },
+  holiday: { emoji: '🎉', icon: 'sparkles-outline', color: '#2E8F69', label: 'Holiday' },
+  'gift-deadline': { emoji: '🎁', icon: 'time-outline', color: '#A0610C', label: 'Gift deadline' },
+  event: { emoji: '📌', icon: 'calendar-outline', color: '#4161A8', label: 'Event' },
 };
 
 export const relativeDay = (iso: string, now = new Date()) => {

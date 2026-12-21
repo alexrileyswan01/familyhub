@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import React from 'react';
 import { Text, View } from 'react-native';
 import { Card, Screen, SectionHeader } from '@/components/ui';
+import { IconName, IconTile } from '@/components/IconTile';
 import { useAppStore } from '@/store/appStore';
 import { colors, fonts, radius, spacing, type } from '@/theme';
 
@@ -11,6 +12,9 @@ const GAMES = [
   { route: '/games/memory', emoji: '🃏', title: 'Memory Match', blurb: 'Flip cards and find the festive pairs. Great for all ages.', color: colors.mint },
   { route: '/games/emoji', emoji: '😄', title: 'Emoji Guess', blurb: 'What do 🎄🎅🎁 spell? Guess the word from the emojis.', color: colors.sun },
 ] as const;
+
+// Outline icons on the tiles (#75); the emoji stay inside the games themselves.
+const GAME_ICON: Record<(typeof GAMES)[number]['route'], IconName> = { '/games/trivia': 'bulb-outline', '/games/memory': 'albums-outline', '/games/emoji': 'happy-outline' };
 
 export default function GamesHubScreen() {
   const router = useRouter();
@@ -27,9 +31,7 @@ export default function GamesHubScreen() {
       {GAMES.map((g, i) => (
         <Card key={g.route} index={i} onPress={() => router.push(g.route)}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-            <View style={{ width: 64, height: 64, borderRadius: 20, borderCurve: 'continuous', backgroundColor: g.color, alignItems: 'center', justifyContent: 'center' }}>
-              <Text style={{ fontSize: 34 }}>{g.emoji}</Text>
-            </View>
+            <IconTile icon={GAME_ICON[g.route]} tint={g.color} size={64} rounded={radius.md} />
             <View style={{ flex: 1 }}>
               <Text style={type.label}>{g.title}</Text>
               <Text style={type.small}>{g.blurb}</Text>
