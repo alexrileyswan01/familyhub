@@ -148,6 +148,9 @@ export const fonts = {
 export const avatarPalette = ['#E0705A', '#7C6BD6', '#2E8F69', '#D97A9A', '#5B8FD6', '#E09A3C'];
 
 export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 };
+// Use these, not numbers (#79): sm = small square-ish tiles and cells (icon tiles, day cells, code boxes),
+// md = cards and boxes inside sheets, lg = big surfaces (hero, empty states), pill = any fixed-height button, chip or thumb.
+// Circles (size / 2), dots, the tab bar and the Who's free day cells (10) keep their own for now.
 export const radius = { sm: 12, md: 22, lg: 30, pill: 999 };
 
 /** Minimum touch target: 44pt (iOS HIG) / 48dp (Material). We use 48 everywhere. */
