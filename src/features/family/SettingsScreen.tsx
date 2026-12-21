@@ -7,7 +7,7 @@ import { toast } from '@/components/Toast';
 import { ensurePermission } from '@/services/notificationService';
 import { useEventAlertPrefs } from '@/store/eventAlertPrefs';
 import { useAppStore, useCurrentUser, useThemePreference } from '@/store/appStore';
-import { colors, fonts, scheme, spacing, ThemePreference, type } from '@/theme';
+import { colors, FORCE_LIGHT, fonts, scheme, spacing, ThemePreference, type } from '@/theme';
 import { AddEmailCard } from './AddEmailCard';
 import { Alert } from '@/utils/alert';
 
@@ -58,9 +58,14 @@ export default function SettingsScreen() {
 
   return (
     <Screen title="Settings" edges={[]}>
-      <SectionHeader title="Appearance" />
-      <Text style={[type.small, { marginBottom: spacing.sm }]}>Auto matches your phone. Just for you: everyone in the family picks their own.</Text>
-      <Segmented options={APPEARANCE} value={themePref} onChange={(id) => me && setThemePreference(me.id, id)} />
+      {/* Hidden while the app is light-only (FORCE_LIGHT in src/theme, #80); comes back when dark mode does. */}
+      {!FORCE_LIGHT && (
+        <>
+          <SectionHeader title="Appearance" />
+          <Text style={[type.small, { marginBottom: spacing.sm }]}>Auto matches your phone. Just for you: everyone in the family picks their own.</Text>
+          <Segmented options={APPEARANCE} value={themePref} onChange={(id) => me && setThemePreference(me.id, id)} />
+        </>
+      )}
 
       <SectionHeader title="Event alerts" />
       <Text style={[type.small, { marginBottom: spacing.sm }]}>Only on this phone, and nothing is sent to anyone. Pick “Remind me” on any event for a reminder before it.</Text>
