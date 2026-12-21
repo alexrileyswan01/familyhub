@@ -131,7 +131,7 @@ export function WhosFreeView({ onPlanDay }: { onPlanDay: (day: Date) => void }) 
         </Glass>
 
         {free.length > 0 && (
-          <Glass tint="mint" rounded={24} style={{ padding: spacing.md, marginTop: spacing.md }}>
+          <Glass variant="solid" tint="mint" rounded={radius.md} style={{ padding: spacing.md, marginTop: spacing.md }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: spacing.sm }}>
               <Ionicons name="sunny-outline" size={18} color={colors.text} />
               <Text style={{ flex: 1, fontFamily: fonts.bodyBold, fontSize: 15, color: colors.text }}>
